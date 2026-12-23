@@ -61,6 +61,7 @@ const textPairs: [text: ColorName, background: ColorName][] = [
   ['ink', 'oliveLight'],
   ['ink', 'terracotta'],
   ['ink', 'mustard'],
+  ['olive', 'bg'],
   ['olive', 'card'],
   ['berry', 'card'],
   ['terracottaText', 'terracottaTint'],
