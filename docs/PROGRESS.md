@@ -1,0 +1,41 @@
+# Loobly — progress
+
+Read this at the start of every session.
+
+## Stages
+
+| # | Stage | Status |
+|---|---|---|
+| 0 | Foundations: theme tokens, Nunito, 4 tabs, Jest, this file | ✅ Done (2026-12-23) |
+| 1 | Core components: ChunkyButton, Chip, Card, ProgressBar, Mascot (Gus) | ⏳ Next |
+| 2 | Database: `db/schema.sql`, `db/db.ts`, splash waits for DB | ⏳ |
+| 3 | Log stool + Saved screen + Undo toast (soft delete) | ⏳ |
+| 4 | Today timeline (edit/delete past entries) | ⏳ |
+| 5+ | Meals & heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
+
+The order after Stage 4 is a draft; we'll confirm each one in its briefing.
+
+## Stage 0 — Foundations (done 2026-12-23)
+
+Tested on phone in Expo Go: Nunito loads, 4 tabs switch, olive/berry active colours, stays light in dark mode.
+
+**Done**
+- Updated Expo SDK 58 packages to their latest patch versions (`npx expo install --fix`).
+- Installed `@expo-google-fonts/nunito`; dev: `jest`, `jest-expo`, `@types/jest`. `npx expo lint` also installed `eslint` + `eslint-config-expo` and created `eslint.config.js`.
+- `theme.ts`: all Bean pantry colours, radii, spacing, fonts, touch target.
+- `lib/contrast.ts` + tests: every allowed text-on-colour pair checked ≥ 4.5:1 (38 tests pass).
+- `components/AppText.tsx` (Nunito text) and `components/ScreenPlaceholder.tsx` (temporary tab body).
+- Tabs: Today, Log, Medicines (berry when active), Insights. Template screens, modal and SpaceMono removed.
+- `app.json`: name "Loobly", light mode only.
+
+**Decisions**
+- App is light mode only for now (palette is light-only).
+- Tab icons use `expo-symbols` (Material Symbols on Android): today, edit_note, medication, insights.
+- Tests import `describe/it/expect` from `@jest/globals` (TypeScript 6 doesn't load Jest's global types by itself).
+- Adding a new text/background pair to the UI means adding a row to `lib/__tests__/contrast.test.ts`.
+
+**Left over**
+- Native splash is still the Expo default (olive + Gus comes with the launch/intro stage).
+- Android adaptive icon background is still the template blue.
+
+**Next:** Stage 1 — core components.
