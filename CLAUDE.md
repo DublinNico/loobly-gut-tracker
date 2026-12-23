@@ -1,0 +1,95 @@
+# Loobly — project guide for Claude
+
+## What this is
+
+App name: **Loobly** (Play Store title "Loobly: Poo & Gut Tracker"; domain loobly.ie). The old working title "Gut Tracker" is retired: never use it in UI, code or store text.
+A local-first mobile app for tracking stool (Bristol scale 1–7), heartburn/acid reflux, food, water and mood to improve gut health. Playful, gamified UI (streaks, XP, daily goals, badges) with an original mascot "Gus", a friendly green kidney bean with a little sprout on top.
+
+## How to work with me
+
+- I'm learning. Build ONE stage at a time; never jump ahead.
+- **Never create, edit or delete files, install packages or run build/generate commands until I say "go" (or "build it").** Reading files and answering questions is fine. If unsure whether I've approved, ask.
+- **Never run git commands that change the repo or talk to GitHub unless I say so:** no commit, push, pull, fetch, merge, rebase, reset, checkout/switch of branches, tag, or opening/merging pull requests. Read-only commands (`git status`, `git diff`, `git log`) are fine. When work is ready, suggest the exact git commands and a commit message, and wait for me to say "commit", "push" or "pull".
+- Start every stage or story with a **briefing** (below), then stop and wait.
+- After code, explain each new concept in 3–5 bullet points.
+- Progress lives in `docs/PROGRESS.md`. Read it at the start of every session.
+- At the end of every stage, after I've tested it, update `docs/PROGRESS.md`: stage done, decisions made, anything left over, next stage. Show me the changes and wait for my OK.
+
+## Briefing (before every stage or story)
+
+Use these headings, keep it short, and stop at the end with "Reply 'go' to start, or tell me what to change."
+
+1. **Goal:** what this stage delivers, and the issue/requirement ID (e.g. FR-01, #5).
+2. **Boilerplate and libraries:** templates, Expo/RN APIs and packages to be used; flag anything new to install and why.
+3. **Files:** each file to create or change, with one line on its job.
+4. **Code outline:** components, hooks, functions and methods with their signatures (name, parameters and types, return type), plus key variables, state and props.
+5. **Data structures:** types/interfaces, arrays, maps/sets, DB tables and columns touched, and why each fits.
+6. **Algorithms:** step-by-step logic for anything non-trivial (e.g. streak counting, pattern detection, next-dose date), with time/space complexity in Big O.
+7. **Tests:** unit tests and edge cases (boundary values, empty data, midnight, undo), and the manual test on my phone.
+8. **Risks and questions:** anything that could break or that you need me to decide.
+
+- Keep components small and typed. No new libraries without asking.
+- Tell me exactly how to test the stage on my phone (Expo Go).
+
+## Stack
+
+- Expo (managed) + TypeScript + Expo Router (tabs + modals)
+- expo-sqlite — schema in `db/schema.sql`
+- @expo-google-fonts/nunito
+- Charts later: react-native-gifted-charts (ask first)
+- Sound later: expo-audio (ask first; not expo-av) + expo-haptics
+- Tests: Jest (jest-expo) for pure logic
+
+## Folder layout
+
+- `app/` routes (tabs: index = Today, log, medicines, insights; modals: log-stool, log-meal, log-reflux, check-in, saved; onboarding stack shown once before tabs)
+- `components/` ChunkyButton, Chip, ProgressBar, Mascot, Card
+- `db/` schema.sql, db.ts (all queries live here)
+- `lib/` pure logic (streak, xp, insights, entitlement) + tests
+- `theme.ts` colours, radii, spacing, fonts
+
+## Design tokens — "Bean pantry" palette
+
+- Page background #FAFAF7 (off-white), cards #FFFFFF, ink #3B2A20 (cocoa), muted text #6B5B4E, border #EADFD0, track #F1E8DA
+- Olive #4E7A22 (shadow #36561A, tint #EEF4E4, light #7FAE45 with ink text) — primary actions (SAVE, CONTINUE), healthy stools, Gus the bean
+- Terracotta #E07A4F (shadow #B5562D, tint #FBE6DC, text on tint #8F3B17; text on terracotta = ink) — food, constipated
+- Slate teal #3E7C8C (shadow #2B5966, tint #E2EFF1, light #5E9AA8) — water, loose stools, sleep
+- Berry #A24C70 (shadow #7A3553, tint #F7E6ED, text on tint #6E2C49) — mood, XP
+- Brick #B83A2E (tint #FBE3E0, text on tint #8A2318) — warnings (blood)
+- Mustard #E9B44C (shadow #B8862A, tint #FBF0D6, text on tint #6E4F0C; text on mustard = ink) — heartburn/reflux, badges, stars
+- Font: Nunito 700–900. Radius 14–18. Buttons: solid colour + 5px darker bottom border, press = shift down 3px.
+- Touch targets ≥ 44px. Text contrast ≥ 4.5:1.
+- Reference phone: Samsung Galaxy A27 (6.7", 1080×2340, ~412×892 dp). Wireframes are drawn at 412×892. On every screen, the content area scrolls and the action buttons (SAVE, DONE, footers, tab bar) stay pinned and visible; test layouts at this size and at a small phone (360×780).
+
+## Rules
+
+- Data stays on device. No analytics. The only network calls allowed are Google Play Billing/RevenueCat and the opt-in AI proxy (stats only, never raw logs).
+- Medicines: the user enters their own medicines and schedules (daily, weekly, every N days, as needed). The app tracks doses (taken / skipped), reminds on the user's schedule, and for injections records and suggests rotating the site. Never suggest, change or comment on doses; always say to follow the doctor or pharmacist. Medicines tab colour: berry.
+- Undo everywhere: every log (stool, meal, heartburn, check-in, water, medicine dose) shows an "Undo" toast for 5 seconds, and the Saved screen has "Logged by mistake? Undo". Undo = soft delete (set deleted_at), never a hard delete, and all counts, streaks, XP and insights ignore deleted rows. Past entries can be edited or deleted from the Today timeline. As-needed medicines have a − button next to "+ Log dose".
+- Reminders: user-controlled per type (medicines, stool, meals, heartburn, check-in, water), each with on/off, frequency and time; quiet hours 10pm–7am apply to everything except medicines. Ask for notification permission only when the user first turns a reminder on.
+- Launch: **every launch** shows only the native splash (expo-splash-screen: Gus on olive #4E7A22, white outline), held only while fonts and the DB load, then straight to Today. **First launch only** (no `onboarded` flag): a two-screen intro before onboarding: 1) olive background, Gus drops in with a squash-and-stretch bounce and waves (~1s); 2) Gus shrinks up and the white "Loobly" wordmark (Nunito 900) pops in with "Get to know your gut" (~1s), then onboarding. Tap anywhere skips. Reduce Motion: show screen 2 static for 1s. Gus on olive uses a lighter body (#8FBF52) with a white outline so he stands out. No sound.
+- Onboarding: welcome + 9 one-question-per-screen steps (age, about you, habits, gut baseline, symptoms, diet, health, goal, reminders + privacy). Every step skippable; answers saved to `user_profile` and editable in Settings. App is 16+: "Under 16" blocks continuing (GDPR digital age of consent in Ireland). Use answers to personalise: hide irrelevant food tags, order Home buttons and goals by main goal, schedule the reminder, set AI opt-in.
+- Bristol 1–2 = constipated, 3–4 = healthy, 5 = soft, 6–7 = diarrhoea.
+- "Tried, nothing passed": a button on Log stool that saves a stool entry with `passed = 0` and no Bristol type (straining and pain can still be ticked). It counts as a log for streak, XP and the daily goal, and as a constipation sign in Insights, but it is NOT a bowel movement: exclude it from stool frequency, Bristol averages and food-pattern stats. Insights shows "X days since your last poo" (passed = 1 only) as information; no GP card for this.
+- Sounds: light, short (≤ ~400ms), soft (≤ ~50% volume, no harsh highs), bundled with the app. **Off by default** (setting `sounds_enabled`, offered on the onboarding privacy/reminders step and in Settings); haptics have their own toggle and stay on. Respect silent mode and mix with the user's music (never interrupt it). All playback goes through one `useSound()` hook in `lib/sound.ts` that preloads every sound once; nothing else touches audio. Every sound is paired with a haptic. Map: chip/card tap = soft tok (or haptic only); log saved = two-note bloop; Saved screen = Gus squeak + confetti pop; + Water = glug; daily goal done = 3-note chime; streak milestone = small fanfare; badge = sparkle; undo = soft reverse whoop; medicine done = calm single bell; "nothing passed" = none or neutral tap. **Never** play sounds on red-flag/GP cards, the chest-pain warning, errors, app open or tab changes. Record each sound's source and licence in `docs/sound-credits.md`.
+- Smoking, vaping and alcohol tracking: Today has compact quick-log buttons **+ Cigarette**, **+ Vape** (one tap = +1, Undo toast) and **+ Drink** (opens Log drink: Pint / Glass of wine / Spirit or shot / Can or bottle, plus how many). Saved in `consumption_log` (soft delete). Buttons show only if onboarding smoking isn't 'never' (cigarette/vape) or alcohol isn't 'rarely' (drink); Settings can turn each on or off. Optional personal daily limits (`user_profile.cigarette_limit`, `vape_limit`, `drink_limit`; NULL = off) appear as a "Under N (your limit)" row in Daily goals (bar turns brick if over; never counted as a goal "done"). Insights card "Smoking & drinking": this week vs last week, days under limit, and plain-fact comparisons with heartburn and stools from the user's own logs. Count drinks as the user logs them; no units/standard-drink maths, no judgement, no advice to quit or cut down.
+- Red flags (blood, black stool, diarrhoea 3+ days, trouble swallowing, vomiting with reflux) → show a gentle "see your GP" card. Never diagnose.
+- The heartburn screen always shows: "Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn. Call 112 or 999."
+- Heartburn severity 1–5: Mild, Annoying, Uncomfortable, Bad, Severe. A "No heartburn" button saves severity 0 so symptom-free days count in insights (exclude severity 0 when counting episodes). Reflux triggers to tag: spicy, fried/fatty, alcohol, caffeine, chocolate, citrus/tomato, fizzy drinks, mint, large meals, lying down within 3h of eating.
+
+## Public repo
+
+- The GitHub repo is public. Never commit secrets, keys, keystores, `.env` files, real user data or real health data (seed data must be fake).
+- The RevenueCat public SDK key may live in app config. The RevenueCat secret key, Supabase service-role key and AI API key live only in Supabase/EAS/GitHub secrets.
+- Before suggesting a commit, check the diff for anything secret-looking and warn me.
+
+## Accounts and paywall
+
+- No app account. The phone is the user: profile in `user_profile`, data in the encrypted SQLite DB.
+- Purchases are tied to the user's Google Play account via RevenueCat (anonymous app user ID). "Restore purchases" in Settings brings Pro back after a reinstall or on a new phone. No login.
+- All gating goes through one hook, `useEntitlement()` in `lib/entitlement.ts`, returning `{ isPro, loading }`. Never check purchases anywhere else. Until the paywall ships, it returns `isPro: true` in dev and `false` in prod with nothing gated.
+- Free tier: all logging, undo, reminders, medicines, basic Insights (chart, healthy days, badges), CSV/JSON export. Never paywall logging, safety cards or deleting/exporting your own data.
+- Pro (later): AI pattern analysis, food-trigger and heartburn reports, doctor PDF, 2-week experiments, encrypted backup/restore.
+- The AI proxy (Supabase Edge Function) must verify the RevenueCat entitlement server-side before calling the model. Never trust an `isPro` flag sent from the app.
+- Restoring Pro does not restore data: the SQLCipher key is in the Android Keystore and isn't backed up. Data moves between phones only through the encrypted backup file (passphrase chosen by the user). Say this clearly in Settings.
+- Optional sign-in (cloud backup/sync) is a possible future Pro feature only; the app must always work fully without it.
