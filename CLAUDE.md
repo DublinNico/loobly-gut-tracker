@@ -61,6 +61,19 @@ Use these headings, keep it short, and stop at the end with "Reply 'go' to start
 - Touch targets ≥ 44px. Text contrast ≥ 4.5:1.
 - Reference phone: Samsung Galaxy A27 (6.7", 1080×2340, ~412×892 dp). Wireframes are drawn at 412×892. On every screen, the content area scrolls and the action buttons (SAVE, DONE, footers, tab bar) stay pinned and visible; test layouts at this size and at a small phone (360×780).
 
+## Design principles
+
+Check these in every briefing; CodeRabbit (`.coderabbit.yaml`) checks them on every PR.
+
+- One solid primary button per screen (olive); other actions use tint or outline styles, so the main action stands out.
+- Chips are choices the user taps; buttons are actions. They must look clearly different.
+- Group with spacing: `spacing.sm` inside a group, `spacing.lg` between groups.
+- Cards only for grouped or tappable content, never around every element.
+- Most-used actions first; order Today's buttons by the user's main goal.
+- Each screen does one job. A log takes under 10 seconds, with SAVE reachable without scrolling.
+- Keep Gus and icons simple shapes, readable at 24px.
+- Avoid AI design slop: no sparkle icons (including for AI), no arrows on every button, no pulsing dots, no coloured left-border accents, no glows or blurs, no eyebrow labels or decorative pills above headings, no serif or italic display fonts, no made-up stats (numbers come only from the user's own logs), and Gus speaks in friendly full sentences, not two-word fragments.
+
 ## Rules
 
 - Data stays on device. No analytics. The only network calls allowed are Google Play Billing/RevenueCat and the opt-in AI proxy (stats only, never raw logs).
