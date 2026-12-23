@@ -30,10 +30,11 @@ jobs:
         run: npm ci
 
       # Fails on high/critical advisories in packages the app depends on (dev tools like
-      # Jest and ESLint are left out). If this goes red: see "When the audit fails" in
-      # CONTRIBUTING.md. Never use `npm audit fix --force`.
+      # Jest and ESLint are left out), except reviewed entries in audit-allowlist.json
+      # (each has a reason, expiry date and issue). If this goes red: see "When the
+      # audit fails" in CONTRIBUTING.md. Never use `npm audit fix --force`.
       - name: Audit dependencies (high/critical)
-        run: npm audit --audit-level=high --omit=dev
+        run: npm run audit:ci
 
       - name: Lint
         run: npx expo lint

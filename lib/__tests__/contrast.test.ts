@@ -1,6 +1,8 @@
+// Tests for lib/contrast.ts, plus a check that every text colour the app is
+// allowed to use is readable on its background (WCAG AA: at least 4.5:1).
 import { describe, expect, it } from '@jest/globals';
 
-import { colors, type ColorName } from '../../theme';
+import { buttonVariants, colors, tones, type ColorName } from '../../theme';
 import { contrastRatio, hexToRgb, relativeLuminance } from '../contrast';
 
 describe('hexToRgb', () => {
@@ -73,5 +75,20 @@ const textPairs: [text: ColorName, background: ColorName][] = [
 describe('theme text contrast (WCAG AA, >= 4.5:1)', () => {
   it.each(textPairs)('%s on %s', (text, background) => {
     expect(contrastRatio(colors[text], colors[background])).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+// These rows are built FROM theme.ts, so adding a button variant or chip tone
+// automatically adds its check. Object.entries turns { olive: {...} } into
+// [['olive', {...}], ...] so it.each can loop over it.
+describe('every ChunkyButton variant is readable', () => {
+  it.each(Object.entries(buttonVariants))('%s button', (_name, v) => {
+    expect(contrastRatio(colors[v.text], colors[v.bg])).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('every selected Chip tone is readable', () => {
+  it.each(Object.entries(tones))('%s chip', (_name, t) => {
+    expect(contrastRatio(colors[t.text], colors[t.tint])).toBeGreaterThanOrEqual(4.5);
   });
 });

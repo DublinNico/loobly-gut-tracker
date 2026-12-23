@@ -1,0 +1,21 @@
+{
+  "$comment": "Advisories CI's audit gate (scripts/audit.js) may ignore. Every entry needs a reason, the date added, an expiry date (YYYY-MM-DD) and a GitHub issue. Expired entries fail CI on purpose, so they get re-checked. See CONTRIBUTING.md 'When the audit fails'.",
+  "advisories": [
+    {
+      "id": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "reason": "Via react-native-svg > css-select. Only used to parse <style> in SVG XML (SvgCss); Loobly draws SVG with components and never parses SVG text. No compatible fix yet.",
+      "added": "2026-12-23",
+      "expires": "2027-03-23",
+      "issue": "https://github.com/DublinNico/loobly-gut-tracker/issues/38"
+    },
+    {
+      "id": "GHSA-67qx-9g9r-35qr",
+      "package": "domutils",
+      "reason": "Via react-native-svg > css-select. getFeed() (RSS/Atom parsing) is never used by react-native-svg or Loobly. No compatible fix yet.",
+      "added": "2026-12-23",
+      "expires": "2027-03-23",
+      "issue": "https://github.com/DublinNico/loobly-gut-tracker/issues/38"
+    }
+  ]
+}
