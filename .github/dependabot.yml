@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # Keep the GitHub Actions used by CI up to date.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # npm: security fixes only. Routine version bumps are off (limit 0) because
+  # Dependabot doesn't know which versions fit the Expo SDK; use
+  # `npx expo install --fix` for those instead.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

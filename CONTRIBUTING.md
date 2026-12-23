@@ -29,7 +29,7 @@ docs(adr): record no-accounts decision
 ## Pull requests
 
 - Open a PR into `main`, link the issue (`Closes #12`), fill in the template.
-- CI (lint, type-check, tests) must pass once it's added in Sprint 1.
+- CI (`.github/workflows/ci.yml`) runs lint, type-check and tests on every PR. The `check` job is required: a PR can't be merged into `main` until it's green.
 - Tick the [Definition of Done](docs/definition-of-done.md) checklist, then squash-merge.
 
 ## Releases

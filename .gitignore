@@ -50,3 +50,8 @@ Thumbs.db
 # Local databases (real data must never be committed)
 *.db
 *.sqlite
+
+# Expo / TypeScript build leftovers
+.kotlin/
+*.orig.*
+*.tsbuildinfo

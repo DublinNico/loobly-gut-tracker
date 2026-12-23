@@ -1,0 +1,77 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { colors, type ColorName } from '../../theme';
+import { contrastRatio, hexToRgb, relativeLuminance } from '../contrast';
+
+describe('hexToRgb', () => {
+  it('converts #RRGGBB to numbers', () => {
+    expect(hexToRgb('#4E7A22')).toEqual([78, 122, 34]);
+  });
+
+  it('ignores letter case', () => {
+    expect(hexToRgb('#4e7a22')).toEqual(hexToRgb('#4E7A22'));
+  });
+
+  it.each(['red', '#FFF', '', '4E7A22', '#GGGGGG', '#4E7A2299'])('throws on "%s"', (bad) => {
+    expect(() => hexToRgb(bad)).toThrow();
+  });
+});
+
+describe('relativeLuminance', () => {
+  it('is 0 for black and 1 for white', () => {
+    expect(relativeLuminance('#000000')).toBe(0);
+    expect(relativeLuminance('#FFFFFF')).toBe(1);
+  });
+});
+
+describe('contrastRatio', () => {
+  it('is 21 for black on white (the maximum)', () => {
+    expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21);
+  });
+
+  it('is 1 for a colour on itself (the minimum)', () => {
+    expect(contrastRatio('#FFFFFF', '#FFFFFF')).toBe(1);
+  });
+
+  it('gives the same answer whichever order the colours are in', () => {
+    expect(contrastRatio(colors.ink, colors.bg)).toBe(contrastRatio(colors.bg, colors.ink));
+  });
+});
+
+// Every text-on-background pair the app is allowed to use.
+// Add a row here whenever a new pair appears in the UI.
+const textPairs: [text: ColorName, background: ColorName][] = [
+  ['ink', 'bg'],
+  ['ink', 'card'],
+  ['ink', 'track'],
+  ['muted', 'bg'],
+  ['muted', 'card'],
+  ['muted', 'track'],
+  ['ink', 'oliveTint'],
+  ['ink', 'terracottaTint'],
+  ['ink', 'tealTint'],
+  ['ink', 'berryTint'],
+  ['ink', 'brickTint'],
+  ['ink', 'mustardTint'],
+  ['white', 'olive'],
+  ['white', 'oliveShadow'],
+  ['white', 'teal'],
+  ['white', 'berry'],
+  ['white', 'brick'],
+  ['ink', 'oliveLight'],
+  ['ink', 'terracotta'],
+  ['ink', 'mustard'],
+  ['olive', 'bg'],
+  ['olive', 'card'],
+  ['berry', 'card'],
+  ['terracottaText', 'terracottaTint'],
+  ['berryText', 'berryTint'],
+  ['brickText', 'brickTint'],
+  ['mustardText', 'mustardTint'],
+];
+
+describe('theme text contrast (WCAG AA, >= 4.5:1)', () => {
+  it.each(textPairs)('%s on %s', (text, background) => {
+    expect(contrastRatio(colors[text], colors[background])).toBeGreaterThanOrEqual(4.5);
+  });
+});
