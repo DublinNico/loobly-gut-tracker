@@ -34,6 +34,13 @@ Tested on phone in Expo Go: Nunito loads, 4 tabs switch, olive/berry active colo
 - Tests import `describe/it/expect` from `@jest/globals` (TypeScript 6 doesn't load Jest's global types by itself).
 - Adding a new text/background pair to the UI means adding a row to `lib/__tests__/contrast.test.ts`.
 
+**CI and Dependabot (EN-01, issue #1)**
+- `.github/workflows/ci.yml`: job `check` runs `npm ci`, `npx expo lint`, `npx tsc --noEmit`, `npm test` on every PR and push to `main` (Node from `.nvmrc` = 24).
+- `check` is a required status check on `main`; `main` also requires linear history, so PRs are squash-merged.
+- `.github/dependabot.yml`: weekly GitHub Actions updates; npm security fixes only (routine npm bumps off because they can break Expo SDK compatibility; use `npx expo install --fix`).
+- Dependabot alerts and security updates turned on in repo settings.
+- Review every Dependabot PR together before merging.
+
 **Left over**
 - Native splash is still the Expo default (olive + Gus comes with the launch/intro stage).
 - Android adaptive icon background is still the template blue.
