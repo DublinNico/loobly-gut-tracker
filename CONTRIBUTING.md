@@ -29,8 +29,18 @@ docs(adr): record no-accounts decision
 ## Pull requests
 
 - Open a PR into `main`, link the issue (`Closes #12`), fill in the template.
-- CI (`.github/workflows/ci.yml`) runs lint, type-check and tests on every PR. The `check` job is required: a PR can't be merged into `main` until it's green.
+- CI (`.github/workflows/ci.yml`) runs a dependency audit, lint, type-check and tests on every PR. The `check` job is required: a PR can't be merged into `main` until it's green.
+- CodeRabbit reviews every PR using `.coderabbit.yaml` (Loobly's safety, data, accessibility and design rules). Every conversation must be resolved before merging: fix it, or reply with the reason it doesn't apply.
 - Tick the [Definition of Done](docs/definition-of-done.md) checklist, then squash-merge.
+
+### When the audit fails
+
+CI runs `npm audit --audit-level=high --omit=dev`: it fails on high or critical advisories in packages the app depends on.
+
+1. Run `npm audit --omit=dev` locally to see the package and advisory.
+2. If a non-breaking fix exists, run `npm audit fix` (never `--force`) and check lint, type-check, tests and `npx expo-doctor`.
+3. If the only fix changes the Expo SDK or a core package, wait for the Expo patch and update with `npx expo install --fix`, or merge the Dependabot security PR once CI is green.
+4. If the advisory doesn't affect Loobly (e.g. Windows-only build tooling), record a dated exception as a comment in `ci.yml` and open an issue to remove it later. Never lower the audit level just to get a green build.
 
 ## Releases
 

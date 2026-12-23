@@ -29,6 +29,12 @@ jobs:
       - name: Install (exact versions from package-lock.json)
         run: npm ci
 
+      # Fails on high/critical advisories in packages the app depends on (dev tools like
+      # Jest and ESLint are left out). If this goes red: see "When the audit fails" in
+      # CONTRIBUTING.md. Never use `npm audit fix --force`.
+      - name: Audit dependencies (high/critical)
+        run: npm audit --audit-level=high --omit=dev
+
       - name: Lint
         run: npx expo lint
 

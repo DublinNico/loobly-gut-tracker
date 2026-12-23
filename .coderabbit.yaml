@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review settings for Loobly (local-first gut health app, Expo + TypeScript).
+# The rules below mirror CLAUDE.md. If you change a rule there, change it here too.
+
+language: en-GB
+tone_instructions: >-
+  Plain, friendly English. The author is learning: for each issue, say briefly why it matters
+  and show the smallest fix.
+
+reviews:
+  profile: assertive
+  high_level_summary: true
+  poem: false
+  in_progress_fortune: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+
+  path_filters:
+    - "!package-lock.json"
+    - "!docs/screenshots/**"
+    - "!assets/**"
+    - "!.expo/**"
+    - "!dist/**"
+
+  security_risk_instructions: >-
+    Loobly has no app server and no user accounts. All health data stays on the phone in an
+    encrypted SQLite database. The only allowed network calls are Google Play Billing/RevenueCat
+    and an opt-in AI proxy (Supabase Edge Function) that receives aggregated stats, never raw logs,
+    and must verify the RevenueCat entitlement server-side. The GitHub repo is public.
+
+  path_instructions:
+    - path: "**/*.{ts,tsx}"
+      instructions: |
+        - Colours, radii, spacing and fonts must come from theme.ts. Flag any hard-coded hex colour,
+          font name or magic spacing number in components or screens.
+        - Use AppText (components/AppText.tsx) instead of React Native's Text.
+        - Strict TypeScript: no `any`, no non-null assertions without a reason.
+        - No network calls (fetch, axios, WebSocket, analytics or crash SDKs) except RevenueCat and
+          the opt-in AI proxy. No analytics of any kind.
+        - No secrets, API keys or real health data. Seed and test data must be obviously fake.
+        - New packages must be installed with `npx expo install` and must work with the current
+          Expo SDK.
+
+    - path: "{app,components}/**"
+      instructions: |
+        Accessibility and layout:
+        - Touch targets at least 44x44 dp. Every Pressable/button needs an accessibilityLabel and
+          accessibilityRole. Text contrast at least 4.5:1 (add new pairs to the contrast test).
+        - Screen content scrolls; SAVE/DONE buttons, footers and the tab bar stay pinned and visible.
+        - Respect Reduce Motion for any animation.
+        Safety and wording:
+        - The heartburn screen must always show: "Chest pain with breathlessness, sweating, or pain
+          spreading to your arm or jaw isn't heartburn. Call 112 or 999."
+        - Red flags (blood, black stool, diarrhoea 3+ days, trouble swallowing, vomiting with reflux)
+          show a gentle "see your GP" card. Never diagnose.
+        - Every log shows a 5-second Undo toast.
+        - No sounds on red-flag/GP cards, the chest-pain warning, errors, app open or tab changes.
+          All audio goes through useSound() in lib/sound.ts.
+        - Purchase gating only through useEntitlement(). Never paywall logging, safety cards,
+          export or deleting your own data.
+        Design principles (flag clear breaks):
+        - One solid primary button per screen (olive); other actions use tint or outline styles.
+        - Chips are for choices the user taps; buttons are for actions. They must look different.
+        - Group with spacing: small gaps inside a group, larger gaps between groups.
+        - Cards only for grouped or tappable content, not around every element.
+        - A log should take under 10 seconds, with SAVE reachable without scrolling.
+        Avoid "AI design slop":
+        - No sparkle icons (including for AI features), no arrow icons on every button, no pulsing
+          dots, no coloured left-border accents, no glows/blurs, no eyebrow labels or decorative
+          pills above headings, no italic or serif display fonts (Nunito 700-900 only).
+        - No made-up statistics. Numbers shown to the user come only from their own logs.
+        - Gus speaks in friendly full sentences, not two-word fragments.
+
+    - path: "db/**"
+      instructions: |
+        - All SQL lives in db/. Use parameterised queries only; never build SQL with string
+          concatenation of user input.
+        - Undo and delete are soft deletes (set deleted_at). Never hard DELETE user entries.
+        - Every read must filter `deleted_at IS NULL` so counts, streaks, XP and insights ignore
+          deleted rows.
+        - Stool entries with passed = 0 ("tried, nothing passed") count for streak, XP and the daily
+          goal but are excluded from stool frequency, Bristol averages and food-pattern stats.
+        - Heartburn severity 0 ("no heartburn") is excluded when counting episodes.
+
+    - path: "lib/**"
+      instructions: |
+        - Pure logic only: no React, no database or device APIs.
+        - Every exported function needs unit tests, including boundaries, empty data, midnight and
+          timezone edges, and undone (deleted) entries.
+        - Bristol 1-2 = constipated, 3-4 = healthy, 5 = soft, 6-7 = diarrhoea.
+
+    - path: "**/*medicine*"
+      instructions: |
+        - Never suggest, change or comment on doses. Wording must tell the user to follow their
+          doctor or pharmacist.
+        - Medicine reminders ignore quiet hours (10pm-7am); every other reminder respects them.
+
+    - path: "**/*.test.{ts,tsx}"
+      instructions: |
+        - Fake data only. Test names describe the behaviour being checked.
+        - Prefer boundary values and edge cases over many similar happy-path tests.
+
+    - path: ".github/**"
+      instructions: |
+        - Least-privilege `permissions`. No secrets in plain text; use GitHub secrets.
+        - Pin actions to a released major version. Never use `npm audit fix --force` or skip CI steps.

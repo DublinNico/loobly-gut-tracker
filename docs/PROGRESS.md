@@ -41,6 +41,12 @@ Tested on phone in Expo Go: Nunito loads, 4 tabs switch, olive/berry active colo
 - Dependabot alerts and security updates turned on in repo settings.
 - Review every Dependabot PR together before merging.
 
+**Audit gate and CodeRabbit rules (follow-up to #1)**
+- CI step `npm audit --audit-level=high --omit=dev` before lint. `npm audit fix` updated cross-spawn 7.0.6 → 7.1.2 (critical, Windows build tooling) and babel-plugin-istanbul 8.0.0 → 8.0.2 (dev). 3 moderate advisories remain (minimatch via Expo; only fix would downgrade to SDK 52), below the gate.
+- `.coderabbit.yaml`: profile `assertive`, en-GB, per-folder rules for safety wording, soft delete, no network calls, accessibility, theme tokens, design principles and "AI slop" patterns.
+- CLAUDE.md: new "Design principles" section (design laws + slop rules); keep it in sync with `.coderabbit.yaml`.
+- CONTRIBUTING.md: "When the audit fails" steps; resolve every CodeRabbit conversation.
+
 **Left over**
 - Native splash is still the Expo default (olive + Gus comes with the launch/intro stage).
 - Android adaptive icon background is still the template blue.
