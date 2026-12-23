@@ -11,6 +11,8 @@
 // forever. This keeps the gate strict for every other advisory.
 //
 // Rules:
+//   - npm couldn't finish the scan       -> FAILS (exit 2), never a silent pass
+//   - allowlist entry missing details    -> FAILS (reason, dates, issue required)
 //   - allowlisted + not expired          -> reported, doesn't fail
 //   - allowlisted but expired            -> FAILS (forces a re-check)
 //   - high/critical, not allowlisted     -> FAILS
@@ -25,6 +27,70 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
 const BLOCKING = new Set(['high', 'critical']);
+const DATE = /^\d{4}-\d{2}-\d{2}$/; // YYYY-MM-DD
+
+/**
+ * True for a real calendar date in YYYY-MM-DD form. The regex checks the
+ * shape; the round trip catches impossible dates. (JavaScript quietly turns
+ * 2027-02-31 into 3 March, so converting back gives a different string.)
+ */
+function isRealDate(value) {
+  if (!DATE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+/**
+ * Did npm actually finish a scan? When the registry is down or the network
+ * fails, `npm audit --json` prints `{ "message": …, "error": … }` instead of a
+ * report. That has no `vulnerabilities`, which must NOT be read as "no
+ * vulnerabilities", or CI would go green without any audit at all.
+ * A real report always has auditReportVersion, vulnerabilities and
+ * metadata.vulnerabilities (the counts).
+ *
+ * @param {unknown} report parsed JSON from npm
+ * @returns {boolean}
+ */
+function isCompleteReport(report) {
+  return (
+    typeof report === 'object' &&
+    report !== null &&
+    !('error' in report) &&
+    typeof report.auditReportVersion === 'number' &&
+    typeof report.vulnerabilities === 'object' &&
+    report.vulnerabilities !== null &&
+    typeof report.metadata?.vulnerabilities === 'object'
+  );
+}
+
+/**
+ * Checks every allowlist entry has the review details CONTRIBUTING.md asks
+ * for. An entry without an expiry date would waive an advisory forever, so
+ * a broken entry fails the audit instead of being trusted.
+ *
+ * @param {object[]} entries
+ * @returns {string[]} one message per problem (empty = all good)
+ */
+function validateAllowlist(entries) {
+  if (!Array.isArray(entries)) return ['audit-allowlist.json: "advisories" must be a list'];
+  const problems = [];
+  entries.forEach((entry, index) => {
+    const name = `audit-allowlist.json entry ${index + 1} (${entry?.id ?? 'no id'})`;
+    for (const field of ['id', 'package', 'reason', 'issue']) {
+      if (typeof entry?.[field] !== 'string' || entry[field].trim() === '') problems.push(`${name}: missing "${field}"`);
+    }
+    for (const field of ['added', 'expires']) {
+      const value = entry?.[field];
+      if (typeof value !== 'string' || !isRealDate(value)) {
+        problems.push(`${name}: "${field}" must be a real date like 2027-03-23`);
+      }
+    }
+    if (typeof entry?.issue === 'string' && !entry.issue.startsWith('https://')) {
+      problems.push(`${name}: "issue" must be a link to the GitHub issue`);
+    }
+  });
+  return problems;
+}
 
 /**
  * Pulls every real advisory out of an `npm audit --json` report.
@@ -86,6 +152,13 @@ function main() {
   const root = path.join(__dirname, '..');
   const allowlist = JSON.parse(readFileSync(path.join(root, 'audit-allowlist.json'), 'utf8')).advisories;
 
+  // A broken allowlist entry (e.g. no expiry date) fails before anything else.
+  const problems = validateAllowlist(allowlist);
+  if (problems.length > 0) {
+    for (const problem of problems) console.error(`BLOCKING  ${problem}`);
+    process.exit(1);
+  }
+
   // npm audit exits with code 1 when it finds anything, so we read its JSON
   // output ourselves instead of trusting the exit code. shell: true lets this
   // find `npm` on Windows as well as Linux.
@@ -95,6 +168,12 @@ function main() {
     report = JSON.parse(result.stdout);
   } catch {
     console.error('Could not read npm audit output:\n', result.stderr || result.stdout);
+    process.exit(2);
+  }
+  // npm answered, but with an error (e.g. registry unreachable): no scan
+  // happened, so fail rather than pretend everything is fine.
+  if (!isCompleteReport(report)) {
+    console.error('npm audit did not complete a scan, so the audit failed:\n', report.message ?? result.stdout);
     process.exit(2);
   }
 
@@ -115,4 +194,4 @@ function main() {
 // not when the test file imports this module.
 if (require.main === module) main();
 
-module.exports = { collectAdvisories, evaluate };
+module.exports = { collectAdvisories, evaluate, isCompleteReport, validateAllowlist };

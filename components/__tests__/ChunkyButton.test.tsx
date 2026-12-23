@@ -6,7 +6,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { ChunkyButton } from '../ChunkyButton';
+import { ChunkyButton, chunkyPressStyle } from '../ChunkyButton';
 
 describe('ChunkyButton', () => {
   it('shows its label and is announced as a button', async () => {
@@ -35,5 +35,26 @@ describe('ChunkyButton', () => {
   it('uses accessibilityLabel instead of the label when given', async () => {
     await render(<ChunkyButton label="+" accessibilityLabel="Add a glass of water" onPress={() => {}} />);
     expect(screen.getByRole('button', { name: 'Add a glass of water' })).toBeOnTheScreen();
+  });
+});
+
+describe('chunkyPressStyle (the press effect, issue #2 Scenario 2)', () => {
+  // Bottom border + bottom padding = the space under the label. It must stay
+  // the same when pressed, or everything below the button would jump.
+  const bottomSpace = (pressed: boolean) => {
+    const s = chunkyPressStyle(pressed);
+    return s.borderBottomWidth + s.paddingBottom;
+  };
+
+  it('rests with a 5px bottom border and no shift', () => {
+    expect(chunkyPressStyle(false)).toMatchObject({ borderBottomWidth: 5, transform: [{ translateY: 0 }] });
+  });
+
+  it('when pressed, moves down 3px and thins the border to 2px', () => {
+    expect(chunkyPressStyle(true)).toMatchObject({ borderBottomWidth: 2, transform: [{ translateY: 3 }] });
+  });
+
+  it('keeps the same height pressed or not', () => {
+    expect(bottomSpace(true)).toBe(bottomSpace(false));
   });
 });

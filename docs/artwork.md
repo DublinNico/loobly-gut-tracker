@@ -53,11 +53,13 @@ Suggested `app.json` settings:
 }
 ```
 
+> **Note:** the `expo-notifications` entry only works once the package is installed with `npx expo install expo-notifications`. It isn't installed yet, so leave that entry out until the reminders stage adds notifications; otherwise the build fails.
+
 ## `svg/`
 
 | Folder | Contents |
 |---|---|
-| `gus/` | Gus moods: `happy` (Today), `waving` (onboarding), `cheering` (Saved), `thinking` (empty states), `on-olive` (launch screens). All share one viewBox, so they swap cleanly. |
+| `gus/` | Gus moods: `happy` (Today), `waving` (onboarding), `cheering` (Saved), `thinking` (empty states), `on-olive` (launch screens). Most use the viewBox `-8 -16 120 118`, but `cheering` is taller (`-8 -22 120 124`) to fit his raised arms. `components/Mascot.tsx` draws every mood in that taller box, so they swap cleanly. |
 | `brand/` | "Loobly" wordmark in olive, white and ink, converted to outlines, so no font is needed |
 | `bristol/` | Bristol types 1–7, coloured by zone: terracotta = constipated, olive = healthy, light teal = soft, teal = diarrhoea |
 | `icons/` | Tab bar, top bar (streak, XP, water), quick-log buttons, drink types, badge, undo, lock, close, back |

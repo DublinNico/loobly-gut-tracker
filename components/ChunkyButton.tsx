@@ -28,6 +28,29 @@ import {
   type ButtonVariant,
 } from '@/theme';
 
+// Vertical padding inside the button (12dp).
+const PADDING_VERTICAL = spacing.sm + spacing.xs;
+// How much thinner the bottom border gets when pressed (5 - 2 = 3dp).
+const BORDER_LOSS = chunky.borderBottom - chunky.borderBottomPressed;
+
+/**
+ * The parts of the style that change while the button is held down.
+ * A separate pure function so tests can check it without a real finger.
+ *
+ * Pressed: thinner bottom border + the whole button moved down 3dp. The
+ * border loses 3dp, so the bottom padding gains 3dp: the button's height
+ * stays the same. (translateY only moves how it LOOKS; it doesn't change
+ * layout, so without the extra padding the button would get 3dp shorter and
+ * everything below it would jump up.)
+ */
+export function chunkyPressStyle(pressed: boolean) {
+  return {
+    borderBottomWidth: pressed ? chunky.borderBottomPressed : chunky.borderBottom,
+    paddingBottom: pressed ? PADDING_VERTICAL + BORDER_LOSS : PADDING_VERTICAL,
+    transform: [{ translateY: pressed ? chunky.pressShift : 0 }],
+  };
+}
+
 // The props (inputs) this component accepts. `?` means optional.
 type ChunkyButtonProps = {
   /** Text on the button. Also used as the screen-reader label by default. */
@@ -82,11 +105,9 @@ export function ChunkyButton({
           // Outline buttons need a thin border all round to show their edge
           // on a white card; solid buttons only need the bottom one.
           borderWidth: variant === 'outline' ? 2 : 0,
-          // Pressed: thinner bottom border + moved down. The two numbers add
-          // up to the same total (2 + 3 = 5), so the layout doesn't jump.
-          borderBottomWidth: pressed ? chunky.borderBottomPressed : chunky.borderBottom,
-          transform: [{ translateY: pressed ? chunky.pressShift : 0 }],
         },
+        // Border, padding and position while held (see chunkyPressStyle).
+        chunkyPressStyle(pressed),
         disabled && styles.disabled,
         style, // parent's styles go last so they can override layout
       ]}>
@@ -109,7 +130,7 @@ const styles = StyleSheet.create({
     minHeight: touchTarget, // accessibility: at least 44dp tall
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + spacing.xs, // 12
+    paddingTop: PADDING_VERTICAL, // paddingBottom is set above (it changes when pressed)
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,

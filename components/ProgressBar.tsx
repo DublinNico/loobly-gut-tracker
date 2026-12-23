@@ -10,7 +10,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { progressFraction } from '@/lib/progress';
-import { colors, type ColorName } from '@/theme';
+import { colors, radii, type ColorName } from '@/theme';
 
 type ProgressBarProps = {
   /** How much is done, e.g. 1.2 (litres) or 2 (meals). */
@@ -47,12 +47,12 @@ export function ProgressBar({ value, max, color, accessibilityLabel }: ProgressB
 const styles = StyleSheet.create({
   track: {
     height: 14,
-    borderRadius: 7, // half the height = fully rounded ends
+    borderRadius: radii.progress, // half the height = fully rounded ends
     backgroundColor: colors.track,
     overflow: 'hidden', // keeps the fill's corners inside the rounded track
   },
   fill: {
     height: '100%',
-    borderRadius: 7,
+    borderRadius: radii.progress,
   },
 });

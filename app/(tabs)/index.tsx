@@ -17,8 +17,8 @@ import { AppText } from '@/components/AppText';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
+import { GalleryGoal, GallerySection } from '@/components/gallery/GalleryParts';
 import { Mascot, type MascotMood } from '@/components/Mascot';
-import { ProgressBar } from '@/components/ProgressBar';
 import { spacing, type ButtonVariant, type Tone } from '@/theme';
 
 // Data for the gallery. Keeping it in arrays means the JSX below can loop
@@ -64,7 +64,7 @@ export default function TodayScreen() {
         </View>
 
         {/* ---- Buttons: every colour variant ---- */}
-        <Section title="Buttons">
+        <GallerySection title="Buttons">
           <ChunkyButton label="Save" size="lg" onPress={() => {}} />
           {VARIANTS.map((variant) => (
             <ChunkyButton key={variant} label={variant} variant={variant} onPress={() => {}} />
@@ -75,10 +75,10 @@ export default function TodayScreen() {
             variant="outline"
             onPress={() => {}}
           />
-        </Section>
+        </GallerySection>
 
         {/* ---- Buttons with icons, in rows like the Today wireframe ---- */}
-        <Section title="Buttons with icons">
+        <GallerySection title="Buttons with icons">
           <View style={styles.row}>
             <ChunkyButton
               label="Stool"
@@ -117,10 +117,10 @@ export default function TodayScreen() {
             icon={{ ios: 'drop', android: 'water_drop', web: 'water_drop' }}
             onPress={() => setGlasses((n) => n + 1)}
           />
-        </Section>
+        </GallerySection>
 
         {/* ---- Chips: tap to switch on and off ---- */}
-        <Section title="Chips">
+        <GallerySection title="Chips">
           <View style={styles.wrap}>
             {SYMPTOMS.map((label) => (
               <Chip
@@ -138,26 +138,26 @@ export default function TodayScreen() {
               <Chip key={tone} label={tone} selected tone={tone} onToggle={() => {}} />
             ))}
           </View>
-        </Section>
+        </GallerySection>
 
         {/* ---- Card holding progress bars, like "Daily goals" ---- */}
-        <Section title="Card with progress bars">
+        <GallerySection title="Card with progress bars">
           <Card>
             <AppText weight="extraBold" style={styles.cardTitle}>
               Daily goals
             </AppText>
-            <Goal label="Log a stool" value={1} max={1} unit="" color="oliveLight" />
-            <Goal label="Log 3 meals" value={2} max={3} unit="" color="terracotta" />
-            <Goal label="Drink 2L water" value={1.2} max={2} unit="L" color="teal" />
-            <Goal label="Mood check-in" value={0} max={1} unit="" color="berry" />
+            <GalleryGoal label="Log a stool" value={1} max={1} unit="" color="oliveLight" />
+            <GalleryGoal label="Log 3 meals" value={2} max={3} unit="" color="terracotta" />
+            <GalleryGoal label="Drink 2L water" value={1.2} max={2} unit="L" color="teal" />
+            <GalleryGoal label="Mood check-in" value={0} max={1} unit="" color="berry" />
           </Card>
           <Card onPress={() => {}} accessibilityLabel="Tappable card example">
             <AppText>This card is tappable: it dims while you hold it.</AppText>
           </Card>
-        </Section>
+        </GallerySection>
 
         {/* ---- Every Gus mood ---- */}
-        <Section title="Gus">
+        <GallerySection title="Gus">
           <View style={styles.wrap}>
             {MOODS.map((mood) => (
               <View key={mood} style={styles.gusItem}>
@@ -166,40 +166,9 @@ export default function TodayScreen() {
               </View>
             ))}
           </View>
-        </Section>
+        </GallerySection>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-// ---- Small helpers used only by this gallery ----------------------------------
-
-/** A titled group. Big gap between sections, small gap inside one. */
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <AppText weight="black" style={styles.sectionTitle}>
-        {title}
-      </AppText>
-      {children}
-    </View>
-  );
-}
-
-/** One goal row: label + "value/max" on top, bar underneath. */
-function Goal(props: { label: string; value: number; max: number; unit: string; color: 'oliveLight' | 'terracotta' | 'teal' | 'berry' }) {
-  const { label, value, max, unit, color } = props;
-  return (
-    <View style={styles.goal}>
-      <View style={styles.goalTop}>
-        <AppText weight="extraBold">{label}</AppText>
-        <AppText weight="extraBold" color="muted">
-          {value}/{max}
-          {unit}
-        </AppText>
-      </View>
-      <ProgressBar value={value} max={max} color={color} accessibilityLabel={`${label}, ${value} of ${max}${unit}`} />
-    </View>
   );
 }
 
@@ -209,13 +178,9 @@ const styles = StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroText: { flex: 1, gap: spacing.xs },
   title: { fontSize: 26 },
-  section: { gap: spacing.sm },
-  sectionTitle: { fontSize: 20 },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   cardTitle: { fontSize: 18 },
-  goal: { gap: spacing.xs },
-  goalTop: { flexDirection: 'row', justifyContent: 'space-between' },
   gusItem: { alignItems: 'center', gap: spacing.xs },
 });
