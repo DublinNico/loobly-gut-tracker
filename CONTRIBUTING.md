@@ -35,12 +35,12 @@ docs(adr): record no-accounts decision
 
 ### When the audit fails
 
-CI runs `npm audit --audit-level=high --omit=dev`: it fails on high or critical advisories in packages the app depends on.
+CI runs `npm run audit:ci` (`scripts/audit.js`): it fails on high or critical advisories in packages the app depends on, except reviewed entries in `audit-allowlist.json`.
 
 1. Run `npm audit --omit=dev` locally to see the package and advisory.
 2. If a non-breaking fix exists, run `npm audit fix` (never `--force`) and check lint, type-check, tests and `npx expo-doctor`.
 3. If the only fix changes the Expo SDK or a core package, wait for the Expo patch and update with `npx expo install --fix`, or merge the Dependabot security PR once CI is green.
-4. If the advisory doesn't affect Loobly (e.g. Windows-only build tooling), record a dated exception as a comment in `ci.yml` and open an issue to remove it later. Never lower the audit level just to get a green build.
+4. If the advisory doesn't affect Loobly and has no compatible fix, add it to `audit-allowlist.json` with the advisory ID, package, reason, date added, an expiry date (about 3 months out) and a GitHub issue to remove it. Expired entries fail CI on purpose. Never lower the audit level just to get a green build.
 
 ## Releases
 
