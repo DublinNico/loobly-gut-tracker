@@ -8,12 +8,42 @@ Read this at the start of every session.
 |---|---|---|
 | 0 | Foundations: theme tokens, Nunito, 4 tabs, Jest, this file | ✅ Done (2026-12-23) |
 | 1 | Core components: ChunkyButton, Chip, Card, ProgressBar, Mascot (Gus) | ✅ Done (2026-12-23) |
-| 2 | Database: `db/schema.sql`, `db/db.ts`, splash waits for DB | ⏳ Next |
-| 3 | Log stool + Saved screen + Undo toast (soft delete) | ⏳ |
+| 2 | Database: `db/schema.sql`, `db/db.ts`, splash waits for DB | ✅ Done (2026-12-24) |
+| 3 | Log stool + Saved screen + Undo toast (soft delete) | ⏳ Next |
 | 4 | Today timeline (edit/delete past entries) | ⏳ |
 | 5+ | Meals & heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
+
+## Stage 2 — Database (done 2026-12-24, EN-04 #4)
+
+Tested on phone in Expo Go: splash then gallery, Database card "Ready · schema v1 · 0 stool entries", fake-data button adds entries, count unchanged after fully closing and reopening Expo Go, no red errors in the terminal. Browser preview also works (data survives a page reload).
+
+**Done**
+- Installed `expo-sqlite`, `expo-secure-store`, `expo-crypto` (their config plugins were added to `app.json`).
+- `db/schema.sql` (readable schema) and `db/migrations.ts` (version 1): `stool_log` with Bristol 1–7, `passed` (CHECK ties Bristol to passed), straining/pain/urgency/blood/mucus/black, note, created/updated/deleted_at, and a partial index on live rows.
+- `db/queries.ts` (all SQL text), `db/db.ts` (`initDatabase`, `insertStool`, `softDeleteStool`, `countLiveStools`, `getSchemaVersion`, `isEncrypted`), `db/key.ts` (256-bit key in SecureStore), `db/seed.ts` (dev-only fake data).
+- `lib/migrate.ts`, `lib/hex.ts`, `lib/stool.ts` (`NewStool` union), `lib/seedStools.ts`.
+- `app/_layout.tsx`: splash waits for fonts and the database (`SQLiteProvider` + Suspense); on a DB error the splash hides so the error screen shows.
+- Gallery: temporary Database card with "Add 14 days of fake data" (dev only).
+- `metro.config.js`: lets the browser preview bundle SQLite's `.wasm`.
+- Tests: 141 (new: migrations, hex, seed data, a schema test that runs our real SQL in Node's built-in SQLite, and an RTM check).
+- `docs/rtm.md`: the Requirements Traceability Matrix, created (it was planned in the SRS but never made). Backfilled EN-01 to EN-04; acceptance tests now start with their `TC-` ID; `scripts/__tests__/rtm.test.js` fails CI if the RTM and the tests disagree. `docs/testing.md` updated.
+
+**Decisions**
+- Encryption code is written now, but SQLCipher only works in a development build (not Expo Go or web). Until then development runs unencrypted with fake data only; a release build refuses to start without encryption.
+- Only `stool_log` for now; each later stage adds its tables as a new migration (append-only, never edit old ones).
+- Migrations run with `withTransactionAsync`, not `withExclusiveTransactionAsync` (that opens a second connection without the key).
+- `db/schema.sql` is for humans; a test proves it matches the migrations.
+- Fake data comes from a button (not automatic), so empty states can still be tested. Seed data never sets red flags.
+- The repo's `docs/rtm.md` is the main RTM; every stage adds its rows before the PR.
+- The schema test loads Node's types with `/// <reference types="node" />` (`@types/node` is already installed through Expo's tooling).
+
+**Left over**
+- EN-04 Scenario 3 (a copied DB can't be read without the key) needs a development build with `useSQLCipher: true`; the dev database is recreated then. Issue #4 stays open until it's tested.
+- npm reports `@parcel/watcher` has an unapproved install script; left unapproved (not needed).
+
+**Next:** Stage 3 — Log stool + Saved screen + Undo toast (FR-01 #5).
 
 ## Stage 1 — Core components (done 2026-12-23, EN-02 #2)
 
@@ -43,7 +73,7 @@ Tested on phone in Expo Go: gallery on Today, buttons press down 3px, chips togg
 - Wireframe clashes to settle later: cream background (use off-white), Today's 3+2 icon tiles (slop #14), "Type 1 · Hard lumps" dot separator.
 - Haptics on button press: sounds-and-haptics stage.
 
-**Next:** Stage 2 — database (`db/schema.sql`, `db/db.ts`, splash waits for the DB).
+**Next:** Stage 2 — database.
 
 ## Stage 0 — Foundations (done 2026-12-23)
 

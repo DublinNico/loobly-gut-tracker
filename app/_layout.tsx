@@ -6,10 +6,12 @@ import {
 } from '@expo-google-fonts/nunito';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import 'react-native-reanimated';
 
+import { DB_NAME, initDatabase } from '@/db/db';
 import { colors } from '@/theme';
 
 export {
@@ -21,7 +23,9 @@ export const unstable_settings = {
   anchor: '(tabs)',
 };
 
-// Keep the native splash up until fonts are ready (the DB joins this in Stage 2).
+// Keep the native splash up until fonts AND the database are ready.
+// Order: fonts load -> database opens and migrates -> AppShell mounts and
+// hides the splash -> Today appears. Users only ever see the splash.
 SplashScreen.preventAutoHideAsync();
 
 // Navigation colours, so screen transitions never flash white or dark.
@@ -44,15 +48,42 @@ export default function RootLayout() {
     if (error) throw error;
   }, [error]);
 
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
-
+  // Fonts not ready yet: render nothing (the splash is still covering the screen).
   if (!loaded) {
     return null;
   }
+
+  return (
+    // useSuspense: SQLiteProvider "suspends" (pauses rendering its children)
+    // until onInit finishes. Suspense shows `fallback` meanwhile: nothing,
+    // because the splash is still up.
+    <Suspense fallback={null}>
+      <SQLiteProvider databaseName={DB_NAME} onInit={openDatabase} useSuspense>
+        <AppShell />
+      </SQLiteProvider>
+    </Suspense>
+  );
+}
+
+/**
+ * Opens and migrates the database (db/db.ts). If that fails, hide the splash
+ * first so the error screen (ErrorBoundary above) is visible instead of a
+ * splash that never goes away, then pass the error on.
+ */
+async function openDatabase(db: SQLiteDatabase): Promise<void> {
+  try {
+    await initDatabase(db);
+  } catch (e) {
+    await SplashScreen.hideAsync();
+    throw e;
+  }
+}
+
+/** The app itself. It only mounts once fonts and the database are ready. */
+function AppShell() {
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
 
   return (
     <ThemeProvider value={looblyTheme}>
