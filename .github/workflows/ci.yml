@@ -37,10 +37,10 @@ jobs:
         run: npm run audit:ci
 
       - name: Lint
-        run: npx expo lint
+        run: npx expo lint . # "." = every folder (plain "expo lint" skipped scripts/)
 
       - name: Type-check
         run: npx tsc --noEmit
 
       - name: Unit tests
-        run: npm test -- --ci
+        run: npm test -- --ci --coverage # fails if lib/ or db/ drop below 90% (package.json > jest.coverageThreshold)

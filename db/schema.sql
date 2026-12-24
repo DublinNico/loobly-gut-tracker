@@ -1,0 +1,40 @@
+-- Loobly database schema: the CURRENT shape of every table.
+--
+-- This file is for humans: open it to see what the database looks like.
+-- The app itself builds the database from db/migrations.ts (the bundler
+-- can't import .sql files). db/__tests__/schema.test.ts checks that both
+-- build exactly the same tables, so they can't drift apart.
+--
+-- When a later stage adds or changes a table:
+--   1. add a NEW migration at the end of db/migrations.ts (never edit old ones)
+--   2. update this file to match
+--
+-- Conventions (docs/architecture.md):
+--   - ids are UUID text, made on the phone
+--   - times are ISO 8601 text in UTC, e.g. 2026-12-24T09:30:00.000Z
+--     (text in this format sorts in time order)
+--   - yes/no columns are INTEGER 0 or 1 (SQLite has no true/false type)
+--   - deleted_at NULL = live row; set = undone (soft delete, never DELETE)
+
+-- One row per stool log, including "Tried, nothing passed" (passed = 0).
+CREATE TABLE stool_log (
+  id           TEXT PRIMARY KEY NOT NULL,
+  logged_at    TEXT NOT NULL,
+  passed       INTEGER NOT NULL DEFAULT 1 CHECK (passed IN (0, 1)),
+  bristol_type INTEGER CHECK (bristol_type BETWEEN 1 AND 7),
+  straining    INTEGER NOT NULL DEFAULT 0 CHECK (straining IN (0, 1)),
+  pain         INTEGER NOT NULL DEFAULT 0 CHECK (pain IN (0, 1)),
+  urgency      INTEGER NOT NULL DEFAULT 0 CHECK (urgency IN (0, 1)),
+  blood        INTEGER NOT NULL DEFAULT 0 CHECK (blood IN (0, 1)),
+  mucus        INTEGER NOT NULL DEFAULT 0 CHECK (mucus IN (0, 1)),
+  black        INTEGER NOT NULL DEFAULT 0 CHECK (black IN (0, 1)),
+  note         TEXT,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  deleted_at   TEXT,
+  CHECK ((passed = 1 AND bristol_type IS NOT NULL) OR (passed = 0 AND bristol_type IS NULL))
+);
+
+-- Speeds up "entries between these times" (Today, Insights). It only
+-- contains live rows, so undone entries never slow it down.
+CREATE INDEX idx_stool_log_live ON stool_log (logged_at) WHERE deleted_at IS NULL;

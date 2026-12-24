@@ -33,7 +33,10 @@ Loobly is a **local-first** Android app. Everything works offline; nothing leave
 
 ## Data
 
-- Schema: `db/schema.sql` (added in Sprint 2)
+- Schema: `db/schema.sql` is the readable, current shape; `db/migrations.ts` builds it (numbered, append-only, tracked with `PRAGMA user_version`). A Jest test runs both in Node's SQLite and checks they match.
+- All SQL lives in `db/` (`db/queries.ts` holds the statements, `db/db.ts` runs them). Screens get the database from `useSQLiteContext()`.
+- The native splash stays up until fonts load and `initDatabase()` (key, settings, migrations) finishes.
+- Encryption: a 256-bit key is made on first launch and kept in expo-secure-store. SQLCipher needs a development build (not Expo Go or web); until then development runs unencrypted with fake data only, and a release build refuses to start without encryption.
 - IDs are UUIDs, timestamps ISO 8601 UTC
 - Undo = soft delete (`deleted_at`); every query filters deleted rows
 

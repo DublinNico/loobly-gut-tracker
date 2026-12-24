@@ -17,6 +17,7 @@ import { AppText } from '@/components/AppText';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
+import { DatabaseStatus } from '@/components/gallery/DatabaseStatus';
 import { GalleryGoal, GallerySection } from '@/components/gallery/GalleryParts';
 import { Mascot, type MascotMood } from '@/components/Mascot';
 import { spacing, type ButtonVariant, type Tone } from '@/theme';
@@ -62,6 +63,11 @@ export default function TodayScreen() {
             </AppText>
           </View>
         </View>
+
+        {/* ---- Database (Stage 2 check): ready, version, count, seed button ---- */}
+        <GallerySection title="Database">
+          <DatabaseStatus />
+        </GallerySection>
 
         {/* ---- Buttons: every colour variant ---- */}
         <GallerySection title="Buttons">

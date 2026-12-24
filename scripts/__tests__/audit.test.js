@@ -35,7 +35,7 @@ describe('collectAdvisories', () => {
 describe('evaluate', () => {
   const advisories = collectAdvisories(report);
 
-  it('fails on a high advisory that is not allowlisted', () => {
+  it('TC-EN01-03 fails on a high advisory that is not allowlisted', () => {
     const { failures } = evaluate(advisories, [], TODAY);
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain('GHSA-high-1');
@@ -52,12 +52,12 @@ describe('evaluate', () => {
     expect(allowed).toHaveLength(1);
   });
 
-  it('still allows it ON the expiry date (boundary)', () => {
+  it('TC-EN01-06 still allows it ON the expiry date (boundary)', () => {
     const { failures } = evaluate(advisories, [{ id: 'GHSA-high-1', expires: TODAY }], TODAY);
     expect(failures).toEqual([]);
   });
 
-  it('fails the day after the expiry date', () => {
+  it('TC-EN01-06 fails the day after the expiry date', () => {
     const { failures } = evaluate(advisories, [{ id: 'GHSA-high-1', expires: '2026-12-22' }], TODAY);
     expect(failures[0]).toContain('EXPIRED');
   });
@@ -73,7 +73,7 @@ describe('isCompleteReport', () => {
     expect(isCompleteReport(report)).toBe(true);
   });
 
-  it("rejects npm's error output when the registry is unreachable", () => {
+  it("TC-EN01-04 rejects npm's error output when the registry is unreachable", () => {
     // This is exactly what npm prints when the network fails.
     const npmError = { message: 'request to … failed, reason: connect ECONNREFUSED', error: { summary: '', detail: '' } };
     expect(isCompleteReport(npmError)).toBe(false);
@@ -98,7 +98,7 @@ describe('validateAllowlist', () => {
     expect(validateAllowlist([good])).toEqual([]);
   });
 
-  it('rejects an entry with no expiry date (it would never expire)', () => {
+  it('TC-EN01-05 rejects an entry with no expiry date (it would never expire)', () => {
     const noExpiry = { ...good, expires: undefined };
     expect(validateAllowlist([noExpiry]).join()).toContain('"expires"');
   });

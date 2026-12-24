@@ -50,11 +50,11 @@ describe('chunkyPressStyle (the press effect, issue #2 Scenario 2)', () => {
     expect(chunkyPressStyle(false)).toMatchObject({ borderBottomWidth: 5, transform: [{ translateY: 0 }] });
   });
 
-  it('when pressed, moves down 3px and thins the border to 2px', () => {
+  it('TC-EN02-04 when pressed, moves down 3px and thins the border to 2px', () => {
     expect(chunkyPressStyle(true)).toMatchObject({ borderBottomWidth: 2, transform: [{ translateY: 3 }] });
   });
 
-  it('keeps the same height pressed or not', () => {
+  it('TC-EN02-05 keeps the same height pressed or not', () => {
     expect(bottomSpace(true)).toBe(bottomSpace(false));
   });
 });
