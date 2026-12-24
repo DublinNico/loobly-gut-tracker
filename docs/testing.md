@@ -13,6 +13,20 @@ Full approach: see the Test Strategy document (kept outside the repo). This page
 | Exploratory | Manual, charter-based | Notes in sprint folder | Each sprint |
 | Acceptance | Given/When/Then from the issue | Phone | Before closing a story |
 
+## Test types: where each is covered
+
+| Type | Status | Where / how |
+|---|---|---|
+| White box | ✅ | Unit tests written against the code's internals; coverage floor ≥ 90% on `lib/` and `db/` (CI); mutation checks when adding a safety test (break the code on purpose, confirm the test fails) |
+| Black box | ✅ | Tests that check inputs against expected outputs using BVA, equivalence partitioning, decision tables, state transition (see Techniques); phone acceptance tests |
+| Integration | 🟡 | `db/__tests__/schema.test.ts` runs real migrations + queries in real SQLite. **To add (Stage 3):** a screen saving to an in-memory database (Log stool → SAVE → row exists → Undo → soft-deleted) |
+| System | 🟡 | Manual on the phone each stage. **To add (development-build stage):** Maestro end-to-end flows, starting with `log-stool-undo.yaml` |
+| Acceptance | ✅ | Each issue's Given/When/Then tested on the phone, dated in [`rtm.md`](rtm.md) |
+| Regression | ✅ | CI reruns every test + type-check + lint + audit on every PR and push; `main` can't merge without it. Visual (screenshot) regression: not yet |
+| Performance | ❌ | **To add (Stage 4):** ~5 years of fake data (~5,000 entries); Today's queries stay fast (< 50 ms in Node's SQLite) and splash time doesn't grow |
+| Internationalisation | 🟡 | English (en-GB) only, so no translation testing. Times stored in UTC. **To add (Stages 4 and 7):** "today", streaks and midnight under several time zones and the Irish clock changes (last Sunday of March and October) |
+| Ad hoc / exploratory | 🟡 | Informal so far. **To add (from Stage 3):** one short charter per stage (e.g. "try to break Undo"), findings noted in `docs/exploratory/` |
+
 ## Run
 
 ```bash

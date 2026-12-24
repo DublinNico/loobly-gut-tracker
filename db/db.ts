@@ -40,28 +40,29 @@ export async function getSchemaVersion(db: SQLiteDatabase): Promise<number> {
  * Runs once, before any screen, via <SQLiteProvider onInit={...}> in app/_layout.tsx.
  * The native splash stays up until this finishes.
  *
- * 1. Encryption: on a phone, get (or create) the key. If this SQLite build is
- *    SQLCipher, unlock the database with it as the very first statement.
- *    Expo Go and the browser have no SQLCipher: fine in development (fake
- *    data), but a release build refuses to store health data unencrypted.
+ * 1. Encryption: on a phone, get (or create) the key and send it as the very
+ *    first statement. Then check the build really is SQLCipher. Expo Go and
+ *    the browser aren't: fine in development (fake data), but a release
+ *    build refuses to store health data unencrypted.
  * 2. Settings: WAL journal (safer, faster writes) and foreign keys on.
  * 3. Migrations: run each pending one in its own transaction, so a failure
  *    rolls back that whole step and the version number stays honest.
  */
 export async function initDatabase(db: SQLiteDatabase): Promise<void> {
   // --- 1. Encryption -------------------------------------------------------
-  const encrypted = await isEncrypted(db);
+  // On a phone the key goes in as the VERY FIRST statement, before anything
+  // else touches the database (SQLCipher's rule). On plain SQLite (Expo Go)
+  // an unknown PRAGMA is simply ignored, so this is safe everywhere.
   if (Platform.OS !== 'web') {
     const key = await getOrCreateDbKey();
-    if (encrypted) {
-      // PRAGMA can't take `?` placeholders, so the key is checked first:
-      // exactly 64 hex characters, nothing that could change the SQL.
-      if (!DB_KEY_PATTERN.test(key)) throw new Error('Invalid database key.');
-      // x'...' = a raw 256-bit key (SQLCipher skips its slow password step).
-      await db.execAsync(`PRAGMA key = "x'${key}'"`);
-    }
+    // PRAGMA can't take `?` placeholders, so the key is checked first:
+    // exactly 64 hex characters, nothing that could change the SQL.
+    if (!DB_KEY_PATTERN.test(key)) throw new Error('Invalid database key.');
+    // x'...' = a raw 256-bit key (SQLCipher skips its slow password step).
+    await db.execAsync(`PRAGMA key = "x'${key}'"`);
   }
-  if (!encrypted) {
+  // Only now ask whether this build really is SQLCipher.
+  if (!(await isEncrypted(db))) {
     if (!__DEV__) {
       throw new Error('This build has no database encryption, so Loobly will not store health data.');
     }

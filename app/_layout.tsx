@@ -8,7 +8,7 @@ import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { Suspense, useEffect } from 'react';
+import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { DB_NAME, initDatabase } from '@/db/db';
@@ -54,14 +54,14 @@ export default function RootLayout() {
   }
 
   return (
-    // useSuspense: SQLiteProvider "suspends" (pauses rendering its children)
-    // until onInit finishes. Suspense shows `fallback` meanwhile: nothing,
-    // because the splash is still up.
-    <Suspense fallback={null}>
-      <SQLiteProvider databaseName={DB_NAME} onInit={openDatabase} useSuspense>
-        <AppShell />
-      </SQLiteProvider>
-    </Suspense>
+    // SQLiteProvider renders nothing (the splash is still up) until onInit
+    // finishes, then mounts AppShell. If onInit fails, the error goes to the
+    // ErrorBoundary above, and its Retry mounts the provider again, which
+    // opens the database again. (The `useSuspense` mode would remember the
+    // first failure and hand it straight back on every Retry.)
+    <SQLiteProvider databaseName={DB_NAME} onInit={openDatabase}>
+      <AppShell />
+    </SQLiteProvider>
   );
 }
 

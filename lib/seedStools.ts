@@ -3,8 +3,6 @@
 // behind the dev-only "Add 14 days of fake data" button.
 import { NO_SYMPTOMS, type BristolType, type NewStool } from '@/lib/stool';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Picks a Bristol type, weighted towards healthy (3-4) like real life.
  * `r` is a random number from 0 up to (not including) 1.
@@ -34,7 +32,10 @@ export function makeSeedStools(end: Date, days: number, random: () => number): N
 
   // Count backwards: 0 = the day of `end`, 1 = the day before, ...
   for (let daysAgo = days - 1; daysAgo >= 0; daysAgo--) {
-    const day = new Date(end.getTime() - daysAgo * DAY_MS);
+    // Step back by CALENDAR days. (Subtracting 24 hours can land on the same
+    // date twice when the clocks change, e.g. Ireland's last Sunday in October.)
+    const day = new Date(end);
+    day.setDate(end.getDate() - daysAgo);
     const perDay = 1 + Math.floor(random() * 3); // 1, 2 or 3
 
     for (let i = 0; i < perDay; i++) {

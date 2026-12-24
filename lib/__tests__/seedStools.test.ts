@@ -73,6 +73,20 @@ describe('makeSeedStools', () => {
     }
   });
 
+  it('still covers 14 different days across the October clock change (regression)', () => {
+    // Found in review: stepping back 24 hours at a time from late evening on
+    // the Monday after the clocks go back gave the same date twice (13 days).
+    const realTz = process.env.TZ;
+    process.env.TZ = 'Europe/Dublin'; // Node applies a new TZ straight away
+    try {
+      const end = new Date(2026, 9, 26, 23, 30); // Mon 26 Oct 2026, 23:30
+      const days = new Set(makeSeedStools(end, 14, () => 0.5).map((e) => dayKey(e.loggedAt)));
+      expect(days.size).toBe(14);
+    } finally {
+      process.env.TZ = realTz;
+    }
+  });
+
   it('gives nothing for 0 days', () => {
     expect(makeSeedStools(END, 0, seededRandom(1))).toEqual([]);
   });

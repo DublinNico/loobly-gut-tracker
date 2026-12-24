@@ -34,7 +34,7 @@ type FakeOptions = {
 };
 
 /**
- * A pretend database. `log` lists every statement in order, plus BEGIN /
+ * A pretend database. `log` lists every statement (reads and writes) in order, plus BEGIN /
  * COMMIT / ROLLBACK around transactions. `version` only changes when a
  * transaction COMMITs, like real SQLite.
  */
@@ -54,7 +54,9 @@ function fakeDb({ cipher = false, version = 0, failOn, count = 0 }: FakeOptions 
       state.log.push(sql.trim());
       state.runs.push(params);
     }),
+    // Reads are logged too, so tests can check the key comes before ANY statement.
     getFirstAsync: jest.fn(async (sql: string) => {
+      state.log.push(sql.trim());
       if (sql === 'PRAGMA cipher_version') return cipher ? { cipher_version: '4.6.1' } : null;
       if (sql === 'PRAGMA user_version') return { user_version: state.version };
       if (sql === SQL.countLiveStools) return { count };
@@ -93,20 +95,22 @@ afterEach(() => {
 });
 
 describe('initDatabase: encryption', () => {
-  it('TC-EN04-11 a release build without SQLCipher refuses to start and touches nothing', async () => {
+  it('TC-EN04-11 a release build without SQLCipher refuses to start and writes nothing', async () => {
     setDev(false);
     const { db, state } = fakeDb({ cipher: false });
 
     await expect(initDatabase(db)).rejects.toThrow('no database encryption');
-    expect(state.log).toEqual([]); // no tables made, nothing written
+    // Only the key and the encryption check ran: no settings, no tables, no data.
+    expect(state.log).toEqual([`PRAGMA key = "x'${KEY}'"`, 'PRAGMA cipher_version']);
   });
 
-  it('TC-EN04-13 with SQLCipher, the key is the very first statement', async () => {
+  it('TC-EN04-13 with SQLCipher, the key is the very first statement (before any read)', async () => {
     const { db, state } = fakeDb({ cipher: true });
 
     await initDatabase(db);
 
     expect(state.log[0]).toBe(`PRAGMA key = "x'${KEY}'"`);
+    expect(state.log[1]).toBe('PRAGMA cipher_version');
     expect(console.warn).not.toHaveBeenCalled();
   });
 
@@ -118,22 +122,25 @@ describe('initDatabase: encryption', () => {
     expect(state.version).toBe(MIGRATIONS.length);
   });
 
-  it('in Expo Go (no SQLCipher, development) it warns and sends no key', async () => {
+  it('in Expo Go (no SQLCipher, development) it still sends the key first, then warns and carries on', async () => {
     const { db, state } = fakeDb({ cipher: false });
 
     await initDatabase(db);
 
-    expect(state.log.some((sql) => sql.startsWith('PRAGMA key'))).toBe(false);
+    // Plain SQLite ignores the key PRAGMA, so sending it is harmless.
+    expect(state.log[0]).toBe(`PRAGMA key = "x'${KEY}'"`);
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('NOT encrypted'));
+    expect(state.version).toBe(MIGRATIONS.length);
   });
 
   it('in the browser preview it never asks for a key (SecureStore has no web version)', async () => {
     jest.replaceProperty(Platform, 'OS', 'web');
-    const { db } = fakeDb({ cipher: false });
+    const { db, state } = fakeDb({ cipher: false });
 
     await initDatabase(db);
 
     expect(getOrCreateDbKey).not.toHaveBeenCalled();
+    expect(state.log.some((sql) => sql.startsWith('PRAGMA key'))).toBe(false);
   });
 
   it('refuses a malformed key before it reaches the SQL', async () => {
@@ -204,7 +211,7 @@ describe('stool queries', () => {
     expect(deletedAt).toBe(updatedAt);
   });
 
-  it('countLiveStools returns the count', async () => {
+  it('countLiveStools returns the live count', async () => {
     await expect(countLiveStools(fakeDb({ count: 7 }).db)).resolves.toBe(7);
   });
 
