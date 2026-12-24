@@ -49,6 +49,25 @@
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "collectCoverageFrom": [
+      "lib/**/*.ts",
+      "db/**/*.ts",
+      "!**/__tests__/**"
+    ],
+    "coverageThreshold": {
+      "./lib/": {
+        "statements": 90,
+        "branches": 90,
+        "functions": 90,
+        "lines": 90
+      },
+      "./db/": {
+        "statements": 90,
+        "branches": 90,
+        "functions": 90,
+        "lines": 90
+      }
+    }
   }
 }

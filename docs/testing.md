@@ -18,7 +18,7 @@ Full approach: see the Test Strategy document (kept outside the repo). This page
 ```bash
 npm test                 # all unit and component tests
 npm test -- --watch      # while coding
-npm test -- --coverage   # coverage report in coverage/
+npm test -- --coverage   # coverage report in coverage/; CI fails if lib/ or db/ drop below 90%
 npx tsc --noEmit         # type-check
 maestro test .maestro/   # end-to-end (phone connected, app installed)
 ```

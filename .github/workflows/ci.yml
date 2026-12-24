@@ -43,4 +43,4 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Unit tests
-        run: npm test -- --ci
+        run: npm test -- --ci --coverage # fails if lib/ or db/ drop below 90% (package.json > jest.coverageThreshold)

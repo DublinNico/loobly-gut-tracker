@@ -60,6 +60,10 @@ Techniques used are named in brackets: BVA = boundary value analysis, EP = equiv
 | Undo = soft delete: hidden from counts, row kept | TC-EN04-08 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
 | Migrations refuse a gap in the list or a database newer than the app | TC-EN04-09 | Automated | `lib/__tests__/migrate.test.ts` | ✅ CI |
 | Fake seed data follows every rule (passed/Bristol, no red flags, accepted by the database) | TC-EN04-10 | Automated | `lib/__tests__/seedStools.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
+| A release build without SQLCipher refuses to start and writes nothing (health data never stored unencrypted) | TC-EN04-11 | Automated | `db/__tests__/db.test.ts` | ✅ CI |
+| 1. Key made once and saved in SecureStore; reused after; a damaged key throws and is never replaced (EP: missing / valid / damaged) | TC-EN04-12 | Automated | `db/__tests__/key.test.ts` | ✅ CI |
+| 3. With SQLCipher, the key is applied before any other statement | TC-EN04-13 | Automated | `db/__tests__/db.test.ts` | ✅ CI |
+| A failed migration rolls back and isn't recorded, so the next launch retries (ST: pending → failed → pending) | TC-EN04-14 | Automated | `db/__tests__/db.test.ts` | ✅ CI |
 
 ---
 
