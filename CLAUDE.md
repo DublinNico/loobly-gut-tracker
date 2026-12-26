@@ -72,7 +72,16 @@ Check these in every briefing; CodeRabbit (`.coderabbit.yaml`) checks them on ev
 - Most-used actions first; order Today's buttons by the user's main goal.
 - Each screen does one job. A log takes under 10 seconds, with SAVE reachable without scrolling.
 - Keep Gus and icons simple shapes, readable at 24px.
-- Avoid AI design slop: no sparkle icons (including for AI), no arrows on every button, no pulsing dots, no coloured left-border accents, no glows or blurs, no eyebrow labels or decorative pills above headings, no serif or italic display fonts, no made-up stats (numbers come only from the user's own logs), and Gus speaks in friendly full sentences, not two-word fragments.
+- Avoid AI design slop: no sparkle icons (including for AI), no arrows on every button, no pulsing dots, no glows or blurs, no serif or italic display fonts, no made-up stats (numbers come only from the user's own logs), and Gus speaks in friendly full sentences, not two-word fragments. See also "Avoid the AI-built look" below.
+
+### Avoid the AI-built look
+
+- No small label or pill above a heading. A heading must make sense on its own.
+- No centred heading over a row of identical icon cards.
+- No coloured stripe down the side of a card or box, unless the colour carries meaning (brick for a warning, the tone colour for a selected state).
+- Font is Nunito (700–900) only. Never fall back to Inter.
+- Page background stays #FAFAF7. No cream backgrounds, even if a wireframe shows one.
+- Terracotta is an accent only (food, constipated), never the main colour of a screen.
 
 ## Rules
 

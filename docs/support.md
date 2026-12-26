@@ -1,0 +1,166 @@
+# Loobly support playbook
+
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–3, as of 2026-12-26). Planned features are listed under [To write later](#to-write-later).
+
+The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
+
+## Rules for every reply
+
+- **We can't see anyone's data.** No analytics, no crash reporting, no server and no network calls (CLAUDE.md). Everything we know comes from what the user tells us.
+- **Never ask for health details.** Don't ask what they logged, what their stools looked like or which medicines they take. If they share it anyway, don't quote it back and don't keep it longer than needed.
+- **Only ask for:** phone model, Android version, Loobly version, what they tapped, and the exact words on the screen.
+- **Never diagnose or comment on doses.** For health questions: "Please talk to your GP or pharmacist." For chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: "Call 112 or 999."
+- **If there's no fix today, say so.** Don't invent workarounds and don't promise dates.
+- **Never tell users to uninstall or clear the app's storage** unless they accept losing every entry. Their data exists only on that phone.
+- **Contact channel:** [support email: not set up yet].
+
+## Tiers
+
+| Tier | Meaning | What I do |
+|---|---|---|
+| 1 | Help page answer | Reply with the steps below. No investigation needed. |
+| 2 | I need to look into it | Ask for phone, Android version, app version and the exact on-screen words. Try to reproduce it. Add a test if it's a bug. |
+| 3 | Incident | Several users, or anything after an update that stops the app opening, loses entries or hides a safety card. Follow the [incident plan](#incident-plan-bad-release). |
+
+## Problems (features that exist today)
+
+### "I logged it by mistake."
+- **Likely cause:** the entry was saved. Undo is only offered on the Saved screen, as "Logged by mistake? Undo" (`app/saved.tsx`). Once you leave Saved (CONTINUE or Back), no screen can edit or delete entries yet. That comes with the Today timeline (Stage 4).
+- **Fix:**
+  1. If you're still on the Saved screen, tap **Logged by mistake? Undo**.
+  2. The form opens again with the same choices. Change them and tap **SAVE**, or tap **X** and then **Discard** to remove the entry completely.
+  3. If you've already left the Saved screen, there's no way to remove it in the app today. Editing and deleting past entries is coming in a later update.
+- **Tier:** 1
+
+### "An entry disappeared."
+- **Likely cause:** one of these.
+  - **Undo was tapped on Saved.** The entry is hidden, not deleted: the row stays on the phone with `deleted_at` set (`db/queries.ts` `softDeleteStool`). If they then tapped **Discard** on the pre-filled form, it stays hidden.
+  - **The app was reinstalled, or its storage was cleared** in Android Settings. That creates a new, empty database, and the old encryption key is gone too (`db/key.ts`).
+  - **No screen lists entries yet.** The Today tab is still a temporary preview, so a user may simply not find the entry anywhere.
+- **Fix:**
+  1. Ask whether they tapped Undo, reinstalled the app or cleared its storage. Don't ask what the entry was.
+  2. After Undo: there's no restore button today. The entry is still on the phone, but the app can't bring it back yet. They can log it again.
+  3. After a reinstall or cleared storage: there's no fix. The data was only on that phone.
+- **Tier:** 2 (to work out which case it is). Tier 3 if several people report it after an update.
+
+### "The app won't open" / "It says Something went wrong, with a Retry button"
+- **Likely cause:** the splash screen waits for the fonts and the database (`app/_layout.tsx`). If either fails, the app shows "Something went wrong" with **Retry**. Causes found in the code:
+  - **A database update (migration) failed.** It rolls back and tries again next launch, and entries from before stay (`db/db.ts` `initDatabase`; TC-EN04-14).
+  - **"The saved database key is damaged."** (`db/key.ts`). The app refuses to make a new key, because that would lock the user out of their entries for good.
+  - **"This build has no database encryption, so Loobly will not store health data."** (`db/db.ts`). That's a broken release on our side: Tier 3.
+  - **The fonts failed to load** (`app/_layout.tsx`).
+  - **The phone's storage may be full.** This is possible but not confirmed from the code.
+- **Fix:**
+  1. Tap **Retry**.
+  2. Close Loobly fully (swipe it away from recent apps) and open it again.
+  3. Restart the phone.
+  4. Free up some space: **Settings → Storage**.
+  5. Don't uninstall Loobly or clear its storage: that deletes every entry.
+  6. Still not opening? Send us the exact words on the screen, plus your phone model, Android version and Loobly version.
+  7. For the "key is damaged" message there's no fix today. Say so.
+- **Tier:** 2. Tier 3 if it starts after an update or more than one person reports it.
+
+### "I got a new phone and my data is gone."
+- **Likely cause:** entries live only on the old phone, in an encrypted database. The key is in the Android Keystore, which isn't backed up or copied to a new phone (`db/key.ts`). There's no account to sign in to, and backup/restore isn't built yet (FR-22, planned for Pro).
+- **Fix:**
+  1. There's no way to move entries to a new phone today. Say so clearly.
+  2. If the old phone hasn't been reset, the entries are still on it.
+  3. Encrypted backup and restore is planned for a later update. Don't promise a date.
+- **Tier:** 1. See [Known risks](#known-risks-no-reports-yet): on a new phone the app may also fail to open.
+
+### "SAVE is greyed out."
+- **Likely cause:** no stool type is picked yet. SAVE only works once one of the 7 types is chosen (`app/log-stool.tsx`).
+- **Fix:**
+  1. Tap the type that matches best.
+  2. If nothing came out, tap **TRIED, NOTHING PASSED** instead.
+- **Tier:** 1
+
+### "It says Couldn't save. Please try again." / "Couldn't undo. Please try again."
+- **Likely cause:** writing to the database failed (`app/log-stool.tsx`, `app/saved.tsx`). The choices stay on screen, so nothing is lost yet. A full phone storage is one possible reason.
+- **Fix:**
+  1. Tap the button again.
+  2. Free up some space (**Settings → Storage**).
+  3. Close Loobly fully, open it and try again.
+  4. If it keeps happening, send us your phone model, Android version and Loobly version.
+- **Tier:** 1 the first time. 2 if it keeps happening.
+
+### "I logged that nothing came out, but there's no type."
+- **Likely cause:** that's by design. **TRIED, NOTHING PASSED** saves no stool type (`passed = 0`). It counts as a log for the day, but not as a bowel movement.
+- **Fix:** nothing to fix. Explain that it's saved.
+- **Tier:** 1
+
+### "Why did I get a 'Worth a chat with your GP' card?"
+- **Likely cause:** **Blood** or **Black** was ticked (`lib/stool.ts` `hasRedFlag`, `components/GpCard.tsx`). The card is information only. Gus stays calm instead of cheering, and no sound plays.
+- **Fix:**
+  1. Explain that the card appears whenever Blood or Black is ticked. It isn't a diagnosis.
+  2. Repeat the card's advice: it's worth mentioning to their GP, especially if it happens again.
+  3. Don't ask what they saw. Don't reassure or interpret it.
+  4. If it was ticked by mistake and they're still on the Saved screen: **Logged by mistake? Undo**, untick it and **SAVE**.
+  5. If they describe chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: **call 112 or 999**.
+- **Tier:** 1
+
+### "It asked 'Discard this log?'"
+- **Likely cause:** they tried to leave the form (X or Back) with choices that weren't saved, or with a form that Undo had filled in (`app/log-stool.tsx`).
+- **Fix:**
+  1. **Keep editing** goes back to the form with every choice kept.
+  2. **Discard** closes it without saving.
+- **Tier:** 1
+
+### "I'm stuck on the Saved screen and CONTINUE does nothing."
+- **Likely cause:** a known rare timing problem. Tapping X or Back at the exact moment SAVE is working can leave the Saved screen with nothing behind it (found in the PR #42 review; not fixed yet).
+- **Fix:**
+  1. Press the phone's Back button, or close Loobly fully and open it again.
+  2. The entry was saved.
+- **Tier:** 2 (log it so we know how often it happens).
+
+## Known risks (no reports yet)
+
+- **The app may not open on a new phone after Android restores a backup.** `app.json` doesn't set `android.allowBackup`, and Expo's default is on. Once encryption is on, Android could copy the database file to a new phone without its key, and the app would show "Something went wrong" on every launch. This must be fixed in `app.json` before the first release build. Until then: say there's no fix, and only suggest clearing storage if they accept starting fresh. The restored copy can't be read without its key anyway.
+
+## Incident plan: bad release
+
+For a release that makes the app fail to open (failed migration), loses or hides entries, or stops a safety card showing (GP card, chest-pain warning).
+
+**How I find out**
+- The app has no analytics or crash reporting, on purpose. So:
+- User emails ([support email]) and Play Store reviews: check them daily for the first week after every release.
+- Play Console → **Android vitals** (crash and "app not responding" rates Google collects from phones whose owners agreed to share diagnostics) and the **pre-launch report**.
+- Before every release, I update my own phone from the previous version and check that entries, Saved, Undo and the GP card still work.
+
+**How I stop the rollout**
+- Every release goes out as a staged rollout, starting at 5–10% of users.
+- Play Console → Release → Production → **Halt rollout**. That stops more phones getting the update. Phones that already updated keep the bad version until a fix ships.
+- There are no over-the-air updates (EAS Update isn't set up), so the fix is a new build with a higher version code.
+- Not set up yet: Play Console listing, EAS builds and staged rollout. All are needed before launch.
+
+**What I tell users**
+- Reply to every report, and put the same note in the fix's "What's new":
+  > Thanks for telling us. The latest Loobly update has a problem that [stops the app opening / hides some entries / doesn't show the GP card]. [Your entries are still on your phone.] Please don't uninstall Loobly or clear its storage, as that would delete your entries for good. We're fixing it and will update the app as soon as the fix is ready.
+- Only say entries are safe if we know they are. Never ask for health details.
+
+**How I fix it**
+- **Failed migration:** never edit the old migration. Add a new one that fixes forward. A failed migration rolls back and retries, so data from before it stays (TC-EN04-14). Test: install the previous release, add fake data, update to the fix, check that the entries and counts match.
+- **Lost or hidden entries:** undone entries are soft-deleted, so the rows are still there. If a bad query hid live entries, fixing the query brings them back. If a migration really removed data, it can't be recovered (there's no backup), so say so honestly.
+- **Missing safety card:** top priority, released as a hotfix. Add or extend a test (TC-FR17-01) so it can't break again.
+- **Afterwards:** add a test for the bug, an RTM row, a CHANGELOG entry and a note in this file, then resume the staged rollout.
+
+## To write later
+
+Add a section for each of these when its stage is built:
+- Today timeline: editing and deleting past entries (Stage 4)
+- 5-second Undo toast on quick logs
+- Local day and timezone handling, for travel and late entries (Stage 3b)
+- Meals and food tags
+- Heartburn, "No heartburn" and the chest-pain warning
+- Check-in and water
+- Streaks, XP, daily goals and badges
+- Medicines and dose reminders (never comment on doses)
+- Insights and "days since your last logged poo"
+- Reminders, quiet hours and the notification permission
+- Onboarding and the 16+ age gate
+- Smoking, vaping and drink tracking
+- Sounds and haptics
+- Pro, the paywall and Restore purchases
+- CSV/JSON export
+- Encrypted backup and restore, and moving to a new phone
+- Settings
