@@ -50,6 +50,22 @@ export const SQL = {
   lastLoggedPooDay: `
     SELECT MAX(${LOCAL_DAY_SQL}) AS day
     FROM stool_log WHERE passed = 1 AND deleted_at IS NULL`,
+  // Today's timeline (Stage 4): live entries on one LOCAL day, newest first.
+  // The logged_at range lets SQLite use idx_stool_log_live; the LOCAL_DAY_SQL
+  // check then keeps exactly that day (lib/today.ts explains the range).
+  listStoolsForDay: `
+    SELECT id, passed, bristol_type, straining, pain, urgency, blood, mucus, black, deleted_at,
+           logged_at, utc_offset_min
+    FROM stool_log
+    WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ? AND ${LOCAL_DAY_SQL} = ?
+    ORDER BY logged_at DESC`,
+  // Edit (FR-06 Scenario 2): change the choices of a LIVE entry. Its time
+  // (logged_at) and offset stay as they were. An undone entry isn't changed.
+  updateStool: `
+    UPDATE stool_log SET
+      passed = ?, bristol_type = ?, straining = ?, pain = ?, urgency = ?, blood = ?, mucus = ?, black = ?,
+      updated_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
 } as const;
 
 /** One row of SQL.getStool, exactly as SQLite returns it (0/1 for yes/no). */
@@ -65,6 +81,9 @@ export type StoolRow = {
   black: number;
   deleted_at: string | null;
 };
+
+/** One row of SQL.listStoolsForDay: a StoolRow plus its time. */
+export type TimelineRow = StoolRow & { logged_at: string; utc_offset_min: number | null };
 
 /** A saved stool entry in app terms (booleans, not 0/1). */
 export type SavedStool = {
@@ -94,6 +113,14 @@ export function stoolFromRow(row: StoolRow): SavedStool {
     },
     deleted: row.deleted_at !== null,
   };
+}
+
+/** An entry on the Today timeline: a SavedStool plus when it happened. */
+export type TimelineStool = SavedStool & { loggedAt: string; offsetMin: number | null };
+
+/** Turns a timeline row into app terms. */
+export function timelineFromRow(row: TimelineRow): TimelineStool {
+  return { ...stoolFromRow(row), loggedAt: row.logged_at, offsetMin: row.utc_offset_min };
 }
 
 /** SQLite stores yes/no as 1/0. */
@@ -132,3 +159,23 @@ export function stoolInsertParams(
   ];
 }
 
+/**
+ * The values for SQL.updateStool, in the same order as its `?` marks.
+ * `input.loggedAt` and `input.note` are not used: editing changes the
+ * choices, never when it happened.
+ */
+export function stoolUpdateParams(id: string, input: NewStool, now: Date): (string | number | null)[] {
+  const { symptoms } = input;
+  return [
+    bit(input.passed),
+    input.passed ? input.bristolType : null,
+    bit(symptoms.straining),
+    bit(symptoms.pain),
+    bit(symptoms.urgency),
+    bit(symptoms.blood),
+    bit(symptoms.mucus),
+    bit(symptoms.black),
+    now.toISOString(), // updated_at
+    id,
+  ];
+}

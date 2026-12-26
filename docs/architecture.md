@@ -40,6 +40,7 @@ Loobly is a **local-first** Android app. Everything works offline; nothing leave
 - IDs are UUIDs, timestamps ISO 8601 UTC. Every log row also stores `utc_offset_min` (the phone's offset at `logged_at`), and days are always the user's local day: `localDay()` in `lib/localDay.ts`, `LOCAL_DAY_SQL` in `db/queries.ts`. Column and insight counting rules: [`data-model.md`](data-model.md).
 - Insights are pure functions in `lib/insights/` that take plain facts (`MealFact`, `RefluxFact`, `StoolFact`); `db/` turns rows into facts.
 - Undo = soft delete (`deleted_at`); every count, list and insight filters deleted rows. The one exception is `getStool(id)`, used only by Undo's pre-fill: it also returns an undone entry (marked `deleted`), and the form copies it only if it really is undone. The Saved screen uses `getLiveStool(id)`, which filters like every other read.
+- Today (`app/(tabs)/index.tsx`) lists the live entries on the phone's local day (`listStoolsForDay`, range from `dayRange()` in `lib/today.ts`) and reloads on focus. Edit reuses Log stool with `?editId=`: `updateStool` changes a live entry's choices and never its time. The component gallery moved to `app/gallery.tsx` (development only; a release build redirects home).
 - Route parameters are read with `oneParam()` (`lib/params.ts`): a missing, empty or repeated parameter becomes `null`, and the screen handles that on purpose.
 
 ## Key decisions

@@ -63,6 +63,22 @@ export type StoolForm = {
 /** An empty form: nothing picked, nothing ticked. */
 export const EMPTY_STOOL_FORM: StoolForm = { bristolType: null, symptoms: NO_SYMPTOMS };
 
+/** Each symptom's name as shown to the user (Log stool chips and the Today timeline). */
+export const SYMPTOM_LABEL: Record<keyof StoolSymptoms, string> = {
+  urgency: 'Urgent',
+  straining: 'Straining',
+  pain: 'Pain',
+  mucus: 'Mucus',
+  blood: 'Blood',
+  black: 'Black',
+};
+
+/** True if two forms have the same type and the same symptoms (edit mode: "changed anything?"). */
+export function sameForm(a: StoolForm, b: StoolForm): boolean {
+  if (a.bristolType !== b.bristolType) return false;
+  return (Object.keys(a.symptoms) as (keyof StoolSymptoms)[]).every((k) => a.symptoms[k] === b.symptoms[k]);
+}
+
 /**
  * True if leaving now would lose something: a type is picked or any symptom
  * is ticked. The Log stool screen asks "Discard this log?" only when this is
