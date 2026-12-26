@@ -44,4 +44,15 @@ CREATE TABLE stool_log (
 CREATE INDEX idx_stool_log_live ON stool_log (logged_at) WHERE deleted_at IS NULL;
 `,
   },
+  {
+    // Stage 3b (EN-05): the phone's UTC offset when the entry happened, so
+    // insights can group by the user's LOCAL day (lib/localDay.ts).
+    // ADD COLUMN keeps every existing row, live and undone; their offset is
+    // NULL, which is read as UTC (right for them: made in Ireland in winter).
+    // -720..840 minutes = UTC-12:00 to UTC+14:00.
+    version: 2,
+    sql: `
+ALTER TABLE stool_log ADD COLUMN utc_offset_min INTEGER CHECK (utc_offset_min BETWEEN -720 AND 840);
+`,
+  },
 ];

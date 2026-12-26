@@ -17,7 +17,8 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { MIGRATIONS } from '@/db/migrations';
-import { SQL, stoolFromRow, stoolInsertParams, type StoolRow } from '@/db/queries';
+import { LOCAL_DAY_SQL, SQL, stoolFromRow, stoolInsertParams, type StoolRow } from '@/db/queries';
+import { localDay } from '@/lib/localDay';
 import { pendingMigrations } from '@/lib/migrate';
 import { makeSeedStools } from '@/lib/seedStools';
 import { NO_SYMPTOMS, type NewStool } from '@/lib/stool';
@@ -184,5 +185,130 @@ describe('queries', () => {
     const entries = makeSeedStools(NOW, 14, () => 0.5);
     entries.forEach((e, i) => insert(db, `seed-${i}`, e));
     expect(count(db)).toBe(entries.length);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Stage 3b: data quality (EN-05)
+// ---------------------------------------------------------------------------
+
+/** Inserts with an explicit UTC offset, as a phone in that time zone would. */
+function insertAt(db: DatabaseSync, id: string, loggedAt: string, offset: number | null, passed = true): void {
+  const input: NewStool = passed
+    ? { passed: true, bristolType: 4, loggedAt: new Date(loggedAt), symptoms: NO_SYMPTOMS }
+    : { passed: false, loggedAt: new Date(loggedAt), symptoms: NO_SYMPTOMS };
+  const params = stoolInsertParams(id, input, NOW, 0);
+  params[params.length - 1] = offset; // NULL is allowed: rows from before v2
+  db.prepare(SQL.insertStool).run(...params);
+}
+
+describe('EN-05 migration v2 (UTC offset)', () => {
+  it('TC-EN05-08 upgrades a v1 database keeping every row, live and undone, with the offset NULL', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(MIGRATIONS[0].sql);
+    db.exec('PRAGMA user_version = 1');
+    const v1Insert = db.prepare(
+      `INSERT INTO stool_log (id, logged_at, passed, bristol_type, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    v1Insert.run('live', '2026-12-20T09:00:00.000Z', 1, 4, NOW.toISOString(), NOW.toISOString(), null);
+    v1Insert.run('undone', '2026-12-21T09:00:00.000Z', 1, 6, NOW.toISOString(), NOW.toISOString(), '2026-12-21T09:01:00.000Z');
+    v1Insert.run('nothing', '2026-12-22T09:00:00.000Z', 0, null, NOW.toISOString(), NOW.toISOString(), null);
+
+    for (const m of pendingMigrations(1, MIGRATIONS)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+
+    const rows = db.prepare('SELECT id, bristol_type, deleted_at, utc_offset_min FROM stool_log ORDER BY id').all();
+    expect(rows).toEqual([
+      { id: 'live', bristol_type: 4, deleted_at: null, utc_offset_min: null },
+      { id: 'nothing', bristol_type: null, deleted_at: null, utc_offset_min: null },
+      { id: 'undone', bristol_type: 6, deleted_at: '2026-12-21T09:01:00.000Z', utc_offset_min: null },
+    ]);
+    expect(count(db)).toBe(2);
+    // ...and the upgraded file has exactly the same shape as a fresh install.
+    expect(shape(db)).toEqual(shape(migratedDb()));
+  });
+
+  it.each([330, 345, -720, 840, 0])('TC-EN05-02 accepts offset %i', (offset) => {
+    expect(() => insertAt(migratedDb(), 'a', '2026-12-24T10:00:00.000Z', offset)).not.toThrow();
+  });
+
+  it.each([900, -721])('TC-EN05-02 refuses offset %i (no such time zone)', (offset) => {
+    expect(() => insertAt(migratedDb(), 'a', '2026-12-24T10:00:00.000Z', offset)).toThrow(/CHECK/);
+  });
+
+  it('the insert saves the offset it is given', () => {
+    const db = migratedDb();
+    db.prepare(SQL.insertStool).run(
+      ...stoolInsertParams('a', { passed: true, bristolType: 4, loggedAt: NOW, symptoms: NO_SYMPTOMS }, NOW, 60),
+    );
+    expect(db.prepare('SELECT utc_offset_min FROM stool_log').get()).toEqual({ utc_offset_min: 60 });
+  });
+
+  it('TC-EN05-09 every log table (one with logged_at) has utc_offset_min, created_at, updated_at and deleted_at', () => {
+    const db = migratedDb();
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all() as { name: string }[];
+    const logTables = tables
+      .map(({ name }) => ({
+        name,
+        columns: (db.prepare(`PRAGMA table_info(${name})`).all() as { name: string }[]).map((c) => c.name),
+      }))
+      .filter((t) => t.columns.includes('logged_at'));
+
+    expect(logTables.length).toBeGreaterThan(0); // stool_log at least
+    for (const t of logTables) {
+      for (const required of ['id', 'utc_offset_min', 'created_at', 'updated_at', 'deleted_at']) {
+        expect(`${t.name}.${t.columns.includes(required) ? required : 'MISSING ' + required}`).toBe(
+          `${t.name}.${required}`,
+        );
+      }
+    }
+  });
+});
+
+describe('EN-05 local day in SQL', () => {
+  const cases: [string, string, number | null][] = [
+    ['midnight-utc', '2026-12-25T00:00:00.000Z', 0],
+    ['last-second', '2026-12-24T23:59:59.999Z', 0],
+    ['dublin-summer', '2026-06-30T23:30:00.000Z', 60],
+    ['new-york', '2026-12-26T03:00:00.000Z', -300],
+    ['india', '2026-01-01T18:30:00.000Z', 330],
+    ['nepal', '2026-01-01T18:14:59.000Z', 345],
+    ['utc-12', '2026-01-01T11:59:00.000Z', -720],
+    ['utc+14', '2026-01-01T10:00:00.000Z', 840],
+    ['before-v2', '2026-06-30T23:30:00.000Z', null],
+  ];
+
+  it('TC-EN05-01 LOCAL_DAY_SQL gives the same day as localDay() for every row', () => {
+    const db = migratedDb();
+    for (const [id, at, offset] of cases) insertAt(db, id, at, offset);
+    const rows = db.prepare(`SELECT id, logged_at, utc_offset_min, ${LOCAL_DAY_SQL} AS day FROM stool_log`).all() as {
+      id: string;
+      logged_at: string;
+      utc_offset_min: number | null;
+      day: string;
+    }[];
+    expect(rows).toHaveLength(cases.length);
+    for (const r of rows) expect(`${r.id} ${r.day}`).toBe(`${r.id} ${localDay(r.logged_at, r.utc_offset_min)}`);
+  });
+
+  it('TC-EN05-07 lastLoggedPooDay: local day of the latest real poo; ignores "nothing passed" and undone', () => {
+    const db = migratedDb();
+    const last = () => (db.prepare(SQL.lastLoggedPooDay).get() as { day: string | null }).day;
+    expect(last()).toBeNull();
+
+    insertAt(db, 'old', '2026-12-20T09:00:00.000Z', 0);
+    insertAt(db, 'tried', '2026-12-24T09:00:00.000Z', 0, false);
+    expect(last()).toBe('2026-12-20');
+
+    insertAt(db, 'late', '2026-12-22T23:30:00.000Z', 60); // local 00:30 on the 23rd
+    expect(last()).toBe('2026-12-23');
+
+    db.prepare(SQL.softDeleteStool).run(NOW.toISOString(), NOW.toISOString(), 'late');
+    expect(last()).toBe('2026-12-20');
   });
 });
