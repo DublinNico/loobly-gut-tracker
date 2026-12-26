@@ -21,11 +21,18 @@ export const SQL = {
     UPDATE stool_log SET deleted_at = ?, updated_at = ?
     WHERE id = ? AND deleted_at IS NULL`,
   countLiveStools: `SELECT COUNT(*) AS count FROM stool_log WHERE deleted_at IS NULL`,
-  // One entry by id, live or undone. The Saved screen and Undo's pre-fill use
-  // it; `deleted_at` comes back too, so the caller can tell which it is.
+  // One entry by id, live OR undone. Only Undo's pre-fill uses it (it has to
+  // read an entry that was just undone); `deleted_at` comes back so the
+  // caller can check it really was undone.
   getStool: `
     SELECT id, passed, bristol_type, straining, pain, urgency, blood, mucus, black, deleted_at
     FROM stool_log WHERE id = ?`,
+  // One LIVE entry by id (undone entries are invisible, like every other read).
+  // The Saved screen uses it, so it never shows or offers Undo for an entry
+  // that's already undone.
+  getLiveStool: `
+    SELECT id, passed, bristol_type, straining, pain, urgency, blood, mucus, black, deleted_at
+    FROM stool_log WHERE id = ? AND deleted_at IS NULL`,
 } as const;
 
 /** One row of SQL.getStool, exactly as SQLite returns it (0/1 for yes/no). */

@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
@@ -16,13 +16,15 @@ import { colors, spacing } from '@/theme';
 export default function LogScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.content}>
+      {/* ScrollView: every screen's content area scrolls (CLAUDE.md), so
+          nothing is cut off on a short screen or with large text. */}
+      <ScrollView contentContainerStyle={styles.content}>
         <AppText weight="black" style={styles.title} accessibilityRole="header">
           Log
         </AppText>
         {/* push opens the modal registered in app/_layout.tsx. */}
         <ChunkyButton label="Log a stool" size="lg" onPress={() => router.push('/log-stool')} />
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

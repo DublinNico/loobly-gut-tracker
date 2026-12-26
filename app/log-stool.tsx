@@ -33,6 +33,7 @@ import { BRISTOL_TYPES } from '@/lib/bristol';
 import { oneParam } from '@/lib/params';
 import {
   EMPTY_STOOL_FORM,
+  hasRedFlag,
   hasUnsavedChoices,
   toNewStool,
   type StoolForm,
@@ -75,12 +76,17 @@ export default function LogStoolScreen() {
   const [pendingLeave, setPendingLeave] = useState<{ repeat: () => void } | null>(null);
   // True once the user picked Discard, so the guard switches off for good.
   const [discarding, setDiscarding] = useState(false);
+  // True once an Undo pre-fill has landed. An undone "Tried, nothing passed"
+  // with no symptoms pre-fills an EMPTY form, which hasUnsavedChoices() calls
+  // untouched, yet leaving would still lose that entry (PR #42 review).
+  const [prefilled, setPrefilled] = useState(false);
   // usePreventRemove blocks EVERY way of leaving this screen (X, Android Back,
   // swipe, closing the tab on web) while its first argument is true, and calls
   // our function instead. While saving, the guard is off, so SAVE's
   // router.replace to Saved isn't blocked; if the save fails, `saving` goes
   // back to false and the guard comes back on by itself.
-  const guardOn = hasUnsavedChoices(form) && !saving && !discarding;
+  // A genuinely new, untouched form still closes straight away.
+  const guardOn = (hasUnsavedChoices(form) || prefilled) && !saving && !discarding;
   const disablePrevention = usePreventRemove(guardOn, ({ repeat }) => setPendingLeave({ repeat }));
 
   /** "Keep editing": close the dialog, the form stays exactly as it was. */
@@ -102,9 +108,12 @@ export default function LogStoolScreen() {
     let cancelled = false; // ignore the result if the screen closed meanwhile
     getStool(db, undoneId)
       .then((entry) => {
-        // Skip if the screen closed, the entry is gone, or the user already tapped.
-        if (cancelled || !entry || touchedRef.current) return;
+        // Skip if the screen closed, the entry is gone, the user already
+        // tapped, or the entry is still LIVE (only an undone entry is
+        // corrected here; copying a live one would let SAVE make a duplicate).
+        if (cancelled || !entry || !entry.deleted || touchedRef.current) return;
         setForm({ bristolType: entry.bristolType, symptoms: entry.symptoms });
+        setPrefilled(true);
       })
       .catch(() => {
         // Pre-fill is a nicety: if it fails, the user just sees an empty form.
@@ -139,8 +148,11 @@ export default function LogStoolScreen() {
       //    which may come after router.replace).
       disablePrevention();
       // 5. REPLACE this screen with Saved, so Back from Saved doesn't come
-      //    back to a form that's already been saved.
-      router.replace({ pathname: '/saved', params: { id } });
+      //    back to a form that's already been saved. We already know the
+      //    symptoms, so pass the red flag along: the GP card then never
+      //    depends on Saved reading the entry back (PR #42 review).
+      const params = hasRedFlag(entry.symptoms) ? { id, redFlag: '1' } : { id };
+      router.replace({ pathname: '/saved', params });
     } catch {
       savingRef.current = false; // 6. let them try again (the guard comes back on)
       setSaving(false);

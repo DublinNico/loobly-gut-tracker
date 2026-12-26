@@ -150,7 +150,7 @@ describe('queries', () => {
     expect(row.deleted_at).toBe('2026-12-24T10:00:01.000Z');
   });
 
-  it('TC-FR01-08 getStool reads every field back, for passed and nothing-passed entries', () => {
+  it('TC-FR01-08 getStool reads back the SavedStool fields (id, passed, type, symptoms, undone), for passed and nothing-passed entries', () => {
     const db = migratedDb();
     const symptoms = { straining: true, pain: false, urgency: true, blood: false, mucus: true, black: false };
     insert(db, 'a', { passed: true, bristolType: 6, loggedAt: NOW, symptoms });
@@ -160,6 +160,15 @@ describe('queries', () => {
     expect(a).toEqual({ id: 'a', passed: true, bristolType: 6, symptoms, deleted: false });
     const b = stoolFromRow(db.prepare(SQL.getStool).get('b') as StoolRow);
     expect(b).toEqual({ id: 'b', passed: false, bristolType: null, symptoms: { ...NO_SYMPTOMS, black: true }, deleted: false });
+  });
+
+  it('TC-FR01-10 getLiveStool finds a live entry but not an undone or unknown one (Saved never offers Undo twice)', () => {
+    const db = migratedDb();
+    insert(db, 'a', { passed: true, bristolType: 4, loggedAt: NOW, symptoms: NO_SYMPTOMS });
+    expect(stoolFromRow(db.prepare(SQL.getLiveStool).get('a') as StoolRow).id).toBe('a');
+    db.prepare(SQL.softDeleteStool).run(NOW.toISOString(), NOW.toISOString(), 'a');
+    expect(db.prepare(SQL.getLiveStool).get('a')).toBeUndefined();
+    expect(db.prepare(SQL.getLiveStool).get('nope')).toBeUndefined();
   });
 
   it('TC-FR06-01 getStool still finds an undone entry, marked deleted (for Undo pre-fill)', () => {

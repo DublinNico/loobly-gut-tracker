@@ -8,8 +8,12 @@
 // Not yet: streak and XP cards, badge progress, confetti and the cheer
 // animation. They arrive with streaks and XP, so no made-up numbers now.
 //
-// Route params: id=<the entry just saved>. With no usable id there's nothing
-// to show or undo, so the screen sends you back to the tabs (review fix B).
+// Route params:
+//   id=<the entry just saved>. With no usable id, or an id that isn't a live
+//     entry (unknown, or already undone), there's nothing to show or undo, so
+//     the screen sends you back to the tabs (review fix B, PR #42 review).
+//   redFlag=1  Log stool sets this when Blood or Black was ticked, so the GP
+//     card shows even if reading the entry back fails (PR #42 review).
 // =============================================================================
 
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -23,38 +27,54 @@ import { AppText } from '@/components/AppText';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { GpCard } from '@/components/GpCard';
 import { Mascot } from '@/components/Mascot';
-import { getStool, softDeleteStool } from '@/db/db';
+import { getLiveStool, softDeleteStool } from '@/db/db';
 import type { SavedStool } from '@/db/queries';
 import { oneParam } from '@/lib/params';
 import { hasRedFlag, savedCopy } from '@/lib/stool';
 import { colors, spacing, touchTarget } from '@/theme';
 
 export default function SavedScreen() {
-  const id = oneParam(useLocalSearchParams<{ id?: string | string[] }>().id);
+  const params = useLocalSearchParams<{ id?: string | string[]; redFlag?: string | string[] }>();
+  const id = oneParam(params.id);
   // No usable id (e.g. /saved opened directly on web): go to the tabs.
   // Redirect is a component that navigates as soon as it renders.
   if (!id) return <Redirect href="/" />;
-  return <SavedContent id={id} />;
+  return <SavedContent id={id} redFlagFromLog={oneParam(params.redFlag) === '1'} />;
 }
 
+/**
+ * Reading the entry back has four outcomes, kept apart on purpose: "failed"
+ * means we DON'T KNOW the symptoms, which is not the same as "no red flag".
+ * (A union type: `load.entry` only exists when status is 'loaded'.)
+ */
+type LoadState =
+  | { status: 'loading' }
+  | { status: 'loaded'; entry: SavedStool }
+  | { status: 'missing' } // unknown id, or already undone
+  | { status: 'failed' };
+
 /** The Saved screen itself, only rendered with a real id. */
-function SavedContent({ id }: { id: string }) {
+function SavedContent({ id, redFlagFromLog }: { id: string; redFlagFromLog: boolean }) {
   const db = useSQLiteContext();
 
   // The entry, read back from the database (the database is the truth).
-  const [entry, setEntry] = useState<SavedStool | null>(null);
-  // Guards Undo against double-taps, like SAVE on Log stool.
+  const [load, setLoad] = useState<LoadState>({ status: 'loading' });
+  // Guards Undo against double-taps, like SAVE on Log stool. The ref blocks a
+  // second tap in the same frame; the state disables CONTINUE on screen.
   const undoingRef = useRef(false);
+  const [undoing, setUndoing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    getStool(db, id)
+    getLiveStool(db, id)
       .then((row) => {
-        if (!cancelled) setEntry(row);
+        if (!cancelled) setLoad(row ? { status: 'loaded', entry: row } : { status: 'missing' });
       })
       .catch(() => {
-        // The entry IS saved; only the message is missing. Say "Saved." anyway.
+        // The entry IS saved; only the message is missing. Say "Saved." anyway,
+        // and keep the GP card if Log stool said there was a red flag.
+        if (!cancelled) setLoad({ status: 'failed' });
       });
     return () => {
       cancelled = true;
@@ -63,6 +83,9 @@ function SavedContent({ id }: { id: string }) {
 
   /** CONTINUE: close the modal and go back to the tabs. The entry stays. */
   function done() {
+    // Undo has already started hiding the entry: leaving now would tell the
+    // user it's kept when it isn't. CONTINUE and Undo can't both happen.
+    if (undoingRef.current) return;
     router.back();
   }
 
@@ -70,27 +93,37 @@ function SavedContent({ id }: { id: string }) {
   async function undo() {
     if (undoingRef.current) return;
     undoingRef.current = true;
+    setUndoing(true);
     setError(null);
     try {
       await softDeleteStool(db, id); // sets deleted_at; the row is kept
       router.replace({ pathname: '/log-stool', params: { undoneId: id } });
     } catch {
       undoingRef.current = false;
+      setUndoing(false);
       setError("Couldn't undo. Please try again.");
     }
   }
 
-  const redFlag = entry ? hasRedFlag(entry.symptoms) : false;
-  const copy = entry ? savedCopy(entry, redFlag) : { heading: 'Saved.', message: '' };
+  // Not a live entry (unknown id, or undone already): nothing to show or undo.
+  if (load.status === 'missing') return <Redirect href="/" />;
+
+  const entry = load.status === 'loaded' ? load.entry : null;
+  // The card shows if EITHER source says red flag, so a failed read can't hide it.
+  const redFlag = redFlagFromLog || (entry !== null && hasRedFlag(entry.symptoms));
+  const copy = entry ? savedCopy(entry, redFlag) : { heading: redFlag ? 'Logged.' : 'Saved.', message: '' };
+  // Gus only cheers when we KNOW there's no red flag (entry read, none ticked).
+  const cheer = entry !== null && !redFlag;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Calm Gus after a red flag: cheering next to a GP card would feel wrong. */}
+        {/* Calm Gus after a red flag (or while we don't know yet): cheering
+            next to a GP card would feel wrong. */}
         <Mascot
-          mood={redFlag ? 'happy' : 'cheering'}
+          mood={cheer ? 'cheering' : 'happy'}
           size={160}
-          accessibilityLabel={redFlag ? 'Gus the bean' : 'Gus the bean, cheering'}
+          accessibilityLabel={cheer ? 'Gus the bean, cheering' : 'Gus the bean'}
         />
         <View style={styles.words}>
           <AppText weight="black" color="oliveShadow" style={styles.heading} accessibilityRole="header">
@@ -112,7 +145,7 @@ function SavedContent({ id }: { id: string }) {
             {error}
           </AppText>
         ) : null}
-        <ChunkyButton label="CONTINUE" size="lg" onPress={done} />
+        <ChunkyButton label="CONTINUE" size="lg" onPress={done} disabled={undoing} />
         <Pressable
           onPress={undo}
           accessibilityRole="button"

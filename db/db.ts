@@ -109,7 +109,13 @@ export async function countLiveStools(db: SQLiteDatabase): Promise<number> {
   return row?.count ?? 0;
 }
 
-/** One entry by id (live or undone), or null if there's no such id. */
+/** One LIVE entry by id, or null if there's no such id or it was undone (Saved screen). */
+export async function getLiveStool(db: SQLiteDatabase, id: string): Promise<SavedStool | null> {
+  const row = await db.getFirstAsync<StoolRow>(SQL.getLiveStool, [id]);
+  return row ? stoolFromRow(row) : null;
+}
+
+/** One entry by id, live OR undone, or null if there's no such id (Undo pre-fill only). */
 export async function getStool(db: SQLiteDatabase, id: string): Promise<SavedStool | null> {
   const row = await db.getFirstAsync<StoolRow>(SQL.getStool, [id]);
   return row ? stoolFromRow(row) : null;

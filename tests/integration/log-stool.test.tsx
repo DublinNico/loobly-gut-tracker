@@ -23,7 +23,7 @@ type MockGuard = {
 };
 const mockState: {
   db: TestDb | null;
-  params: Record<string, string>;
+  params: Record<string, string | string[]>;
   redirectedTo: string | null;
   guard: MockGuard;
   /** True once the screen really left (not blocked by the guard). */
@@ -89,21 +89,26 @@ const rows = () => mockState.db!.raw.prepare('SELECT * FROM stool_log').all() as
 const liveCount = () => rows().filter((r) => r.deleted_at === null).length;
 
 /** Opens Log stool, as if from the Log tab (or from Undo, with params). */
-async function openLogStool(params: Record<string, string> = {}) {
+async function openLogStool(params: Record<string, string | string[]> = {}) {
   mockState.params = params;
   await render(<LogStoolScreen />);
 }
 
 /** Opens Saved for an id, as router.replace('/saved?id=…') would. */
-async function openSaved(id: string) {
-  mockState.params = { id };
+async function openSaved(id: string, extra: Record<string, string> = {}) {
+  mockState.params = { id, ...extra };
   await render(<SavedScreen />);
 }
 
 /** The id Log stool sent to the Saved screen. */
 function savedIdFromRouter(): string {
-  expect(router.replace).toHaveBeenCalledWith({ pathname: '/saved', params: { id: expect.any(String) } });
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/saved', params: expect.objectContaining({ id: expect.any(String) }) });
   return (router.replace.mock.calls[0][0] as { params: { id: string } }).params.id;
+}
+
+/** The params Log stool sent to the Saved screen. */
+function savedParamsFromRouter(): Record<string, string> {
+  return (router.replace.mock.calls[0][0] as { params: Record<string, string> }).params;
 }
 
 const SAVE = { name: /^Save/ };
@@ -142,9 +147,12 @@ describe('Log stool -> database -> Saved', () => {
     expect(loggedAt).toBeGreaterThanOrEqual(before - 1000);
     expect(loggedAt).toBeLessThanOrEqual(Date.now());
 
+    expect(savedParamsFromRouter()).toEqual({ id }); // no red flag passed along
+
     await openSaved(id);
     expect(await screen.findByText('Type 4 is in the healthy range.')).toBeTruthy();
     expect(screen.queryByTestId('gp-card')).toBeNull();
+    expect(screen.getByLabelText('Gus the bean, cheering')).toBeTruthy();
   });
 
   it('TC-FR01-04 double-tapping SAVE saves only once', async () => {
@@ -182,8 +190,9 @@ describe('Log stool -> database -> Saved', () => {
     await fireEvent.press(screen.getByRole('button', SAVE));
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
     expect(rows()[0].blood).toBe(1);
+    expect(savedParamsFromRouter()).toMatchObject({ redFlag: '1' }); // passed along
 
-    await openSaved(savedIdFromRouter());
+    await openSaved(savedIdFromRouter(), { redFlag: '1' });
     expect(await screen.findByTestId('gp-card')).toBeTruthy();
     expect(screen.getByText('Logged.')).toBeTruthy(); // calm heading, not "Nice one!"
   });
@@ -376,5 +385,118 @@ describe('review fixes', () => {
     });
     expect(screen.getByRole('radio', { name: /^Type 5:/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /^Type 2:/ })).not.toBeChecked();
+  });
+});
+
+describe('PR #42 review fixes', () => {
+  /** Saves an entry through the real screen and returns its id. */
+  async function saveOne(pick: () => Promise<void>) {
+    await openLogStool();
+    await pick();
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const id = savedIdFromRouter();
+    router.replace.mockClear();
+    return id;
+  }
+  const undoRow = (id: string) =>
+    mockState.db!.raw.prepare('UPDATE stool_log SET deleted_at = ? WHERE id = ?').run('2026-12-24T10:00:00.000Z', id);
+
+  it.each([
+    ['empty', { id: '  ' }],
+    ['repeated', { id: ['a', 'b'] }],
+  ])('TC-FR01-10 Saved with an %s id sends you back to the tabs', async (_name, params) => {
+    mockState.params = params;
+    await render(<SavedScreen />);
+    expect(mockState.redirectedTo).toBe('/');
+    expect(screen.queryByRole('button', { name: 'Logged by mistake? Undo' })).toBeNull();
+  });
+
+  it('TC-FR01-10 Saved with an unknown id sends you back to the tabs', async () => {
+    await openSaved('no-such-id');
+    await waitFor(() => expect(mockState.redirectedTo).toBe('/'));
+  });
+
+  it('TC-FR01-10 Saved for an already-undone entry sends you back and never offers Undo again', async () => {
+    const id = await saveOne(async () => {
+      await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+      await fireEvent.press(screen.getByRole('button', SAVE));
+    });
+    undoRow(id);
+    await openSaved(id);
+    await waitFor(() => expect(mockState.redirectedTo).toBe('/'));
+  });
+
+  it('TC-FR17-01 the GP card still shows if reading the entry back fails', async () => {
+    const id = await saveOne(async () => {
+      await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+      await fireEvent.press(screen.getByRole('checkbox', { name: 'Black' }));
+      await fireEvent.press(screen.getByRole('button', SAVE));
+    });
+    const db = mockState.db!.asExpo as unknown as { getFirstAsync: () => Promise<unknown> };
+    db.getFirstAsync = async () => {
+      throw new Error('read failed');
+    };
+    await openSaved(id, { redFlag: '1' });
+    expect(await screen.findByTestId('gp-card')).toBeTruthy();
+    expect(screen.getByText('Logged.')).toBeTruthy(); // calm, not "Nice one!"
+    expect(screen.getByLabelText('Gus the bean')).toBeTruthy(); // not cheering
+  });
+
+  it('TC-FR17-01 Gus never cheers when the read fails, even without a red flag (unknown is not "fine")', async () => {
+    const db = mockState.db!.asExpo as unknown as { getFirstAsync: () => Promise<unknown> };
+    db.getFirstAsync = async () => {
+      throw new Error('read failed');
+    };
+    await openSaved('id-x');
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect(screen.queryByLabelText('Gus the bean, cheering')).toBeNull();
+  });
+
+  it('TC-FR06-01 CONTINUE is disabled while Undo is saving, so the two can never both happen', async () => {
+    const id = await saveOne(async () => {
+      await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+      await fireEvent.press(screen.getByRole('button', SAVE));
+    });
+    await openSaved(id);
+    await screen.findByText('Type 4 is in the healthy range.');
+
+    // Tap Undo. (RNTL's press waits for the whole Undo to finish, so CONTINUE
+    // is checked right after: Saved is still on screen while Log stool
+    // replaces it, and once Undo has started CONTINUE must stay dead.)
+    await fireEvent.press(screen.getByRole('button', { name: 'Logged by mistake? Undo' }));
+    expect(screen.getByRole('button', { name: 'CONTINUE' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'CONTINUE' }));
+    expect(router.back).not.toHaveBeenCalled(); // never "kept" after Undo began
+    expect(liveCount()).toBe(0);
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/log-stool', params: { undoneId: id } });
+  });
+
+  it('TC-EN03-04 an undone "nothing passed" with no symptoms still asks before closing', async () => {
+    const id = await saveOne(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: 'TRIED, NOTHING PASSED' }));
+    });
+    undoRow(id);
+    mockState.left = false;
+    mockState.guard = { on: false, disabled: false, callback: null };
+    await openLogStool({ undoneId: id });
+    // The pre-filled form looks empty, but it IS the undone entry.
+    await waitFor(() => expect(mockState.guard.on).toBe(true));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close without saving' }));
+    expect(mockState.left).toBe(false);
+    expect(screen.queryByTestId('confirm-dialog')).not.toBeNull();
+  });
+
+  it('TC-FR06-01 the pre-fill ignores an entry that is still live, so SAVE cannot duplicate it', async () => {
+    const id = await saveOne(async () => {
+      await fireEvent.press(screen.getByRole('radio', { name: /^Type 6:/ }));
+      await fireEvent.press(screen.getByRole('button', SAVE));
+    });
+    mockState.guard = { on: false, disabled: false, callback: null };
+    await openLogStool({ undoneId: id }); // NOT undone
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByRole('radio', { name: /^Type 6:/ })).not.toBeChecked();
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
   });
 });
