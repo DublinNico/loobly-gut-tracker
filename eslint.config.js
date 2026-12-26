@@ -5,7 +5,8 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', 'coverage/*'],
+    // Design reference files (wireframes, Archify diagrams) aren't app code.
+    ignores: ['dist/*', 'coverage/*', 'assets/loobly-wireframes/**', 'docs/diagrams/**', '.archify/**'],
   },
   {
     // Plain Node scripts and config files (CommonJS): tell ESLint about the
