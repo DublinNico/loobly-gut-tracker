@@ -102,10 +102,11 @@ describe('heartburnTriggerStats', () => {
     expect(byTag(rows, 'fried')?.withTag).toEqual({ hits: 1, n: 1, rate: 1 });
   });
 
-  it('TC-EN05-01 uses the LOCAL day: at +60, a 22:30 UTC meal is on the next local day', () => {
-    // 22:30 UTC + 60 = 23:30 local on the 20th; the window ends 02:30 local
-    // on the 21st, so BOTH local days must be logged.
-    const m = meal('2026-12-20T22:30:00.000Z', ['spicy'], { offsetMin: 60 });
+  it('TC-EN05-01 uses the LOCAL day: at +60, a window ending 23:30 UTC ends 00:30 local the next day', () => {
+    // 20:30 UTC + 60 = 21:30 local on the 20th; the window ends 23:30 UTC,
+    // which is still the 20th in UTC but 00:30 local on the 21st. So only the
+    // local rule needs the 21st logged: ignoring the offset would fail this.
+    const m = meal('2026-12-20T20:30:00.000Z', ['spicy'], { offsetMin: 60 });
     const onlyThe20th = [reflux('2026-12-20T10:00:00.000Z', 0, { offsetMin: 60 })];
     expect(heartburnTriggerStats([m], onlyThe20th)).toEqual([]);
     const both = [...onlyThe20th, reflux('2026-12-21T10:00:00.000Z', 0, { offsetMin: 60 })];

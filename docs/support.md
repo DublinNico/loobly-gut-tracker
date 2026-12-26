@@ -151,7 +151,7 @@ For a release that makes the app fail to open (failed migration), loses or hides
 Add a section for each of these when its stage is built:
 - Today timeline: editing and deleting past entries (Stage 4)
 - 5-second Undo toast on quick logs
-- Local day and timezone handling, for travel and late entries. Stored since Stage 3b (each entry keeps the phone's UTC offset, so it stays on the day it happened, even after a trip); first visible in Today (Stage 4)
+- Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Meals and food tags
 - Heartburn, "No heartburn" and the chest-pain warning
 - Check-in and water
