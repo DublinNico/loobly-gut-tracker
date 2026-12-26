@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loobly – Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+.gus-body{transform-box:fill-box;transform-origin:50% 100%;animation:gus-land .9s cubic-bezier(.3,1.6,.5,1) both,gus-bob 2.6s ease-in-out .9s infinite}
+.gus-shadow{transform-box:fill-box;transform-origin:50% 50%;animation:gus-shadow .9s ease-out both}
+.gus-sprout{transform-box:fill-box;transform-origin:0% 100%;animation:gus-leaf 2.6s ease-in-out .9s infinite}
+.gus-eyes{transform-box:fill-box;transform-origin:50% 50%;animation:gus-blink 4s 1.6s infinite}
+.gus-bubble{animation:gus-bubble .5s ease-out .6s both}
+@keyframes gus-land{0%{transform:translateY(-40px) scale(.6,.6);opacity:0}45%{transform:translateY(0) scale(1.15,.82);opacity:1}70%{transform:translateY(-8px) scale(.95,1.06)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes gus-bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(-3deg)}}
+@keyframes gus-shadow{0%{transform:scale(.3);opacity:0}45%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
+@keyframes gus-leaf{0%,100%{transform:rotate(0)}50%{transform:rotate(14deg)}}
+@keyframes gus-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes gus-bubble{0%{opacity:0;transform:translateX(-10px) scale(.9)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.gus-body,.gus-shadow,.gus-sprout,.gus-eyes,.gus-bubble{animation:none}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; box-sizing: border-box; background: #FAFAF7; font-family: 'Nunito', system-ui, sans-serif; color: #3B2A20; display: flex; flex-direction: column">
+
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 22px 20px 12px; border-bottom: 2px solid #F1E8DA">
+    <div style="display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 18px; color: #A8461F">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#E07A4F"></path><path d="M12 13c1 2 3 3 3 5a3 3 0 0 1-6 0c0-2 2-3 3-5z" fill="#F3CE7A"></path></svg>
+      5
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 18px; color: #7A3553">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#B5577A"></path></svg>
+      240 XP
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 18px; color: #3E7C8C">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z" fill="#5E9AA8"></path></svg>
+      1.2L
+    </div>
+  </div>
+
+  <div style="flex-grow: 1; padding: 14px 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0">
+
+    <div style="display: flex; align-items: flex-end; gap: 12px">
+      <svg role="img" aria-label="Gus, the bean mascot" width="84" height="94" viewBox="0 -12 100 112">
+        <ellipse class="gus-shadow" cx="52" cy="97" rx="30" ry="4" fill="#EADFD0"></ellipse>
+        <g class="gus-body">
+        <g class="gus-sprout">
+        <path d="M54 7q-2-7 3-12" fill="none" stroke="#36561A" stroke-width="3" stroke-linecap="round"></path>
+        <path d="M57 -5q10-7 18 1q-10 6-18-1z" fill="#5B8C2A"></path>
+        </g>
+        <path d="M56 6C80 6 92 28 90 52C88 78 72 96 50 96C27 96 12 82 13 63C14 52 24 47 26 39C28 31 19 25 23 16C27 8 40 6 56 6Z" fill="#7FAE45"></path>
+        <path d="M56 6C80 6 92 28 90 52C88 78 72 96 50 96" fill="none" stroke="#5B8C2A" stroke-width="5" stroke-linecap="round"></path>
+        <ellipse cx="72" cy="22" rx="8" ry="4" fill="#FFFFFF" fill-opacity="0.55" transform="rotate(35 72 22)"></ellipse>
+        <g class="gus-eyes"><ellipse cx="48" cy="46" rx="6" ry="8" fill="#FFFFFF"></ellipse><ellipse cx="70" cy="46" rx="6" ry="8" fill="#FFFFFF"></ellipse>
+        <circle cx="49" cy="48" r="3.5" fill="#3B2A20"></circle><circle cx="71" cy="48" r="3.5" fill="#3B2A20"></circle></g>
+        <circle cx="38" cy="60" r="5" fill="#F0A08C"></circle><circle cx="80" cy="60" r="5" fill="#F0A08C"></circle>
+        <path d="M51 62q8 8 16 0" fill="none" stroke="#3B2A20" stroke-width="4" stroke-linecap="round"></path>
+        </g>
+      </svg>
+      <div class="gus-bubble" style="flex-grow: 1; background: #FFFFFF; border: 2px solid #EADFD0; border-radius: 16px; padding: 12px 14px; font-weight: 800; font-size: 16px; line-height: 1.3">
+        Great start today! Log your lunch to hit your goal.
+      </div>
+    </div>
+
+    <div style="border: 2px solid #EADFD0; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 11px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <div style="font-weight: 900; font-size: 18px">Daily goals</div>
+        <div style="font-weight: 800; font-size: 14px; color: #6B5B4E">{{ doneText }}</div>
+      </div>
+      <sc-for list="{{ goals }}" as="g" hint-placeholder-count="4">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div style="{{ g.dot }}">
+            <sc-if value="{{ g.done }}" hint-placeholder-val="{{ true }}">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>
+            </sc-if>
+          </div>
+          <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 15px"><span>{{ g.label }}</span><span style="color: #6B5B4E">{{ g.count }}</span></div>
+            <div style="height: 14px; border-radius: 999px; background: #F1E8DA; overflow: hidden"><div style="{{ g.bar }}"></div></div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px">
+      <a href="LogStool.dc.html" style="grid-column: span 2; background: #7FAE45; border-bottom: 5px solid #5B8C2A; color: #3B2A20; box-sizing: border-box; border-radius: 18px; min-height: 84px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; font-weight: 900; font-size: 16px">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3B2A20" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>
+        Stool
+      </a>
+      <a href="LogMeal.dc.html" style="grid-column: span 2; background: #E07A4F; border-bottom: 5px solid #B5562D; color: #3B2A20; box-sizing: border-box; border-radius: 18px; min-height: 84px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; font-weight: 900; font-size: 16px">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3B2A20" stroke-width="2.5" stroke-linecap="round"><path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v8M3 3v8a2 2 0 0 0 2 2M17 3c-2 2-2 6 0 9v9"></path></svg>
+        Meal
+      </a>
+      <a href="LogReflux.dc.html" style="grid-column: span 2; background: #E9B44C; border-bottom: 5px solid #B8862A; color: #3B2A20; box-sizing: border-box; border-radius: 18px; min-height: 84px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; font-weight: 900; font-size: 16px">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3B2A20" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"></path></svg>
+        Heartburn
+      </a>
+      <a href="CheckIn.dc.html" style="grid-column: span 3; background: #A24C70; border-bottom: 5px solid #7A3553; color: #FFFFFF; box-sizing: border-box; border-radius: 18px; min-height: 84px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; font-weight: 900; font-size: 16px">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"></path></svg>
+        Mood
+      </a>
+      <button type="button" onClick="{{ addWater }}" style="grid-column: span 3; border: 0; background: #3E7C8C; border-bottom: 5px solid #2B5966; color: #FFFFFF; font: inherit; cursor: pointer; box-sizing: border-box; border-radius: 18px; min-height: 84px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; font-weight: 900; font-size: 16px">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"></path></svg>
+        + Water
+      </button>
+      <button type="button" onClick="{{ addCig }}" aria-label="Add a cigarette, {{ cigs }} today" style="grid-column: span 2; background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; color: #3B2A20; font: inherit; cursor: pointer; box-sizing: border-box; border-radius: 18px; min-height: 58px; padding: 8px 8px; display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 14px">
+        <svg aria-hidden="true" style="flex-shrink: 0" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round"><rect x="2" y="13" width="17" height="5" rx="1.5" fill="#F1E8DA" stroke="#6B5B4E" stroke-width="1.8"></rect><path d="M14 13v5" stroke="#6B5B4E" stroke-width="1.8"></path><rect x="14" y="13" width="5" height="5" rx="1" fill="#E07A4F"></rect><path d="M21 13v5M20 4c-2 2 2 3 0 6" stroke="#9A8A7C" stroke-width="1.8"></path></svg>
+        <span style="flex-grow: 1; text-align: left; line-height: 1.1">Cigarette</span><span style="color: #6B5B4E">{{ cigs }}</span>
+      </button>
+      <button type="button" onClick="{{ addVape }}" aria-label="Add a vape, {{ vapes }} today" style="grid-column: span 2; background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; color: #3B2A20; font: inherit; cursor: pointer; box-sizing: border-box; border-radius: 18px; min-height: 58px; padding: 8px 8px; display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 14px">
+        <svg aria-hidden="true" style="flex-shrink: 0" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round"><rect x="9" y="7" width="6" height="15" rx="2.5" fill="#E2EFF1" stroke="#3E7C8C" stroke-width="1.8"></rect><path d="M11 7V4h2v3" stroke="#3E7C8C" stroke-width="1.8"></path><circle cx="12" cy="17" r="1.3" fill="#3E7C8C"></circle></svg>
+        <span style="flex-grow: 1; text-align: left; line-height: 1.1">Vape</span><span style="color: #6B5B4E">{{ vapes }}</span>
+      </button>
+      <a href="LogDrink.dc.html" aria-label="Add a drink, {{ drinks }} today" style="grid-column: span 2; background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; color: #3B2A20; box-sizing: border-box; border-radius: 18px; min-height: 58px; padding: 8px 8px; display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 14px">
+        <svg aria-hidden="true" style="flex-shrink: 0" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h10l-1 15H7z" fill="#FBF0D6" stroke="#B8862A" stroke-width="1.8"></path><path d="M6.5 10h9" stroke="#B8862A" stroke-width="1.8"></path><path d="M16 9h2a2 2 0 0 1 0 6h-2.5" stroke="#B8862A" stroke-width="1.8"></path></svg>
+        <span style="flex-grow: 1; text-align: left; line-height: 1.1">Drink</span><span style="color: #6B5B4E">{{ drinks }}</span>
+      </a>
+    </div>
+  </div>
+
+  <nav style="border-top: 2px solid #F1E8DA; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px 12px 24px">
+    <a href="Main.dc.html" aria-label="Today" aria-current="page" style="display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 14px; border: 2px solid #C9DCA8; background: #EEF4E4">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="#7FAE45"></path></svg></a>
+    <a href="LogStool.dc.html" aria-label="Log" style="display: flex; align-items: center; justify-content: center; min-height: 52px">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#E07A4F"></circle><path d="M12 7v10M7 12h10" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></path></svg></a>
+    <a href="Medicines.dc.html" aria-label="Medicines" style="display: flex; align-items: center; justify-content: center; min-height: 52px">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="3" y="8" width="18" height="8" rx="4" fill="#B5577A"></rect><path d="M12 8h5a4 4 0 0 1 0 8h-5z" fill="#E9B44C"></path></g></svg></a>
+    <a href="Insights.dc.html" aria-label="Insights" style="display: flex; align-items: center; justify-content: center; min-height: 52px">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><rect x="3" y="12" width="5" height="9" rx="1.5" fill="#5E9AA8"></rect><rect x="9.5" y="5" width="5" height="16" rx="1.5" fill="#B5577A"></rect><rect x="16" y="9" width="5" height="12" rx="1.5" fill="#D9604F"></rect></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { water: 1200, cigs: 6, vapes: 1, drinks: 2 }; }
+renderVals() {
+const w = this.state.water;
+const goals = [
+  { label: 'Log a stool', n: 1, of: 1, unit: '', color: '#7FAE45' },
+  { label: 'Log 3 meals', n: 2, of: 3, unit: '', color: '#E07A4F' },
+  { label: 'Drink 2L water', n: w / 1000, of: 2, unit: 'L', color: '#3E7C8C' },
+  { label: 'Mood check-in', n: 1, of: 1, unit: '', color: '#A24C70' },
+  { label: 'Under 10 cigarettes (your limit)', n: this.state.cigs, of: 10, unit: '', color: '#6B5B4E', limit: true }
+];
+return {
+  doneText: goals.filter((g) => !g.limit && g.n >= g.of).length + ' of 4',
+  cigs: this.state.cigs, vapes: this.state.vapes, drinks: this.state.drinks,
+  addCig: () => this.setState({ cigs: this.state.cigs + 1 }),
+  addVape: () => this.setState({ vapes: this.state.vapes + 1 }),
+  addWater: () => this.setState({ water: Math.min(w + 250, 3000) }),
+  goals: goals.map((g) => {
+    const pct = Math.min(100, Math.round(g.n / g.of * 100));
+    const done = !g.limit && pct >= 100;
+    return {
+      label: g.label, done,
+      count: (g.unit ? g.n.toFixed(2).replace(/0$/, '') + '/' + g.of + g.unit : g.n + '/' + g.of),
+      dot: 'width: 30px; height: 30px; flex-shrink: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; ' + (done ? 'background: ' + g.color : 'background: #FFFFFF; border: 3px solid #DCCDB8; box-sizing: border-box'),
+      bar: 'height: 100%; border-radius: 999px; background: ' + (g.limit && g.n > g.of ? '#B83A2E' : g.color) + '; width: ' + pct + '%'
+    };
+  })
+};
+}
+}
+</script>
+</body>
+</html>

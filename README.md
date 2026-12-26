@@ -40,6 +40,14 @@ These are design mockups from the wireframes; the app itself is being built spri
 
 </details>
 
+## How logging works
+
+Pick a type and save. If it was a mistake, Undo reopens the form with your choices filled in. Closing with unsaved choices asks first.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/log-stool-flow-animated-dark.svg"><img src="docs/diagrams/log-stool-flow-animated-light.svg" alt="Log stool flow: pick a type, SAVE, Saved screen, then CONTINUE back to the tabs. Undo reopens the form pre-filled. X or Back with unsaved choices asks Discard this log?" width="100%"></picture></p>
+
+Full version: [docs/diagrams/log-stool-flow.html](docs/diagrams/log-stool-flow.html) (download it and open it in a browser; GitHub shows only the code).
+
 ## Tech stack
 
 Expo (React Native) · TypeScript · Expo Router · expo-sqlite (SQLCipher) · Reanimated · expo-notifications · Jest · Maestro · GitHub Actions · EAS Build

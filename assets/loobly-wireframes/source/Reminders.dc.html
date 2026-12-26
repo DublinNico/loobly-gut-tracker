@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loobly – Reminders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 412px; min-height: 1180px; box-sizing: border-box; background: #FAFAF7; font-family: 'Nunito', system-ui, sans-serif; color: #3B2A20; display: flex; flex-direction: column">
+  <div style="display: flex; align-items: center; gap: 8px; padding: 22px 12px 8px">
+    <a href="Medicines.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3B2A20" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 24px; font-weight: 900">Reminders</h1>
+  </div>
+  <div style="padding: 0 20px 28px; display: flex; flex-direction: column; gap: 12px">
+    <p style="margin: 0 0 4px; font-weight: 700; font-size: 14px; line-height: 1.4; color: #6B5B4E">Gus will nudge you on your phone. Turn each one on or off and pick how often.</p>
+
+    <sc-for list="{{ items }}" as="r" hint-placeholder-count="6">
+      <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div style="{{ r.iconBox }}">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{ r.ink }}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="{{ r.icon }}"></path></svg>
+          </div>
+          <div style="flex-grow: 1; min-width: 0">
+            <div style="font-weight: 900; font-size: 16px">{{ r.title }}</div>
+            <div style="font-weight: 700; font-size: 13px; color: #6B5B4E">{{ r.summary }}</div>
+          </div>
+          <button type="button" role="switch" aria-checked="{{ r.checked }}" aria-label="{{ r.aria }}" onClick="{{ r.toggle }}" style="{{ r.track }}"><span style="{{ r.knob }}"></span></button>
+        </div>
+        <sc-if value="{{ r.open }}" hint-placeholder-val="{{ false }}">
+          <sc-for list="{{ r.groups }}" as="g" hint-placeholder-count="2">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="font-weight: 800; font-size: 13px; color: #6B5B4E">{{ g.label }}</div>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px">
+                <sc-for list="{{ g.options }}" as="o" hint-placeholder-count="3">
+                  <button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.pressed }}" style="{{ o.style }}">{{ o.name }}</button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </sc-if>
+      </div>
+    </sc-for>
+
+    <div style="background: #F1E8DA; border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6B5B4E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+      <div style="flex-grow: 1">
+        <div style="font-weight: 900; font-size: 15px">Quiet hours</div>
+        <div style="font-weight: 700; font-size: 13px; color: #6B5B4E">No reminders 10pm to 7am, except medicines</div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":1228}}'>
+class Component extends DCLogic {
+constructor(p) {
+  super(p);
+  this.state = {
+    on: { meds: true, stool: true, meals: false, reflux: false, checkin: true, water: false },
+    v: { medsList: { 'Amgevita injection': true, 'Iron tablet': true }, medsNag: '30 min', stoolFreq: 'Once a day', stoolTime: '8pm', mealsFreq: 'After each meal', refluxTime: '9pm', checkinTime: '9pm', checkinDays: 'Every day', waterFreq: 'Every 2 hours' }
+  };
+}
+renderVals() {
+  const s = this.state, on = s.on, v = s.v;
+  const pal = { berry: ['#A24C70', '#F7E6ED', '#6E2C49'], olive: ['#5B8C2A', '#EEF4E4', '#36561A'], terra: ['#E07A4F', '#FBE6DC', '#8F3B17'], mustard: ['#E9B44C', '#FBF0D6', '#6E4F0C'], teal: ['#3E7C8C', '#E2EFF1', '#2B5966'] };
+  const setV = (k, val) => this.setState({ v: Object.assign({}, v, { [k]: val }) });
+  const chip = (sel, col) => { const [c, bg, ink] = pal[col]; return 'min-height: 40px; padding: 0 12px; border-radius: 12px; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; border: 2px solid ' + (sel ? c : '#EADFD0') + '; border-bottom-width: 4px; background: ' + (sel ? bg : '#FFFFFF') + '; color: ' + (sel ? ink : '#3B2A20'); };
+  const one = (k, label, names, col) => ({ label, options: names.map((n) => ({ name: n, pressed: String(v[k] === n), pick: () => setV(k, n), style: chip(v[k] === n, col) })) });
+  const many = (k, label, names, col) => ({ label, options: names.map((n) => { const sel = !!(v[k] || {})[n]; return { name: n, pressed: String(sel), style: chip(sel, col), pick: () => setV(k, Object.assign({}, v[k], { [n]: !sel })) }; }) });
+  const defs = [
+    { key: 'meds', col: 'berry', title: 'Take your medicines', icon: 'M10.5 4.5a4.2 4.2 0 0 1 6 6l-6 6a4.2 4.2 0 0 1-6-6zM7.5 7.5l6 6',
+      summary: 'Follows each medicine\'s own schedule',
+      groups: [many('medsList', 'Remind me for', ['Amgevita injection', 'Iron tablet', 'Antacid'], 'berry'), one('medsNag', 'If I haven\'t marked it done, remind again after', ['Don\'t', '30 min', '1 hour'], 'berry')] },
+    { key: 'stool', col: 'olive', title: 'Log your poos', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8',
+      summary: v.stoolFreq + (v.stoolFreq === 'After each meal' ? '' : ' · ' + v.stoolTime),
+      groups: [one('stoolFreq', 'How often', ['Once a day', 'Twice a day', 'Every other day'], 'olive'), one('stoolTime', 'What time', ['8am', '1pm', '8pm'], 'olive')] },
+    { key: 'meals', col: 'terra', title: 'Log your meals', icon: 'M7 3v8a2 2 0 0 0 2 2v8M11 3v8M3 3v8a2 2 0 0 0 2 2M17 3c-2 2-2 6 0 9v9',
+      summary: v.mealsFreq, groups: [one('mealsFreq', 'How often', ['After each meal', 'Once in the evening'], 'terra')] },
+    { key: 'reflux', col: 'mustard', title: 'Heartburn check', icon: 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z',
+      summary: 'Any heartburn today? · ' + v.refluxTime, groups: [one('refluxTime', 'What time', ['7pm', '9pm', '10pm'], 'mustard')] },
+    { key: 'checkin', col: 'berry', title: 'Mood check-in', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01',
+      summary: v.checkinDays + ' · ' + v.checkinTime, groups: [one('checkinDays', 'Which days', ['Every day', 'Weekdays', 'Weekends'], 'berry'), one('checkinTime', 'What time', ['8pm', '9pm', '10pm'], 'berry')] },
+    { key: 'water', col: 'teal', title: 'Drink water', icon: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z',
+      summary: v.waterFreq + ', 9am to 9pm', groups: [one('waterFreq', 'How often', ['Every hour', 'Every 2 hours', '3 times a day'], 'teal')] }
+  ];
+  return {
+    items: defs.map((d) => {
+      const isOn = !!on[d.key];
+      const [c, bg, ink] = pal[d.col];
+      return {
+        title: d.title, icon: d.icon, ink, groups: d.groups, open: isOn,
+        summary: isOn ? d.summary : 'Off',
+        checked: String(isOn), aria: d.title + ' reminder',
+        toggle: () => this.setState({ on: Object.assign({}, on, { [d.key]: !isOn }) }),
+        iconBox: 'flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: ' + (isOn ? bg : '#F1E8DA'),
+        track: 'flex-shrink: 0; position: relative; width: 56px; height: 34px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: ' + (isOn ? '#4E7A22' : '#DCCDB8'),
+        knob: 'position: absolute; top: 4px; left: ' + (isOn ? '26px' : '4px') + '; width: 26px; height: 26px; border-radius: 999px; background: #FFFFFF; transition: left .2s ease'
+      };
+    })
+  };
+}
+}
+</script>
+</body>
+</html>
