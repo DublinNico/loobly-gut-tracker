@@ -11,10 +11,35 @@ Read this at the start of every session.
 | 2 | Database: `db/schema.sql`, `db/db.ts`, splash waits for DB | ✅ Done (2026-12-24) |
 | 3 | Log stool + Saved screen + Undo (soft delete) + discard prompt | ✅ Done (2026-12-26) |
 | 3b | Data quality: local day + UTC offset, insight counting rules, profile history design (EN-05) | ⏳ Next |
-| 4 | Today timeline (edit/delete past entries) | ⏳ |
+| 4 | Today timeline (edit/delete past entries) | ⏳ Next |
 | 5+ | Meals & heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
+
+## Stage 3b — Data quality (done 2026-12-26, EN-05)
+
+- Migration v2: `stool_log.utc_offset_min` (minutes ahead of UTC at `logged_at`, −720 to 840). Existing rows kept with NULL, read as UTC (all made in Irish winter).
+- `lib/localDay.ts` (`offsetMinutesAt`, `localDay`, `daysBetween`, `addDays`) and `LOCAL_DAY_SQL` in `db/queries.ts`; a test checks they agree. Never group by `date(logged_at)`.
+- `lib/insights/`: `heartburnTriggerStats`, `looseStoolTriggerStats`, `daysSinceLastLoggedPoo` + `lastPooCopy`, over plain facts (`MealFact`, `RefluxFact`, `StoolFact`). Not wired to any screen yet.
+- `SQL.lastLoggedPooDay` ready for Insights.
+- Schema convention test: every table with `logged_at` has `id`, `utc_offset_min`, `created_at`, `updated_at`, `deleted_at`.
+- Docs: `docs/data-model.md` (new), CLAUDE.md data rules and "last logged poo" wording, architecture, RTM EN-05 (TC-EN05-01…10), support notes.
+- Tests: 343 (was 278). Phone test ✅: schema v2, same count, log/Saved/Undo work.
+
+**Decisions**
+- Scope A: insight rules built now as tested pure functions.
+- Heartburn window 3h, `(meal, meal + 3h]`; "No heartburn" (severity 0) logs the day; a meal counts as "no heartburn" only if every local day its window touches is logged.
+- Loose stools: a stool with no meals logged in its window is left out; each stool counts once.
+- Minimum 5 per side; rate `null` when n = 0.
+- Transit window option 4: Fast 6–36h / Average 6–48h / Slow 12–72h, default Slow if the gut baseline is constipated, else Average; changeable in Settings.
+- `profile_history`: designed (append-only, `effective_from`), built with onboarding.
+
+**Left over**
+- Wire facts from the DB when meal, reflux and Insights are built; build the transit setting with onboarding/Settings.
+- Decide whether Medicines' own start/stop dates replace `profile_history.medicines`.
+- Still open from Stage 3: `app.json` `allowBackup` before release, support email, Dependabot alerts, `assets/loobly-wireframes/` commit-or-ignore.
+
+**Next:** Stage 4 — Today timeline (edit/delete past entries, FR-06 Scenario 2).
 
 ## Stage 3 — Log stool + Saved + Undo (done 2026-12-26, FR-01 #5; parts of EN-03 #3, FR-06 #10, FR-17 #21)
 
@@ -50,7 +75,7 @@ Tested on phone in Expo Go: X and Android Back close an untouched Log stool with
 - Sounds/haptics on save: sounds stage.
 - Meal and heartburn logs should reuse `ConfirmDialog` + `usePreventRemove` the same way.
 
-**Next:** Stage 3b — data quality (EN-05): UTC offset + local day (migration v2), insight counting rules as tested pure functions, profile history design. Then Stage 4 — Today timeline.
+**Next:** Stage 3b — data quality (EN-05). Then Stage 4 — Today timeline.
 ## Stage 2 — Database (done 2026-12-24, EN-04 #4)
 
 Tested on phone in Expo Go: splash then gallery, Database card "Ready · schema v1 · 0 stool entries", fake-data button adds entries, count unchanged after fully closing and reopening Expo Go, no red errors in the terminal. Browser preview also works (data survives a page reload).

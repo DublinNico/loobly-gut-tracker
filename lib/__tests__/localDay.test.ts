@@ -2,9 +2,11 @@
  * @jest-environment node
  */
 // Local-day rules (EN-05): midnight, time zones and clocks-changes.
-import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 
+import { stoolInsertParams } from '@/db/queries';
 import { addDays, daysBetween, localDay, offsetMinutesAt } from '@/lib/localDay';
+import { NO_SYMPTOMS } from '@/lib/stool';
 
 describe('localDay (TC-EN05-01 midnight)', () => {
   it('23:59:59 and 00:00:00 local fall on different days', () => {
@@ -42,24 +44,35 @@ describe('TC-EN05-02 a time-zone change', () => {
   });
 });
 
-describe('offsetMinutesAt (TC-EN05-02 clocks-change, phone set to Ireland)', () => {
-  const before = process.env.TZ;
-  beforeAll(() => {
-    process.env.TZ = 'Europe/Dublin'; // Node re-reads TZ when it changes
-  });
-  afterAll(() => {
-    process.env.TZ = before;
+describe('offsetMinutesAt (TC-EN05-02 clocks-change)', () => {
+  // A date that answers like a phone in Ireland: winter 0, summer -60 from
+  // getTimezoneOffset (JavaScript counts the other way round). Faked, so the
+  // test doesn't depend on the time zone of the computer running it (CI is UTC).
+  const irishDate = (iso: string) => {
+    const d = new Date(iso);
+    const summer = d.getTime() >= Date.parse('2026-03-29T01:00:00.000Z') && d.getTime() < Date.parse('2026-10-25T01:00:00.000Z');
+    d.getTimezoneOffset = () => (summer ? -60 : 0);
+    return d;
+  };
+
+  it('is 0 in Irish winter and +60 in Irish summer (sign flipped from JavaScript)', () => {
+    expect(offsetMinutesAt(irishDate('2026-12-24T12:00:00.000Z'))).toBe(0);
+    expect(offsetMinutesAt(irishDate('2026-07-01T12:00:00.000Z'))).toBe(60);
   });
 
-  it('is 0 in Irish winter and +60 in Irish summer', () => {
-    expect(offsetMinutesAt(new Date('2026-12-24T12:00:00.000Z'))).toBe(0);
-    expect(offsetMinutesAt(new Date('2026-07-01T12:00:00.000Z'))).toBe(60);
+  it('never returns -0', () => {
+    expect(Object.is(offsetMinutesAt(irishDate('2026-12-24T12:00:00.000Z')), 0)).toBe(true);
   });
 
-  it('uses the offset AT the entry: a backdated entry from before the March change gets 0', () => {
-    // Clocks went forward at 01:00 UTC on Sunday 29 March 2026.
-    expect(offsetMinutesAt(new Date('2026-03-29T00:59:00.000Z'))).toBe(0);
-    expect(offsetMinutesAt(new Date('2026-03-29T01:00:00.000Z'))).toBe(60);
+  it('the insert takes the offset AT the entry: a backdated entry from before the March change gets 0', () => {
+    // Saved in summer (now), but it happened just before clocks went forward.
+    const loggedAt = irishDate('2026-03-29T00:59:00.000Z');
+    const now = irishDate('2026-07-01T12:00:00.000Z');
+    const params = stoolInsertParams('a', { passed: true, bristolType: 4, loggedAt, symptoms: NO_SYMPTOMS }, now);
+    expect(params[params.length - 1]).toBe(0);
+    const after = irishDate('2026-03-29T01:00:00.000Z');
+    const p2 = stoolInsertParams('b', { passed: true, bristolType: 4, loggedAt: after, symptoms: NO_SYMPTOMS }, now);
+    expect(p2[p2.length - 1]).toBe(60);
   });
 });
 
