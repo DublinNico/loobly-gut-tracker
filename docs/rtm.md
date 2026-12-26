@@ -46,7 +46,7 @@ Techniques used are named in brackets: BVA = boundary value analysis, EP = equiv
 | 1. Tapping a tab opens it and highlights its icon (Medicines in berry) | TC-EN03-01 | Manual | Phone: tap all 4 tabs | ✅ 2026-12-23 |
 | 2. A log screen's X closes it and saves nothing | TC-EN03-02 | Automated | `tests/integration/log-stool.test.tsx` (real screen + real SQLite) | ✅ CI |
 | 2. On the phone: Log stool slides up as a modal; X and Android Back close it, count unchanged | TC-EN03-03 | Manual | Phone: Log tab → Log a stool → X; Database card count unchanged | ✅ 2026-12-24 |
-| 2. Leaving with unsaved choices asks "Discard this log?": nothing picked closes at once; Keep editing keeps every choice; Discard closes and saves nothing; SAVE and TRIED, NOTHING PASSED never ask; an Undo pre-fill asks, even an undone "nothing passed" with no symptoms (EP: empty / type only / symptom only / pre-filled / pre-filled but empty) | TC-EN03-04 | Automated | `lib/__tests__/stool.test.ts`, `components/__tests__/ConfirmDialog.test.tsx`, `tests/integration/log-stool.test.tsx` | ✅ CI |
+| 2. Leaving with unsaved choices asks "Discard this log?": nothing picked closes at once; Keep editing keeps every choice; Discard closes and saves nothing; SAVE and TRIED, NOTHING PASSED never ask; an Undo pre-fill asks, even an undone "nothing passed" with no symptoms; X or Back during a save is ignored, and a failed save keeps the form and still asks (EP: empty / type only / symptom only / pre-filled / pre-filled but empty; DT: `leaveDecision`) | TC-EN03-04 | Automated | `lib/__tests__/stool.test.ts`, `components/__tests__/ConfirmDialog.test.tsx`, `tests/integration/log-stool.test.tsx` | ✅ CI |
 | 2. On the phone: X and Android Back with a type picked show the dialog; Keep editing / Discard work; Back over the dialog = Keep editing; dialog fits at 360 wide | TC-EN03-05 | Manual | Phone + browser at 360 wide | ✅ 2026-12-26 |
 
 ## EN-04 — Encrypted on-device database (#4, in progress)
@@ -87,7 +87,7 @@ Techniques used are named in brackets: BVA = boundary value analysis, EP = equiv
 
 | Scenario | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
-| 1. Undo soft-deletes the entry (row kept, hidden from counts) and reopens Log stool pre-filled; a second tap does nothing; a late pre-fill never overwrites the user's taps; once Undo starts, CONTINUE is disabled; the pre-fill only copies an undone entry (never a live one, so no duplicates) | TC-FR06-01 | Automated | `tests/integration/log-stool.test.tsx`, `db/__tests__/schema.test.ts` | ✅ CI |
+| 1. Undo soft-deletes the entry (row kept, hidden from counts) and reopens Log stool pre-filled; a second tap does nothing; a late pre-fill never overwrites the user's taps; once Undo starts, CONTINUE is disabled and Back is held until it finishes; a failed Undo stays on Saved with its error; the pre-fill only copies an undone entry (never a live one, so no duplicates) | TC-FR06-01 | Automated | `tests/integration/log-stool.test.tsx`, `db/__tests__/schema.test.ts` | ✅ CI |
 | 1. On the phone: Undo from Saved, count goes back down, form shows the same choices | TC-FR06-02 | Manual | Phone: Database card count before/after | ✅ 2026-12-24 |
 
 Scenario 1's "XP or streak removed" is traced when streaks and XP exist. Scenario 2 (edit from the Today timeline) comes with the timeline. The 5-second Undo toast comes with the first quick log (+ Water).

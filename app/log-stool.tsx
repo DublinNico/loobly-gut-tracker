@@ -35,6 +35,7 @@ import {
   EMPTY_STOOL_FORM,
   hasRedFlag,
   hasUnsavedChoices,
+  leaveDecision,
   toNewStool,
   type StoolForm,
   type StoolSymptoms,
@@ -80,14 +81,27 @@ export default function LogStoolScreen() {
   // with no symptoms pre-fills an EMPTY form, which hasUnsavedChoices() calls
   // untouched, yet leaving would still lose that entry (PR #42 review).
   const [prefilled, setPrefilled] = useState(false);
+  // True once the save has finished, just before going to Saved.
+  const [saved, setSaved] = useState(false);
+  // What X / Back should do right now (rules and reasons in lib/stool.ts).
+  const decision = leaveDecision({
+    unsavedChoices: hasUnsavedChoices(form),
+    prefilled,
+    saving,
+    saved,
+    discarding,
+  });
   // usePreventRemove blocks EVERY way of leaving this screen (X, Android Back,
   // swipe, closing the tab on web) while its first argument is true, and calls
-  // our function instead. While saving, the guard is off, so SAVE's
-  // router.replace to Saved isn't blocked; if the save fails, `saving` goes
-  // back to false and the guard comes back on by itself.
-  // A genuinely new, untouched form still closes straight away.
-  const guardOn = (hasUnsavedChoices(form) || prefilled) && !saving && !discarding;
-  const disablePrevention = usePreventRemove(guardOn, ({ repeat }) => setPendingLeave({ repeat }));
+  // our function instead. During a save ('wait') we just ignore the attempt;
+  // otherwise ('ask') we show the dialog. A genuinely new, untouched form
+  // isn't guarded at all, so it closes straight away.
+  const disablePrevention = usePreventRemove(decision !== 'leave', ({ repeat }) => {
+    // The ref is checked too: it's true from the very first tap of SAVE,
+    // even before React has re-rendered with saving = true.
+    if (decision === 'wait' || savingRef.current) return;
+    setPendingLeave({ repeat });
+  });
 
   /** "Keep editing": close the dialog, the form stays exactly as it was. */
   function keepEditing() {
@@ -143,9 +157,10 @@ export default function LogStoolScreen() {
     try {
       const entry = toNewStool(form, passed, new Date()); // 2. form -> entry (pure)
       const id = await insertStool(db, entry); // 3. write it
-      // 4. Saved: the choices are no longer "unsaved", so switch the discard
-      //    guard off NOW (setSaving above only takes effect on the next render,
-      //    which may come after router.replace).
+      // 4. Saved: switch the guard off NOW, so the move to Saved isn't
+      //    blocked (setSaved only takes effect on the next render, which may
+      //    come after router.replace; it keeps the hook's input in step).
+      setSaved(true);
       disablePrevention();
       // 5. REPLACE this screen with Saved, so Back from Saved doesn't come
       //    back to a form that's already been saved. We already know the
@@ -154,7 +169,7 @@ export default function LogStoolScreen() {
       const params = hasRedFlag(entry.symptoms) ? { id, redFlag: '1' } : { id };
       router.replace({ pathname: '/saved', params });
     } catch {
-      savingRef.current = false; // 6. let them try again (the guard comes back on)
+      savingRef.current = false; // 6. let them try again (the form and its guard stay)
       setSaving(false);
       setError("Couldn't save. Please try again.");
     }

@@ -16,7 +16,7 @@
 //     card shows even if reading the entry back fails (PR #42 review).
 // =============================================================================
 
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -63,7 +63,16 @@ function SavedContent({ id, redFlagFromLog }: { id: string; redFlagFromLog: bool
   // second tap in the same frame; the state disables CONTINUE on screen.
   const undoingRef = useRef(false);
   const [undoing, setUndoing] = useState(false);
+  // True once Undo has finished and is handing over to the Log stool form.
+  const [handedOff, setHandedOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // While Undo is saving, Android Back is ignored too (CONTINUE is already
+  // disabled). Leaving mid-way would hide a failure's error and retry on a
+  // closed screen, or let the late hand-over jump from somewhere else.
+  const disablePrevention = usePreventRemove(undoing && !handedOff, () => {
+    // Ignore the attempt: Undo finishes in a moment either way.
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +106,9 @@ function SavedContent({ id, redFlagFromLog }: { id: string; redFlagFromLog: bool
     setError(null);
     try {
       await softDeleteStool(db, id); // sets deleted_at; the row is kept
+      // Let this screen go now, so the hand-over to the form isn't blocked.
+      setHandedOff(true);
+      disablePrevention();
       router.replace({ pathname: '/log-stool', params: { undoneId: id } });
     } catch {
       undoingRef.current = false;

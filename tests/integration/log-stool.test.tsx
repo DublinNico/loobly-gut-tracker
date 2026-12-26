@@ -500,3 +500,62 @@ describe('PR #42 review fixes', () => {
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
   });
 });
+
+describe('PR #42 review fixes, round 2', () => {
+  const failWrites = () => {
+    const db = mockState.db!.asExpo as unknown as { runAsync: () => Promise<unknown> };
+    db.runAsync = async () => {
+      throw new Error('disk full');
+    };
+  };
+
+  it('TC-EN03-04 a failed save keeps the form open with its choices, and X still asks first', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    failWrites();
+    await fireEvent.press(screen.getByRole('button', SAVE));
+
+    expect(await screen.findByText("Couldn't save. Please try again.")).toBeTruthy();
+    expect(mockState.left).toBe(false); // still on the form
+    expect(screen.getByRole('radio', { name: /^Type 4:/ })).toBeChecked();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close without saving' }));
+    expect(screen.queryByTestId('confirm-dialog')).not.toBeNull();
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('TC-FR06-01 a finished Undo hands over to the form (leaving Saved is not blocked)', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const id = savedIdFromRouter();
+    router.replace.mockClear();
+    mockState.left = false;
+
+    await openSaved(id);
+    await screen.findByText('Type 4 is in the healthy range.');
+    await fireEvent.press(screen.getByRole('button', { name: 'Logged by mistake? Undo' }));
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/log-stool', params: { undoneId: id } });
+    expect(mockState.left).toBe(true);
+  });
+
+  it('TC-FR06-01 a failed Undo stays on Saved with the error, and CONTINUE and Back work again', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const id = savedIdFromRouter();
+    router.replace.mockClear();
+
+    await openSaved(id);
+    await screen.findByText('Type 4 is in the healthy range.');
+    failWrites();
+    await fireEvent.press(screen.getByRole('button', { name: 'Logged by mistake? Undo' }));
+
+    expect(await screen.findByText("Couldn't undo. Please try again.")).toBeTruthy();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'CONTINUE' })).toBeEnabled();
+    expect(mockState.guard.on).toBe(false); // Back is no longer held
+    expect(liveCount()).toBe(1); // the entry is still there
+  });
+});

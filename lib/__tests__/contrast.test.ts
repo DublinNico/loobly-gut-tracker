@@ -70,6 +70,12 @@ const textPairs: [text: ColorName, background: ColorName][] = [
   ['berryText', 'berryTint'],
   ['brickText', 'brickTint'],
   ['mustardText', 'mustardTint'],
+  // Stage 3 (PR #42 review): zone labels on unselected Bristol rows (white),
+  // the Saved heading, and red error text on the page background.
+  ['terracottaText', 'card'],
+  ['tealShadow', 'card'],
+  ['oliveShadow', 'bg'],
+  ['brickText', 'bg'],
 ];
 
 describe('theme text contrast (WCAG AA, >= 4.5:1)', () => {

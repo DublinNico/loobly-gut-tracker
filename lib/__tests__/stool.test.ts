@@ -1,7 +1,7 @@
 // Unit tests for the Log stool form rules (lib/stool.ts).
 import { describe, expect, it } from '@jest/globals';
 
-import { EMPTY_STOOL_FORM, NO_SYMPTOMS, hasRedFlag, hasUnsavedChoices, savedCopy, toNewStool, type BristolType, type StoolForm } from '@/lib/stool';
+import { EMPTY_STOOL_FORM, NO_SYMPTOMS, hasRedFlag, hasUnsavedChoices, leaveDecision, savedCopy, toNewStool, type BristolType, type StoolForm } from '@/lib/stool';
 
 const NOW = new Date('2026-12-24T10:00:00.000Z');
 
@@ -105,5 +105,20 @@ describe('hasUnsavedChoices (when leaving asks "Discard this log?")', () => {
 
   it('TC-EN03-04 a form pre-filled by Undo counts as unsaved', () => {
     expect(hasUnsavedChoices({ bristolType: 6, symptoms: { ...NO_SYMPTOMS, urgency: true } })).toBe(true);
+  });
+});
+
+describe('leaveDecision (decision table: what X / Back does on Log stool)', () => {
+  const base = { unsavedChoices: false, prefilled: false, saving: false, saved: false, discarding: false };
+  it.each([
+    ['untouched new form', {}, 'leave'],
+    ['type or symptom picked', { unsavedChoices: true }, 'ask'],
+    ['Undo pre-fill (even if it looks empty)', { prefilled: true }, 'ask'],
+    ['save running, untouched-looking form', { saving: true }, 'wait'],
+    ['save running with choices', { saving: true, unsavedChoices: true }, 'wait'],
+    ['save finished', { saving: true, saved: true, unsavedChoices: true }, 'leave'],
+    ['Discard chosen', { discarding: true, unsavedChoices: true }, 'leave'],
+  ] as const)('TC-EN03-04 %s -> %s', (_name, overrides, expected) => {
+    expect(leaveDecision({ ...base, ...overrides })).toBe(expected);
   });
 });

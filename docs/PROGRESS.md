@@ -29,9 +29,9 @@ Tested on phone in Expo Go: X and Android Back close an untouched Log stool with
 - `db/`: `getStool(id)` (returns undone entries too, marked `deleted`), `stoolFromRow`.
 - `theme.ts`: `brick` chip tone (red flags only), `scrim` (dialog background, ink at 50%, no blur).
 - `tests/integration/log-stool.test.tsx` + `tests/helpers/nodeSqliteDb.ts`: real screens on real SQLite (Node); the fake router respects the discard guard.
-- Tests: 264 (was 141).
+- Tests: 278 (was 141).
 - RTM: FR-01, FR-06, FR-17 sections; EN-03 gains TC-EN03-04/05; TC-EN03-02 now automated.
-- PR #42 review fixes (CodeRabbit): Saved reads live entries only (`getLiveStool`) and goes back to the tabs for an unknown or undone id; the GP card no longer depends on that read (Log stool passes `redFlag=1`) and Gus never cheers while the result is unknown; CONTINUE is disabled once Undo starts; the Undo pre-fill copies only an undone entry and asks before closing even when it's empty; the Log tab scrolls.
+- PR #42 review fixes (CodeRabbit): Saved reads live entries only (`getLiveStool`) and goes back to the tabs for an unknown or undone id; the GP card no longer depends on that read (Log stool passes `redFlag=1`) and Gus never cheers while the result is unknown; CONTINUE is disabled once Undo starts; the Undo pre-fill copies only an undone entry and asks before closing even when it's empty; the Log tab scrolls. Round 2: X/Back are ignored during a save (`leaveDecision` in `lib/stool.ts`) and Back is held during Undo, so a failure's error and retry are never lost; 4 more text/background pairs in the contrast test.
 
 **Decisions**
 - X and Back = cancel: only SAVE writes. With unsaved choices they ask "Discard this log?" first; an untouched form closes at once. An Undo pre-fill counts as unsaved.

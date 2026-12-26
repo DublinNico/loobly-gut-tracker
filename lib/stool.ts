@@ -77,6 +77,36 @@ export function hasUnsavedChoices(form: StoolForm): boolean {
   return form.bristolType !== null || Object.values(form.symptoms).some(Boolean);
 }
 
+/** Everything the Log stool screen knows when the user tries to leave it. */
+export type LeaveState = {
+  /** hasUnsavedChoices(form): a type picked or a symptom ticked. */
+  unsavedChoices: boolean;
+  /** An Undo pre-fill has landed (it may look empty, but it IS an entry). */
+  prefilled: boolean;
+  /** A save is running right now. */
+  saving: boolean;
+  /** The save finished; we're on our way to the Saved screen. */
+  saved: boolean;
+  /** The user picked Discard in the dialog. */
+  discarding: boolean;
+};
+
+/**
+ * What happens when the user taps X or Back on Log stool:
+ * - 'leave': close straight away (untouched form, saved, or Discard chosen).
+ * - 'wait':  a save is running, so ignore it. Closing now would hide the
+ *            result: if the save failed, its error and retry would be on a
+ *            closed screen and the choices lost (PR #42 review).
+ * - 'ask':   show "Discard this log?".
+ * Checked in this order, so a finished save or Discard always wins.
+ */
+export function leaveDecision(s: LeaveState): 'leave' | 'wait' | 'ask' {
+  if (s.saved || s.discarding) return 'leave';
+  if (s.saving) return 'wait';
+  if (s.unsavedChoices || s.prefilled) return 'ask';
+  return 'leave';
+}
+
 /** True if the entry needs the gentle "see your GP" card: blood or black stool. */
 export function hasRedFlag(symptoms: StoolSymptoms): boolean {
   return symptoms.blood || symptoms.black;
