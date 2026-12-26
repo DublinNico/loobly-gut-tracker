@@ -9,12 +9,48 @@ Read this at the start of every session.
 | 0 | Foundations: theme tokens, Nunito, 4 tabs, Jest, this file | ✅ Done (2026-12-23) |
 | 1 | Core components: ChunkyButton, Chip, Card, ProgressBar, Mascot (Gus) | ✅ Done (2026-12-23) |
 | 2 | Database: `db/schema.sql`, `db/db.ts`, splash waits for DB | ✅ Done (2026-12-24) |
-| 3 | Log stool + Saved screen + Undo toast (soft delete) | ⏳ Next |
+| 3 | Log stool + Saved screen + Undo (soft delete) + discard prompt | ✅ Done (2026-12-26) |
+| 3b | Data quality: local day + UTC offset, insight counting rules, profile history design (EN-05) | ⏳ Next |
 | 4 | Today timeline (edit/delete past entries) | ⏳ |
 | 5+ | Meals & heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
 
+## Stage 3 — Log stool + Saved + Undo (done 2026-12-26, FR-01 #5; parts of EN-03 #3, FR-06 #10, FR-17 #21)
+
+Tested on phone in Expo Go: X and Android Back close an untouched Log stool without saving; with choices picked they ask "Discard this log?" (Keep editing keeps every choice, Back over the dialog = Keep editing, Discard saves nothing); SAVE opens Saved with no dialog; "Tried, nothing passed" with Straining saves; SAVE visible without scrolling at 412×892 and in the browser at 360×780 (dialog fits too); Undo lowers the count and reopens the form pre-filled (and asks before leaving it); Blood shows the GP card with calm Gus and no sound.
+
+**Done**
+- `app/log-stool.tsx` (modal): Bristol 1–7 picker, symptom chips, SAVE (disabled until a type is picked, double-tap safe), TRIED, NOTHING PASSED. Opened with `?undoneId=` it pre-fills from the undone entry. Leaving with unsaved choices asks first (`usePreventRemove` from expo-router).
+- `app/saved.tsx` (modal, no swipe-dismiss): Gus + full-sentence message per zone, GP card for blood/black, CONTINUE, "Logged by mistake? Undo".
+- Log tab: one "Log a stool" button.
+- `components/`: BristolIcon, BristolOption (radio, "Type N: label, zone"), GpCard, ConfirmDialog (reusable; safe choice is the solid olive button, Android Back = cancel).
+- `lib/bristol.ts` (scale as data, zones, colours), `lib/stool.ts` (`StoolForm`, `toNewStool`, `hasRedFlag`, `hasUnsavedChoices`, `savedCopy`), `lib/params.ts` (`oneParam`).
+- `db/`: `getStool(id)` (returns undone entries too, marked `deleted`), `stoolFromRow`.
+- `theme.ts`: `brick` chip tone (red flags only), `scrim` (dialog background, ink at 50%, no blur).
+- `tests/integration/log-stool.test.tsx` + `tests/helpers/nodeSqliteDb.ts`: real screens on real SQLite (Node); the fake router respects the discard guard.
+- Tests: 278 (was 141).
+- RTM: FR-01, FR-06, FR-17 sections; EN-03 gains TC-EN03-04/05; TC-EN03-02 now automated.
+- PR #42 review fixes (CodeRabbit): Saved reads live entries only (`getLiveStool`) and goes back to the tabs for an unknown or undone id; the GP card no longer depends on that read (Log stool passes `redFlag=1`) and Gus never cheers while the result is unknown; CONTINUE is disabled once Undo starts; the Undo pre-fill copies only an undone entry and asks before closing even when it's empty; the Log tab scrolls. Round 2: X/Back are ignored during a save (`leaveDecision` in `lib/stool.ts`) and Back is held during Undo, so a failure's error and retry are never lost; 4 more text/background pairs in the contrast test.
+
+**Decisions**
+- X and Back = cancel: only SAVE writes. With unsaved choices they ask "Discard this log?" first; an untouched form closes at once. An Undo pre-fill counts as unsaved.
+- Our own `ConfirmDialog`, not Android's `Alert` (Alert does nothing on web, looks off-brand, can't be tested).
+- SAVE calls `disablePrevention()` right before leaving, so the guard never blocks a save.
+- Undo on Saved = soft delete, then reopen Log stool pre-filled; a late pre-fill never overwrites taps the user already made.
+- Saved shows no streak/XP/badge cards or confetti yet (no made-up numbers); they come with streaks and XP.
+- Saved after a red flag: heading "Logged." and calm Gus, never cheering.
+- Route params always go through `oneParam()`; no usable id → back to the tabs.
+- RNTL 14 has no `UNSAFE_` queries: give a component a `testID` and fire events on it directly.
+
+**Left over**
+- 5-second Undo toast: comes with the first quick log (+ Water).
+- FR-06 Scenario 2 (edit/delete from Today timeline): Stage 4.
+- FR-17 Scenarios 2–3 (diarrhoea 3 days, heartburn 3+ weeks): with pattern checks.
+- Sounds/haptics on save: sounds stage.
+- Meal and heartburn logs should reuse `ConfirmDialog` + `usePreventRemove` the same way.
+
+**Next:** Stage 3b — data quality (EN-05): UTC offset + local day (migration v2), insight counting rules as tested pure functions, profile history design. Then Stage 4 — Today timeline.
 ## Stage 2 — Database (done 2026-12-24, EN-04 #4)
 
 Tested on phone in Expo Go: splash then gallery, Database card "Ready · schema v1 · 0 stool entries", fake-data button adds entries, count unchanged after fully closing and reopening Expo Go, no red errors in the terminal. Browser preview also works (data survives a page reload).

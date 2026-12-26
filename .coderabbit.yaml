@@ -68,8 +68,13 @@ reviews:
         - A log should take under 10 seconds, with SAVE reachable without scrolling.
         Avoid "AI design slop":
         - No sparkle icons (including for AI features), no arrow icons on every button, no pulsing
-          dots, no coloured left-border accents, no glows/blurs, no eyebrow labels or decorative
-          pills above headings, no italic or serif display fonts (Nunito 700-900 only).
+          dots, no glows/blurs, no italic or serif display fonts.
+        - No small label or pill above a heading; headings make sense on their own.
+        - No centred heading over a row of identical icon cards.
+        - No coloured stripe down the side of a card unless the colour carries meaning
+          (warning, selected state).
+        - Font is Nunito 700-900 only; never fall back to Inter.
+        - Page background #FAFAF7 (no cream); terracotta is an accent only, never the main colour.
         - No made-up statistics. Numbers shown to the user come only from their own logs.
         - Gus speaks in friendly full sentences, not two-word fragments.
 

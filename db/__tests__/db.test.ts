@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
-import { countLiveStools, initDatabase, insertStool, softDeleteStool } from '@/db/db';
+import { countLiveStools, getStool, initDatabase, insertStool, softDeleteStool } from '@/db/db';
 import { getOrCreateDbKey } from '@/db/key';
 import { MIGRATIONS } from '@/db/migrations';
 import { SQL } from '@/db/queries';
@@ -223,6 +223,18 @@ describe('stool queries', () => {
     // A missing user_version counts as a brand-new database: all migrations run.
     await initDatabase(db);
     expect(state.log).toContain(`PRAGMA user_version = ${MIGRATIONS.length}`);
+  });
+
+  it('getStool returns null for an unknown id, and converts a found row', async () => {
+    const { db } = fakeDb();
+    jest.mocked(db.getFirstAsync).mockResolvedValueOnce(null);
+    await expect(getStool(db, 'nope')).resolves.toBeNull();
+
+    jest.mocked(db.getFirstAsync).mockResolvedValueOnce({
+      id: 'a', passed: 1, bristol_type: 4, straining: 0, pain: 1, urgency: 0, blood: 0, mucus: 0, black: 0, deleted_at: null,
+    });
+    await expect(getStool(db, 'a')).resolves.toMatchObject({ id: 'a', passed: true, bristolType: 4, deleted: false });
+    expect(db.getFirstAsync).toHaveBeenLastCalledWith(SQL.getStool, ['a']);
   });
 });
 

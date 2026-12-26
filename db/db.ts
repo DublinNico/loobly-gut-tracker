@@ -13,7 +13,7 @@ import { Platform } from 'react-native';
 
 import { DB_KEY_PATTERN, getOrCreateDbKey } from '@/db/key';
 import { MIGRATIONS } from '@/db/migrations';
-import { SQL, stoolInsertParams } from '@/db/queries';
+import { SQL, stoolFromRow, stoolInsertParams, type SavedStool, type StoolRow } from '@/db/queries';
 import { pendingMigrations } from '@/lib/migrate';
 import type { NewStool } from '@/lib/stool';
 
@@ -107,4 +107,16 @@ export async function softDeleteStool(db: SQLiteDatabase, id: string): Promise<v
 export async function countLiveStools(db: SQLiteDatabase): Promise<number> {
   const row = await db.getFirstAsync<{ count: number }>(SQL.countLiveStools);
   return row?.count ?? 0;
+}
+
+/** One LIVE entry by id, or null if there's no such id or it was undone (Saved screen). */
+export async function getLiveStool(db: SQLiteDatabase, id: string): Promise<SavedStool | null> {
+  const row = await db.getFirstAsync<StoolRow>(SQL.getLiveStool, [id]);
+  return row ? stoolFromRow(row) : null;
+}
+
+/** One entry by id, live OR undone, or null if there's no such id (Undo pre-fill only). */
+export async function getStool(db: SQLiteDatabase, id: string): Promise<SavedStool | null> {
+  const row = await db.getFirstAsync<StoolRow>(SQL.getStool, [id]);
+  return row ? stoolFromRow(row) : null;
 }

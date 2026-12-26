@@ -1,0 +1,188 @@
+// =============================================================================
+// app/saved.tsx: the Saved screen, shown after every stool log
+// -----------------------------------------------------------------------------
+// Layout (Loobly Wireframes, Saved artboard, Stage 3 version):
+//   Gus (cheering, or calm after a red flag) · heading · Gus's message
+//   GP card (only for blood or black stool, FR-17)
+//   pinned: CONTINUE (olive) + "Logged by mistake? Undo"
+// Not yet: streak and XP cards, badge progress, confetti and the cheer
+// animation. They arrive with streaks and XP, so no made-up numbers now.
+//
+// Route params:
+//   id=<the entry just saved>. With no usable id, or an id that isn't a live
+//     entry (unknown, or already undone), there's nothing to show or undo, so
+//     the screen sends you back to the tabs (review fix B, PR #42 review).
+//   redFlag=1  Log stool sets this when Blood or Black was ticked, so the GP
+//     card shows even if reading the entry back fails (PR #42 review).
+// =============================================================================
+
+import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+
+import { AppText } from '@/components/AppText';
+import { ChunkyButton } from '@/components/ChunkyButton';
+import { GpCard } from '@/components/GpCard';
+import { Mascot } from '@/components/Mascot';
+import { getLiveStool, softDeleteStool } from '@/db/db';
+import type { SavedStool } from '@/db/queries';
+import { oneParam } from '@/lib/params';
+import { hasRedFlag, savedCopy } from '@/lib/stool';
+import { colors, spacing, touchTarget } from '@/theme';
+
+export default function SavedScreen() {
+  const params = useLocalSearchParams<{ id?: string | string[]; redFlag?: string | string[] }>();
+  const id = oneParam(params.id);
+  // No usable id (e.g. /saved opened directly on web): go to the tabs.
+  // Redirect is a component that navigates as soon as it renders.
+  if (!id) return <Redirect href="/" />;
+  return <SavedContent id={id} redFlagFromLog={oneParam(params.redFlag) === '1'} />;
+}
+
+/**
+ * Reading the entry back has four outcomes, kept apart on purpose: "failed"
+ * means we DON'T KNOW the symptoms, which is not the same as "no red flag".
+ * (A union type: `load.entry` only exists when status is 'loaded'.)
+ */
+type LoadState =
+  | { status: 'loading' }
+  | { status: 'loaded'; entry: SavedStool }
+  | { status: 'missing' } // unknown id, or already undone
+  | { status: 'failed' };
+
+/** The Saved screen itself, only rendered with a real id. */
+function SavedContent({ id, redFlagFromLog }: { id: string; redFlagFromLog: boolean }) {
+  const db = useSQLiteContext();
+
+  // The entry, read back from the database (the database is the truth).
+  const [load, setLoad] = useState<LoadState>({ status: 'loading' });
+  // Guards Undo against double-taps, like SAVE on Log stool. The ref blocks a
+  // second tap in the same frame; the state disables CONTINUE on screen.
+  const undoingRef = useRef(false);
+  const [undoing, setUndoing] = useState(false);
+  // True once Undo has finished and is handing over to the Log stool form.
+  const [handedOff, setHandedOff] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // While Undo is saving, Android Back is ignored too (CONTINUE is already
+  // disabled). Leaving mid-way would hide a failure's error and retry on a
+  // closed screen, or let the late hand-over jump from somewhere else.
+  const disablePrevention = usePreventRemove(undoing && !handedOff, () => {
+    // Ignore the attempt: Undo finishes in a moment either way.
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    getLiveStool(db, id)
+      .then((row) => {
+        if (!cancelled) setLoad(row ? { status: 'loaded', entry: row } : { status: 'missing' });
+      })
+      .catch(() => {
+        // The entry IS saved; only the message is missing. Say "Saved." anyway,
+        // and keep the GP card if Log stool said there was a red flag.
+        if (!cancelled) setLoad({ status: 'failed' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, id]);
+
+  /** CONTINUE: close the modal and go back to the tabs. The entry stays. */
+  function done() {
+    // Undo has already started hiding the entry: leaving now would tell the
+    // user it's kept when it isn't. CONTINUE and Undo can't both happen.
+    if (undoingRef.current) return;
+    router.back();
+  }
+
+  /** Undo: soft-delete the entry, then reopen Log stool with the same choices. */
+  async function undo() {
+    if (undoingRef.current) return;
+    undoingRef.current = true;
+    setUndoing(true);
+    setError(null);
+    try {
+      await softDeleteStool(db, id); // sets deleted_at; the row is kept
+      // Let this screen go now, so the hand-over to the form isn't blocked.
+      setHandedOff(true);
+      disablePrevention();
+      router.replace({ pathname: '/log-stool', params: { undoneId: id } });
+    } catch {
+      undoingRef.current = false;
+      setUndoing(false);
+      setError("Couldn't undo. Please try again.");
+    }
+  }
+
+  // Not a live entry (unknown id, or undone already): nothing to show or undo.
+  if (load.status === 'missing') return <Redirect href="/" />;
+
+  const entry = load.status === 'loaded' ? load.entry : null;
+  // The card shows if EITHER source says red flag, so a failed read can't hide it.
+  const redFlag = redFlagFromLog || (entry !== null && hasRedFlag(entry.symptoms));
+  const copy = entry ? savedCopy(entry, redFlag) : { heading: redFlag ? 'Logged.' : 'Saved.', message: '' };
+  // Gus only cheers when we KNOW there's no red flag (entry read, none ticked).
+  const cheer = entry !== null && !redFlag;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {/* Calm Gus after a red flag (or while we don't know yet): cheering
+            next to a GP card would feel wrong. */}
+        <Mascot
+          mood={cheer ? 'cheering' : 'happy'}
+          size={160}
+          accessibilityLabel={cheer ? 'Gus the bean, cheering' : 'Gus the bean'}
+        />
+        <View style={styles.words}>
+          <AppText weight="black" color="oliveShadow" style={styles.heading} accessibilityRole="header">
+            {copy.heading}
+          </AppText>
+          {copy.message ? (
+            <AppText weight="extraBold" color="muted" style={styles.message}>
+              {copy.message}
+            </AppText>
+          ) : null}
+        </View>
+        {redFlag ? <GpCard /> : null}
+      </ScrollView>
+
+      {/* Pinned footer: one solid primary (CONTINUE), Undo as a quiet link. */}
+      <View style={styles.footer}>
+        {error ? (
+          <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.center}>
+            {error}
+          </AppText>
+        ) : null}
+        <ChunkyButton label="CONTINUE" size="lg" onPress={done} disabled={undoing} />
+        <Pressable
+          onPress={undo}
+          accessibilityRole="button"
+          accessibilityLabel="Logged by mistake? Undo"
+          style={styles.undo}>
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+            <Path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" stroke={colors.muted} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+          <AppText weight="extraBold" color="muted" style={styles.undoText}>
+            Logged by mistake? Undo
+          </AppText>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.xl, gap: spacing.lg },
+  words: { alignItems: 'center', gap: spacing.xs },
+  heading: { fontSize: 32, textAlign: 'center' },
+  message: { fontSize: 17, textAlign: 'center' },
+  footer: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.xs },
+  undo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: touchTarget },
+  undoText: { fontSize: 15 },
+  center: { textAlign: 'center' },
+});

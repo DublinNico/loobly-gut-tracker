@@ -22,4 +22,5 @@ A story is **Done** only when all of these are true:
 **Recorded**
 - [ ] RTM updated: requirement → test case → result
 - [ ] CHANGELOG updated if users will notice the change
+- [ ] Support notes updated in `docs/support.md`
 - [ ] Issue closed and moved to **Done** on the board

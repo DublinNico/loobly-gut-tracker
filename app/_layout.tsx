@@ -90,6 +90,12 @@ function AppShell() {
       <StatusBar style="dark" />
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* Log screens open as MODALS: they slide up over the tabs, and
+            closing one (X or Android Back) returns to where you were. */}
+        <Stack.Screen name="log-stool" options={{ presentation: 'modal', headerShown: false }} />
+        {/* gestureEnabled: false = no swipe-down to dismiss on iOS, so the
+            user leaves Saved on purpose (CONTINUE or Undo). */}
+        <Stack.Screen name="saved" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
       </Stack>
     </ThemeProvider>
   );

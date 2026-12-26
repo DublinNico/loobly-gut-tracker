@@ -44,7 +44,10 @@ Techniques used are named in brackets: BVA = boundary value analysis, EP = equiv
 | Scenario | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
 | 1. Tapping a tab opens it and highlights its icon (Medicines in berry) | TC-EN03-01 | Manual | Phone: tap all 4 tabs | ✅ 2026-12-23 |
-| 2. A log screen's X closes it and saves nothing | TC-EN03-02 | Manual | Phone: open Log stool, tap X, check nothing was added | ⏳ Stage 3 (first modal) |
+| 2. A log screen's X closes it and saves nothing | TC-EN03-02 | Automated | `tests/integration/log-stool.test.tsx` (real screen + real SQLite) | ✅ CI |
+| 2. On the phone: Log stool slides up as a modal; X and Android Back close it, count unchanged | TC-EN03-03 | Manual | Phone: Log tab → Log a stool → X; Database card count unchanged | ✅ 2026-12-24 |
+| 2. Leaving with unsaved choices asks "Discard this log?": nothing picked closes at once; Keep editing keeps every choice; Discard closes and saves nothing; SAVE and TRIED, NOTHING PASSED never ask; an Undo pre-fill asks, even an undone "nothing passed" with no symptoms; X or Back during a save is ignored, and a failed save keeps the form and still asks (EP: empty / type only / symptom only / pre-filled / pre-filled but empty; DT: `leaveDecision`) | TC-EN03-04 | Automated | `lib/__tests__/stool.test.ts`, `components/__tests__/ConfirmDialog.test.tsx`, `tests/integration/log-stool.test.tsx` | ✅ CI |
+| 2. On the phone: X and Android Back with a type picked show the dialog; Keep editing / Discard work; Back over the dialog = Keep editing; dialog fits at 360 wide | TC-EN03-05 | Manual | Phone + browser at 360 wide | ✅ 2026-12-26 |
 
 ## EN-04 — Encrypted on-device database (#4, in progress)
 
@@ -65,10 +68,43 @@ Techniques used are named in brackets: BVA = boundary value analysis, EP = equiv
 | 3. With SQLCipher, the key is applied before any other statement | TC-EN04-13 | Automated | `db/__tests__/db.test.ts` | ✅ CI |
 | A failed migration rolls back and isn't recorded, so the next launch retries (ST: pending → failed → pending) | TC-EN04-14 | Automated | `db/__tests__/db.test.ts` | ✅ CI |
 
+## FR-01 — Log a stool (#5, in progress)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| Bristol zones: 1–2 constipated, 3–4 healthy, 5 soft, 6–7 diarrhoea (BVA: 1, 2\|3, 4\|5, 5\|6, 7) | TC-FR01-01 | Automated | `lib/__tests__/bristol.test.ts` | ✅ CI |
+| 1. Pick a type + SAVE → saved with the current time, Saved screen opens | TC-FR01-02 | Automated | `lib/__tests__/stool.test.ts`, `tests/integration/log-stool.test.tsx` | ✅ CI |
+| 2. No type picked → SAVE disabled (and refused by the form rules) | TC-FR01-03 | Automated | `lib/__tests__/stool.test.ts`, `tests/integration/log-stool.test.tsx` | ✅ CI |
+| Double-tapping SAVE saves one entry | TC-FR01-04 | Automated | `tests/integration/log-stool.test.tsx` | ✅ CI |
+| 4. TRIED, NOTHING PASSED (with Straining) → `passed = 0`, no Bristol type, symptoms kept | TC-FR01-05 | Automated | `lib/__tests__/stool.test.ts`, `tests/integration/log-stool.test.tsx` | ✅ CI |
+| Saved message for each zone and "nothing passed": full sentences, no diagnosis words (EP) | TC-FR01-06 | Automated | `lib/__tests__/stool.test.ts` | ✅ CI |
+| Each Bristol row is a radio button read as "Type N: label, zone", checked when picked | TC-FR01-07 | Automated | `components/__tests__/BristolOption.test.tsx` | ✅ CI |
+| A saved entry reads back its SavedStool fields (id, passed, Bristol type, symptoms, undone or not), for passed and nothing-passed entries | TC-FR01-08 | Automated | `db/__tests__/schema.test.ts` (real SQLite) | ✅ CI |
+| Saved opened without a usable id (missing, empty, repeated) or with an id that isn't a live entry (unknown, already undone) goes back to the tabs, changes nothing and never offers Undo (EP; each case checked on the real screen) | TC-FR01-10 | Automated | `lib/__tests__/params.test.ts`, `db/__tests__/schema.test.ts`, `tests/integration/log-stool.test.tsx` | ✅ CI |
+| 1–4 on the phone: save, nothing passed, SAVE visible without scrolling at 412×892 and 360×780 | TC-FR01-09 | Manual | Phone + browser at 360 wide (see `docs/PROGRESS.md` Stage 3 test steps) | ✅ 2026-12-24 |
+
+## FR-06 — Undo and edit entries (#10, in progress)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| 1. Undo soft-deletes the entry (row kept, hidden from counts) and reopens Log stool pre-filled; a second tap does nothing; a late pre-fill never overwrites the user's taps; once Undo starts, CONTINUE is disabled and Back is held until it finishes; a failed Undo stays on Saved with its error; the pre-fill only copies an undone entry (never a live one, so no duplicates) | TC-FR06-01 | Automated | `tests/integration/log-stool.test.tsx`, `db/__tests__/schema.test.ts` | ✅ CI |
+| 1. On the phone: Undo from Saved, count goes back down, form shows the same choices | TC-FR06-02 | Manual | Phone: Database card count before/after | ✅ 2026-12-24 |
+
+Scenario 1's "XP or streak removed" is traced when streaks and XP exist. Scenario 2 (edit from the Today timeline) comes with the timeline. The 5-second Undo toast comes with the first quick log (+ Water).
+
+## FR-17 — Red-flag GP cards (#21, in progress)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| 1. Blood or black stool → "Worth a chat with your GP" card on Saved, calm heading (DT: blood × black); the card still shows if reading the entry back fails (Log stool passes the red flag along), and Gus never cheers while the result is unknown | TC-FR17-01 | Automated | `lib/__tests__/stool.test.ts`, `components/__tests__/GpCard.test.tsx`, `tests/integration/log-stool.test.tsx` | ✅ CI |
+| 1. On the phone: tick Blood, save, card shows, no cheering Gus, no sound | TC-FR17-02 | Manual | Phone | ✅ 2026-12-24 |
+
+Scenarios 2 (diarrhoea 3 days) and 3 (heartburn 3+ weeks) come with Today's and Insights' pattern checks.
+
 ---
 
 ## Not yet traced
 
 Other tests that support the components but don't map to an acceptance scenario on their own (e.g. Card, Chip, Mascot, ProgressBar rendering and accessibility, `progressFraction` clamping) run in CI without an ID. Give them one when a story's scenario depends on them.
 
-Next up: **FR-01 Log a stool (#5)**, with TC-FR01-xx rows added in Stage 3.
+Next up: **Stage 3b: data quality (EN-05)**, then **Stage 4: Today timeline** (FR-06 Scenario 2).

@@ -4,7 +4,7 @@
 // expo-crypto). This file imports nothing from Expo, so the Jest test
 // db/__tests__/schema.test.ts can run these EXACT statements against a real
 // SQLite in Node and prove they work. Only db/ files import this.
-import type { NewStool } from '@/lib/stool';
+import type { BristolType, NewStool, StoolSymptoms } from '@/lib/stool';
 
 /**
  * The SQL text of each query, exported so the schema test can run them.
@@ -21,7 +21,63 @@ export const SQL = {
     UPDATE stool_log SET deleted_at = ?, updated_at = ?
     WHERE id = ? AND deleted_at IS NULL`,
   countLiveStools: `SELECT COUNT(*) AS count FROM stool_log WHERE deleted_at IS NULL`,
+  // One entry by id, live OR undone. Only Undo's pre-fill uses it (it has to
+  // read an entry that was just undone); `deleted_at` comes back so the
+  // caller can check it really was undone.
+  getStool: `
+    SELECT id, passed, bristol_type, straining, pain, urgency, blood, mucus, black, deleted_at
+    FROM stool_log WHERE id = ?`,
+  // One LIVE entry by id (undone entries are invisible, like every other read).
+  // The Saved screen uses it, so it never shows or offers Undo for an entry
+  // that's already undone.
+  getLiveStool: `
+    SELECT id, passed, bristol_type, straining, pain, urgency, blood, mucus, black, deleted_at
+    FROM stool_log WHERE id = ? AND deleted_at IS NULL`,
 } as const;
+
+/** One row of SQL.getStool, exactly as SQLite returns it (0/1 for yes/no). */
+export type StoolRow = {
+  id: string;
+  passed: number;
+  bristol_type: number | null;
+  straining: number;
+  pain: number;
+  urgency: number;
+  blood: number;
+  mucus: number;
+  black: number;
+  deleted_at: string | null;
+};
+
+/** A saved stool entry in app terms (booleans, not 0/1). */
+export type SavedStool = {
+  id: string;
+  passed: boolean;
+  /** null for "Tried, nothing passed". */
+  bristolType: BristolType | null;
+  symptoms: StoolSymptoms;
+  /** True once Undo has soft-deleted it. */
+  deleted: boolean;
+};
+
+/** Turns a database row into app terms. Pure, so it's tested without a database. */
+export function stoolFromRow(row: StoolRow): SavedStool {
+  return {
+    id: row.id,
+    passed: row.passed === 1,
+    // The schema's CHECK keeps bristol_type within 1-7, so this cast is safe.
+    bristolType: (row.bristol_type as BristolType | null) ?? null,
+    symptoms: {
+      straining: row.straining === 1,
+      pain: row.pain === 1,
+      urgency: row.urgency === 1,
+      blood: row.blood === 1,
+      mucus: row.mucus === 1,
+      black: row.black === 1,
+    },
+    deleted: row.deleted_at !== null,
+  };
+}
 
 /** SQLite stores yes/no as 1/0. */
 const bit = (value: boolean): 0 | 1 => (value ? 1 : 0);

@@ -74,6 +74,11 @@ export const colors = {
 // so <AppText color="olvie"> fails to compile.
 export type ColorName = keyof typeof colors;
 
+// The dim layer behind a dialog: ink (#3B2A20 = 59, 42, 32) at 50% opacity.
+// Kept out of `colors` on purpose: it's see-through, so it's never a text or
+// button colour, and the contrast tests don't apply to it. No blur (slop rule).
+export const scrim = 'rgba(59, 42, 32, 0.5)';
+
 // Corner rounding in dp (density-independent pixels). CLAUDE.md: radius 14–18
 // for cards and buttons. `progress` is half the progress bar's 14dp height,
 // which gives the bar fully rounded ends.
@@ -150,7 +155,8 @@ export const buttonVariants: Record<ButtonVariant, ButtonColors> = {
 
 // A tone is a colour family. A selected Chip uses its tone's pale tint as the
 // background, the tone colour as the border, and the tone's dark text colour.
-export type Tone = 'olive' | 'terracotta' | 'teal' | 'berry' | 'mustard';
+// 'brick' is the warning tone: only for red flags (Blood, Black), never decoration.
+export type Tone = 'olive' | 'terracotta' | 'teal' | 'berry' | 'mustard' | 'brick';
 
 type ToneColors = {
   tint: ColorName; // selected background
@@ -164,4 +170,5 @@ export const tones: Record<Tone, ToneColors> = {
   teal: { tint: 'tealTint', border: 'teal', text: 'tealShadow' },
   berry: { tint: 'berryTint', border: 'berry', text: 'berryText' },
   mustard: { tint: 'mustardTint', border: 'mustard', text: 'mustardText' },
+  brick: { tint: 'brickTint', border: 'brick', text: 'brickText' },
 };
