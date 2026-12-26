@@ -1,0 +1,107 @@
+# Data model and insight counting rules
+
+The rules every table and every insight follows, so the numbers Loobly shows are honest. Set in Stage 3b (EN-05). `db/schema.sql` is the current shape of the tables; this file explains the rules behind them and designs tables that aren't built yet.
+
+## Columns every log table has
+
+A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-in, water, drinks/smoking, medicine doses).
+
+| Column | Type | Why |
+|---|---|---|
+| `id` | TEXT, UUID made on the phone | Undo and edits need a stable id |
+| `logged_at` | TEXT, ISO 8601 UTC | When it was logged (today: the moment SAVE is pressed; no backdating yet) |
+| `utc_offset_min` | INTEGER, −720 to 840, nullable | Minutes the phone was ahead of UTC **at `logged_at`** (Dublin winter 0, summer +60). Gives the user's local day |
+| `created_at` | TEXT, ISO 8601 UTC | When the row was saved |
+| `updated_at` | TEXT, ISO 8601 UTC | Last edit or undo |
+| `deleted_at` | TEXT, nullable | Undo = soft delete; never `DELETE` |
+
+`db/__tests__/schema.test.ts` (TC-EN05-09) fails CI if any table with `logged_at` is missing one of these. `water_log`, `consumption_log` and `medication_dose` get them when they're built.
+
+## The local day
+
+- Times are stored in UTC, but days are the user's own: "today", streaks, "days since", "logged days".
+- **Local day = date of (`logged_at` + `utc_offset_min` minutes).** Local 00:00:00 starts the new day.
+- In code: `localDay()` in `lib/localDay.ts`. In SQL: `LOCAL_DAY_SQL` in `db/queries.ts`. Never `date(logged_at)` on its own. A test checks both agree row by row.
+- The offset is taken at `logged_at`, not "now". Today they're the same moment; if backdating is ever added, an entry from before a clocks-change still gets that day's offset.
+- It never changes afterwards: a trip abroad doesn't move old entries to another day.
+- `NULL` = UTC. Only stool rows saved before migration v2 have it; they were all made in Ireland in winter (UTC+0), so it's correct.
+
+## Insight counting rules
+
+1. **Deleted rows never count.** The pure insight functions check `deletedAt` themselves, so a caller that forgets to filter can't change a stat.
+2. **Unlogged is not "no".** Something counts as "didn't happen" only on days the user logged that kind of thing. Otherwise it's unknown and left out.
+3. **Always compare.** A tag's rate is shown beside the rate *without* the tag, with both sample sizes (`n`). A side with `n = 0` has rate `null` (no data), never 0%.
+4. **Minimum 5 per side** (`MIN_SAMPLE`) before a comparison may be shown.
+5. **Count each stool once**, however many meals it's linked to.
+6. **"Tried, nothing passed" (`passed = 0`) is not a bowel movement:** left out of frequency, Bristol averages, food patterns and "days since". It still counts as a log (streak, XP, daily goal) and as a constipation sign.
+7. **Facts, not advice.** Numbers come only from the user's own logs. No diagnosis, no "you should".
+
+### Heartburn after meals (`heartburnTriggerStats`, `lib/insights/triggers.ts`)
+
+- Window: **3 hours** after the meal, `(meal, meal + 3h]` (matches "lying down within 3h of eating").
+- *Reflux-logged day* = a local day with at least one live heartburn entry, **including "No heartburn" (severity 0)**.
+- A meal is a **hit** if an episode (severity 1–5) falls in its window.
+- A meal is a **no-hit** only if every local day its window touches is reflux-logged (a 22:00 meal's window runs into tomorrow). Otherwise it's left out.
+- Sketch, once `meal` and `reflux` exist:
+
+```sql
+-- logged days
+SELECT DISTINCT date(logged_at, COALESCE(utc_offset_min, 0) || ' minutes') AS day
+FROM reflux WHERE deleted_at IS NULL;          -- severity 0 included
+-- episodes
+SELECT logged_at FROM reflux WHERE deleted_at IS NULL AND severity >= 1 ORDER BY logged_at;
+-- meals
+SELECT id, logged_at, utc_offset_min, tags FROM meal WHERE deleted_at IS NULL;
+```
+
+The joining and counting is done in `heartburnTriggerStats`, not in SQL, so the rules above stay in one tested place.
+
+### Loose stools after meals (`looseStoolTriggerStats`)
+
+- Stools: live, `passed = 1`, each id once.
+- Linked meals: those in `[stool − to, stool − from]`, set by the transit window below.
+- A stool with **no meals logged** in its window is left out ("no tag" would really mean "didn't log").
+- A stool's tags = all its linked meals' tags, as a set. Hit = Bristol 6–7.
+
+### Transit window (decision, 2026-12-26: option 4)
+
+A user setting, defaulted from the onboarding gut baseline and changeable in Settings. The Insights card says which window it used ("meals 12–72h before").
+
+| Setting | Window | Default when |
+|---|---|---|
+| Fast | 6–36h | Never by default; the user picks it |
+| **Average** | 6–48h | Every baseline except constipated, and when the question was skipped |
+| Slow | 12–72h | Gut baseline is "constipated" |
+
+`TRANSIT_WINDOWS` in `lib/insights/triggers.ts`. The setting itself is built with onboarding and Settings.
+
+### Days since your last logged poo (`daysSinceLastLoggedPoo`, `lib/insights/lastPoo.ts`)
+
+- Latest local day of a live `passed = 1` stool, counted to today: today 0, any time yesterday 1. No poos: `null` ("No poos logged yet.").
+- Wording: **"X days since your last logged poo."** We only know what was logged.
+- SQL: `SQL.lastLoggedPooDay` (the `MAX` of the local day, not of `logged_at`).
+- Information only; no GP card for this.
+
+## `profile_history` (designed now, built with onboarding)
+
+Some profile answers change over time and affect how old logs read: someone who went vegetarian in March, started a medicine, or stopped smoking. Overwriting `user_profile` would lose when that happened.
+
+```sql
+CREATE TABLE profile_history (
+  id             TEXT PRIMARY KEY NOT NULL,
+  field          TEXT NOT NULL CHECK (field IN ('diet', 'medicines', 'conditions', 'smoking', 'alcohol')),
+  value          TEXT NOT NULL,     -- JSON: '["vegetarian"]', '"daily"'
+  effective_from TEXT NOT NULL,     -- UTC instant the answer took effect
+  utc_offset_min INTEGER CHECK (utc_offset_min BETWEEN -720 AND 840),
+  created_at     TEXT NOT NULL,
+  deleted_at     TEXT
+);
+CREATE INDEX idx_profile_history_live ON profile_history (field, effective_from) WHERE deleted_at IS NULL;
+```
+
+- Every edit **adds** a row; nothing is overwritten.
+- Current answer = the latest live row for that field.
+- "What was true on day D" = the latest live row with `effective_from` on or before D.
+- It has no `logged_at`, so the log-table rule doesn't apply; it keeps its own offset for the same local-day reason.
+- Other answers (age, goal, reminders, sounds) stay in `user_profile`.
+- Open question for the Medicines stage: the Medicines tab will have its own list with start and stop dates, which may replace the `medicines` field here.

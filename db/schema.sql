@@ -15,8 +15,16 @@
 --     (text in this format sorts in time order)
 --   - yes/no columns are INTEGER 0 or 1 (SQLite has no true/false type)
 --   - deleted_at NULL = live row; set = undone (soft delete, never DELETE)
+--   - every LOG table (one with logged_at) also has utc_offset_min,
+--     created_at, updated_at and deleted_at (docs/data-model.md; the
+--     schema test fails if one is missing)
+--   - utc_offset_min = minutes the phone was ahead of UTC at logged_at
+--     (Dublin summer +60). NULL = UTC. The local day is
+--     date(logged_at, COALESCE(utc_offset_min, 0) || ' minutes')
+--     (LOCAL_DAY_SQL in db/queries.ts).
 
 -- One row per stool log, including "Tried, nothing passed" (passed = 0).
+-- utc_offset_min comes last because v2 added it with ALTER TABLE.
 CREATE TABLE stool_log (
   id           TEXT PRIMARY KEY NOT NULL,
   logged_at    TEXT NOT NULL,
@@ -32,6 +40,7 @@ CREATE TABLE stool_log (
   created_at   TEXT NOT NULL,
   updated_at   TEXT NOT NULL,
   deleted_at   TEXT,
+  utc_offset_min INTEGER CHECK (utc_offset_min BETWEEN -720 AND 840), -- added in v2
   CHECK ((passed = 1 AND bristol_type IS NOT NULL) OR (passed = 0 AND bristol_type IS NULL))
 );
 

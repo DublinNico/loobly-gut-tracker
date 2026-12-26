@@ -55,3 +55,6 @@ Thumbs.db
 .kotlin/
 *.orig.*
 *.tsbuildinfo
+
+# Archify working files (finished diagrams go in docs/diagrams/)
+.archify/

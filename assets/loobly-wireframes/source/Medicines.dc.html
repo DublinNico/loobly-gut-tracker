@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loobly – Medicines</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; box-sizing: border-box; background: #FAFAF7; font-family: 'Nunito', system-ui, sans-serif; color: #3B2A20; display: flex; flex-direction: column">
+  <div style="flex-grow: 1; padding: 24px 20px 12px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <h1 style="margin: 0; font-size: 26px; font-weight: 900">Medicines</h1>
+      <button type="button" style="min-height: 44px; padding: 0 14px; border-radius: 14px; border: 0; background: #A24C70; border-bottom: 4px solid #7A3553; color: #FFFFFF; font: inherit; font-weight: 900; font-size: 15px; cursor: pointer">+ Add</button>
+    </div>
+
+    <div style="font-weight: 900; font-size: 16px">Due today</div>
+
+    <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; gap: 12px; align-items: center">
+        <div style="flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; background: #F7E6ED; display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6E2C49" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4M19 5l-9 9M14 6l4 4M8 12l4 4M7 13l-4 4 4 4 4-4M3 21l2-2"></path></svg>
+        </div>
+        <div style="flex-grow: 1">
+          <div style="font-weight: 900; font-size: 17px">Amgevita injection</div>
+          <div style="font-weight: 700; font-size: 13px; color: #6B5B4E">Your schedule: every 2 weeks · last on 8 Nov</div>
+        </div>
+      </div>
+      <sc-if value="{{ injNotDone }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="font-weight: 800; font-size: 14px">Where did you inject? <span style="font-weight: 700; color: #6B5B4E">last: left thigh</span></div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+            <sc-for list="{{ sites }}" as="s" hint-placeholder-count="4">
+              <button type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.pressed }}" style="{{ s.style }}">{{ s.name }}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <button type="button" onClick="{{ skipInj }}" style="flex: 1; min-height: 48px; border-radius: 14px; border: 2px solid #EADFD0; border-bottom-width: 4px; background: #FFFFFF; color: #3B2A20; font: inherit; font-weight: 900; font-size: 15px; cursor: pointer">SKIP</button>
+          <button type="button" onClick="{{ takeInj }}" style="flex: 2; min-height: 48px; border-radius: 14px; border: 0; border-bottom: 4px solid #36561A; background: #4E7A22; color: #FFFFFF; font: inherit; font-weight: 900; font-size: 15px; cursor: pointer">DONE</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ injDone }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; gap: 8px; background: #EEF4E4; border-radius: 12px; padding: 10px 12px; font-weight: 900; font-size: 14px; color: #36561A">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#36561A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>
+          <span style="flex-grow: 1">{{ injMsg }}</span>
+          <button type="button" onClick="{{ undoInj }}" style="min-height: 36px; padding: 0 10px; border-radius: 10px; border: 2px solid #7FAE45; background: #FFFFFF; color: #36561A; font: inherit; font-weight: 900; font-size: 13px; cursor: pointer">Undo</button>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 20px; padding: 12px 16px; display: flex; gap: 12px; align-items: center">
+      <div style="flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; background: #FBF0D6; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="3" y="8" width="18" height="8" rx="4" fill="#E9B44C"></rect><path d="M12 8h5a4 4 0 0 1 0 8h-5z" fill="#B8862A"></path></g></svg>
+      </div>
+      <div style="flex-grow: 1">
+        <div style="font-weight: 900; font-size: 16px">Iron tablet</div>
+        <div style="font-weight: 700; font-size: 13px; color: #6B5B4E">Daily · 9am</div>
+      </div>
+      <button type="button" onClick="{{ toggleIron }}" aria-pressed="{{ ironPressed }}" style="{{ ironStyle }}">{{ ironLabel }}</button>
+    </div>
+
+    <div style="font-weight: 900; font-size: 16px">As needed</div>
+    <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 20px; padding: 12px 16px; display: flex; gap: 12px; align-items: center">
+      <div style="flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; background: #E2EFF1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#5E9AA8"></circle><path d="M8 12h8" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"></path></svg>
+      </div>
+      <div style="flex-grow: 1">
+        <div style="font-weight: 900; font-size: 16px">Antacid</div>
+        <div style="font-weight: 700; font-size: 13px; color: #6B5B4E">{{ antacidText }}</div>
+      </div>
+      <div style="display: flex; gap: 6px">
+        <sc-if value="{{ hasAntacid }}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{ removeAntacid }}" aria-label="Remove last antacid dose" style="width: 44px; min-height: 44px; border-radius: 14px; border: 2px solid #EADFD0; border-bottom-width: 4px; background: #FFFFFF; color: #2B5966; font: inherit; font-weight: 900; font-size: 20px; cursor: pointer">−</button>
+        </sc-if>
+        <button type="button" onClick="{{ addAntacid }}" style="min-height: 44px; padding: 0 12px; border-radius: 14px; border: 2px solid #3E7C8C; border-bottom-width: 4px; background: #E2EFF1; color: #2B5966; font: inherit; font-weight: 900; font-size: 14px; cursor: pointer">+ Log dose</button>
+      </div>
+    </div>
+
+    <a href="Reminders.dc.html" style="display: flex; gap: 10px; align-items: flex-start; background: #F1E8DA; border-radius: 16px; padding: 12px 14px; font-weight: 700; font-size: 13px; line-height: 1.4; color: #6B5B4E">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" style="flex-shrink: 0; margin-top: 1px" fill="none" stroke="#6B5B4E" stroke-width="2.4" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+      <span>Next reminder: Amgevita on Sat 6 Dec. Schedules are the ones you set. Always follow your doctor or pharmacist. <b style="color: #6E2C49">Reminder settings ›</b></span>
+    </a>
+  </div>
+
+  <sc-if value="{{ showToast }}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="margin: 0 16px 10px; background: #3B2A20; color: #FAFAF7; border-radius: 16px; padding: 8px 8px 8px 16px; display: flex; align-items: center; gap: 10px">
+      <span style="flex-grow: 1; font-weight: 800; font-size: 14px">{{ toastMsg }}</span>
+      <button type="button" onClick="{{ undoLast }}" style="min-height: 40px; padding: 0 14px; border-radius: 12px; border: 0; background: #C9DCA8; color: #36561A; font: inherit; font-weight: 900; font-size: 14px; letter-spacing: 0.04em; cursor: pointer">UNDO</button>
+    </div>
+  </sc-if>
+  <nav style="border-top: 2px solid #F1E8DA; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px 12px 24px">
+    <a href="Main.dc.html" aria-label="Today" style="display: flex; align-items: center; justify-content: center; min-height: 52px">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="#7FAE45"></path></svg></a>
+    <a href="LogStool.dc.html" aria-label="Log" style="display: flex; align-items: center; justify-content: center; min-height: 52px">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#E07A4F"></circle><path d="M12 7v10M7 12h10" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></path></svg></a>
+    <a href="Medicines.dc.html" aria-label="Medicines" aria-current="page" style="display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 14px; border: 2px solid #E3B3C6; background: #F7E6ED">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="3" y="8" width="18" height="8" rx="4" fill="#B5577A"></rect><path d="M12 8h5a4 4 0 0 1 0 8h-5z" fill="#E9B44C"></path></g></svg></a>
+    <a href="Insights.dc.html" aria-label="Insights" style="display: flex; align-items: center; justify-content: center; min-height: 52px">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><rect x="3" y="12" width="5" height="9" rx="1.5" fill="#5E9AA8"></rect><rect x="9.5" y="5" width="5" height="16" rx="1.5" fill="#B5577A"></rect><rect x="16" y="9" width="5" height="12" rx="1.5" fill="#D9604F"></rect></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { site: 'Right thigh', inj: null, iron: true, antacid: 1, last: null }; }
+toast(last) { this.setState({ last }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ last: null }), 5000); }
+componentWillUnmount() { clearTimeout(this._t); }
+renderVals() {
+const s = this.state;
+return {
+  injNotDone: !s.inj, injDone: !!s.inj,
+  injMsg: s.inj === 'skipped' ? 'Skipped today. Gus will remind you tomorrow.' : 'Done · ' + s.site.toLowerCase() + '. Next due Sat 6 Dec.',
+  takeInj: () => { this.setState({ inj: 'done' }); this.toast({ msg: 'Amgevita logged', undo: { inj: null } }); },
+  skipInj: () => { this.setState({ inj: 'skipped' }); this.toast({ msg: 'Amgevita skipped', undo: { inj: null } }); },
+  undoInj: () => this.setState({ inj: null, last: null }),
+  sites: ['Left thigh', 'Right thigh', 'Left belly', 'Right belly'].map((n) => {
+    const sel = n === s.site;
+    return { name: n, pressed: String(sel), pick: () => this.setState({ site: n }),
+      style: 'min-height: 42px; border-radius: 12px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; border: 2px solid ' + (sel ? '#A24C70' : '#EADFD0') + '; border-bottom-width: 4px; background: ' + (sel ? '#F7E6ED' : '#FFFFFF') + '; color: ' + (sel ? '#6E2C49' : '#3B2A20') };
+  }),
+  ironPressed: String(s.iron),
+  ironLabel: s.iron ? 'Taken' : 'Take',
+  toggleIron: () => { this.setState({ iron: !s.iron }); this.toast({ msg: s.iron ? 'Iron tablet un-ticked' : 'Iron tablet logged', undo: { iron: s.iron } }); },
+  ironStyle: 'min-width: 84px; min-height: 44px; padding: 0 12px; border-radius: 14px; font: inherit; font-weight: 900; font-size: 14px; cursor: pointer; ' + (s.iron ? 'border: 2px solid #7FAE45; border-bottom-width: 4px; background: #EEF4E4; color: #36561A' : 'border: 0; border-bottom: 4px solid #36561A; background: #4E7A22; color: #FFFFFF'),
+  antacidText: s.antacid === 0 ? 'None today' : s.antacid + (s.antacid === 1 ? ' dose today' : ' doses today'),
+  hasAntacid: s.antacid > 0,
+  addAntacid: () => { this.setState({ antacid: s.antacid + 1 }); this.toast({ msg: 'Antacid dose logged', undo: { antacid: s.antacid } }); },
+  removeAntacid: () => { this.setState({ antacid: Math.max(0, s.antacid - 1) }); this.toast({ msg: 'Antacid dose removed', undo: { antacid: s.antacid } }); },
+  showToast: !!s.last,
+  toastMsg: s.last ? s.last.msg : '',
+  undoLast: () => { if (s.last) this.setState(Object.assign({}, s.last.undo, { last: null })); }
+};
+}
+}
+</script>
+</body>
+</html>

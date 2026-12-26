@@ -68,6 +68,25 @@ Techniques used are named in brackets: BVA = boundary value analysis, EP = equiv
 | 3. With SQLCipher, the key is applied before any other statement | TC-EN04-13 | Automated | `db/__tests__/db.test.ts` | ✅ CI |
 | A failed migration rolls back and isn't recorded, so the next launch retries (ST: pending → failed → pending) | TC-EN04-14 | Automated | `db/__tests__/db.test.ts` | ✅ CI |
 
+## EN-05 — Data quality: local days and honest insight counts (Stage 3b)
+
+Rules: [`docs/data-model.md`](data-model.md). Meal and heartburn tables don't exist yet, so the insight rules are proven on the pure functions in `lib/insights/`.
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| Midnight: 23:59:59 and 00:00:00 local are different days; a window crossing midnight checks both days; SQL and JavaScript agree (BVA) | TC-EN05-01 | Automated | `lib/__tests__/localDay.test.ts`, `lib/__tests__/triggers.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
+| Time zones: each entry uses its own offset at `logged_at` (Dublin, New York, +5:30, +5:45, −12, +14; a backdated entry before the clocks-change gets 0); impossible offsets refused (BVA: −721, −720, 840, 900) | TC-EN05-02 | Automated | `lib/__tests__/localDay.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
+| Unlogged is not "no": a meal on a day with no heartburn log, or a stool with no meals in its window, is left out; "No heartburn" (severity 0) logs the day (EP) | TC-EN05-03 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
+| Each tag is compared with the meals/stools without it, with both sample sizes; rate `null` when n = 0; enough data needs 5 per side (BVA: 4, 5) | TC-EN05-04 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
+| Deleted (undone) meals, heartburn logs and stools change no stat | TC-EN05-05 | Automated | `lib/__tests__/triggers.test.ts`, `lib/__tests__/lastPoo.test.ts` | ✅ CI |
+| Distinct stools: two stools after one meal count 2; one stool after two tagged meals counts once | TC-EN05-06 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
+| "X days since your last logged poo": local day, `passed = 1` only, undone ignored, yesterday 23:50 = 1 day, none = null (SQL and JavaScript) | TC-EN05-07 | Automated | `lib/__tests__/lastPoo.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
+| Migration v2 keeps every v1 row (live, undone, nothing passed) with the offset NULL, and ends in the same shape as a fresh install | TC-EN05-08 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
+| Every table with `logged_at` has `id`, `utc_offset_min`, `created_at`, `updated_at`, `deleted_at` | TC-EN05-09 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
+| Phone: after reload, the Database card shows schema v2 with the same entry count; log a stool, Saved and Undo still work | TC-EN05-10 | Manual | Expo Go: Gallery tab, then Log | ✅ 2026-12-26 |
+
+---
+
 ## FR-01 — Log a stool (#5, in progress)
 
 | Scenario | Test case | Type | Where / how | Result |
@@ -107,4 +126,4 @@ Scenarios 2 (diarrhoea 3 days) and 3 (heartburn 3+ weeks) come with Today's and 
 
 Other tests that support the components but don't map to an acceptance scenario on their own (e.g. Card, Chip, Mascot, ProgressBar rendering and accessibility, `progressFraction` clamping) run in CI without an ID. Give them one when a story's scenario depends on them.
 
-Next up: **Stage 3b: data quality (EN-05)**, then **Stage 4: Today timeline** (FR-06 Scenario 2).
+Next up: **Stage 4: Today timeline** (FR-06 Scenario 2), after the Stage 3b phone test.

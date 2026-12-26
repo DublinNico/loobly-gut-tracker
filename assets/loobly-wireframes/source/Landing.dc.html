@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loobly – Landing page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#36561A}a:hover{color:#4E7A22}
+.gus-float{transform-box:fill-box;transform-origin:50% 100%;animation:gus-land .9s cubic-bezier(.3,1.6,.5,1) both,gus-bob 2.8s ease-in-out .9s infinite}
+.gus-sprout{transform-box:fill-box;transform-origin:0% 100%;animation:gus-leaf 2.8s ease-in-out .9s infinite}
+.gus-eyes{transform-box:fill-box;transform-origin:50% 50%;animation:gus-blink 4s 1.6s infinite}
+.tag-pop{animation:tag-pop .5s cubic-bezier(.3,1.6,.5,1) both}
+.tag-pop.d1{animation-delay:.7s}.tag-pop.d2{animation-delay:.9s}.tag-pop.d3{animation-delay:1.1s}
+@keyframes gus-land{0%{transform:translateY(-60px) scale(.6);opacity:0}45%{transform:translateY(0) scale(1.12,.85);opacity:1}70%{transform:translateY(-10px) scale(.96,1.05)}100%{transform:none}}
+@keyframes gus-bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-8px) rotate(-3deg)}}
+@keyframes gus-leaf{0%,100%{transform:rotate(0)}50%{transform:rotate(14deg)}}
+@keyframes gus-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes tag-pop{0%{opacity:0;transform:scale(.6)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.gus-float,.gus-sprout,.gus-eyes,.tag-pop{animation:none}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #FAFAF7; font-family: 'Nunito', system-ui, sans-serif; color: #3B2A20">
+
+  <header style="max-width: 1160px; margin: 0 auto; padding: 22px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+    <a href="#top" style="display: flex; align-items: center; gap: 10px; color: #3B2A20; text-decoration: none; font-weight: 900; font-size: 22px">
+      <svg aria-hidden="true" width="34" height="38" viewBox="0 -12 100 112"><path d="M57 -5q10-7 18 1q-10 6-18-1z" fill="#5B8C2A"></path><path d="M56 6C80 6 92 28 90 52C88 78 72 96 50 96C27 96 12 82 13 63C14 52 24 47 26 39C28 31 19 25 23 16C27 8 40 6 56 6Z" fill="#7FAE45"></path><circle cx="49" cy="48" r="5" fill="#3B2A20"></circle><circle cx="71" cy="48" r="5" fill="#3B2A20"></circle></svg>
+      Loobly
+    </a>
+    <nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; font-weight: 800; font-size: 16px">
+      <a href="#how" style="color: #3B2A20; text-decoration: none">How it works</a>
+      <a href="#features" style="color: #3B2A20; text-decoration: none">Features</a>
+      <a href="#privacy" style="color: #3B2A20; text-decoration: none">Privacy</a>
+      <a href="#join" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 14px; background: #4E7A22; border-bottom: 4px solid #36561A; color: #FFFFFF; text-decoration: none; font-weight: 900">Join the waitlist</a>
+    </nav>
+  </header>
+
+  <section id="top" style="max-width: 1160px; margin: 0 auto; padding: 48px 24px 88px; display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+    <div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+      <div style="align-self: flex-start; background: #EEF4E4; color: #36561A; font-weight: 900; font-size: 14px; padding: 8px 14px; border-radius: 999px; letter-spacing: 0.04em">GUT HEALTH, MADE FUN</div>
+      <h1 style="margin: 0; font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1.05; font-weight: 900">Get to know your gut, one tap at a time.</h1>
+      <p style="margin: 0; font-size: 20px; line-height: 1.5; color: #6B5B4E; max-width: 34rem">Log your poos, meals, heartburn and mood in seconds. Gus the bean spots the patterns, so you can work out which foods agree with you.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <a href="#join" style="display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 28px; border-radius: 16px; background: #4E7A22; border-bottom: 5px solid #36561A; color: #FFFFFF; text-decoration: none; font-weight: 900; font-size: 18px; letter-spacing: 0.04em">JOIN THE WAITLIST</a>
+        <a href="#how" style="display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 28px; border-radius: 16px; background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; color: #3B2A20; text-decoration: none; font-weight: 900; font-size: 18px">See how it works</a>
+      </div>
+      <div style="font-weight: 700; font-size: 15px; color: #6B5B4E">Free · Android first · Your data stays on your phone</div>
+    </div>
+
+    <div style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center">
+      <div style="position: relative; width: 100%; max-width: 440px; aspect-ratio: 1 / 1; border-radius: 40px; background: #EEF4E4; display: flex; align-items: center; justify-content: center">
+        <svg role="img" aria-label="Gus the bean mascot waving hello" width="62%" viewBox="0 -14 104 118">
+          <ellipse cx="52" cy="99" rx="30" ry="4" fill="#C9DCA8"></ellipse>
+          <g class="gus-float">
+            <path d="M18 60q-14-4-16-20" fill="none" stroke="#5B8C2A" stroke-width="7" stroke-linecap="round"></path>
+            <path d="M89 56q12-6 12-22" fill="none" stroke="#5B8C2A" stroke-width="7" stroke-linecap="round"></path>
+            <g class="gus-sprout"><path d="M54 7q-2-7 3-12" fill="none" stroke="#36561A" stroke-width="3" stroke-linecap="round"></path><path d="M57 -5q10-7 18 1q-10 6-18-1z" fill="#5B8C2A"></path></g>
+            <path d="M56 6C80 6 92 28 90 52C88 78 72 96 50 96C27 96 12 82 13 63C14 52 24 47 26 39C28 31 19 25 23 16C27 8 40 6 56 6Z" fill="#7FAE45"></path>
+            <path d="M56 6C80 6 92 28 90 52C88 78 72 96 50 96" fill="none" stroke="#5B8C2A" stroke-width="5" stroke-linecap="round"></path>
+            <ellipse cx="72" cy="22" rx="8" ry="4" fill="#FFFFFF" fill-opacity="0.55" transform="rotate(35 72 22)"></ellipse>
+            <g class="gus-eyes"><ellipse cx="48" cy="46" rx="6" ry="8" fill="#FFFFFF"></ellipse><ellipse cx="70" cy="46" rx="6" ry="8" fill="#FFFFFF"></ellipse><circle cx="49" cy="48" r="3.5" fill="#3B2A20"></circle><circle cx="71" cy="48" r="3.5" fill="#3B2A20"></circle></g>
+            <circle cx="38" cy="60" r="5" fill="#F0A08C"></circle><circle cx="80" cy="60" r="5" fill="#F0A08C"></circle>
+            <path d="M51 62q8 8 16 0" fill="none" stroke="#3B2A20" stroke-width="4" stroke-linecap="round"></path>
+          </g>
+        </svg>
+        <div class="tag-pop d1" style="position: absolute; top: 8%; left: -4%; background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 4px; border-radius: 16px; padding: 10px 14px; font-weight: 900; font-size: 15px; color: #36561A">Type 4 · Healthy</div>
+        <div class="tag-pop d2" style="position: absolute; top: 44%; right: -4%; background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 4px; border-radius: 16px; padding: 10px 14px; font-weight: 900; font-size: 15px; color: #6E2C49">+10 XP</div>
+        <div class="tag-pop d3" style="position: absolute; bottom: 8%; left: 4%; background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 4px; border-radius: 16px; padding: 10px 14px; font-weight: 900; font-size: 15px; color: #8F3B17">5-day streak</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" style="background: #FFFFFF; border-top: 2px solid #F1E8DA; border-bottom: 2px solid #F1E8DA">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 40px">
+      <h2 style="margin: 0; font-size: clamp(2rem, 3.5vw, 2.75rem); font-weight: 900; text-align: center">How it works</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px">
+        <div style="border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 12px; background: #FAFAF7">
+          <div style="width: 52px; height: 52px; border-radius: 16px; background: #4E7A22; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 24px">1</div>
+          <h3 style="margin: 0; font-size: 22px; font-weight: 900">Log it in seconds</h3>
+          <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #6B5B4E">Tap the Bristol stool type, rate any heartburn, and tag what you ate and how you feel. No typing needed.</p>
+        </div>
+        <div style="border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 12px; background: #FAFAF7">
+          <div style="width: 52px; height: 52px; border-radius: 16px; background: #E07A4F; color: #3B2A20; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 24px">2</div>
+          <h3 style="margin: 0; font-size: 22px; font-weight: 900">Gus spots patterns</h3>
+          <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #6B5B4E">The app links what you ate to heartburn within hours and to your gut over the next two days.</p>
+        </div>
+        <div style="border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 12px; background: #FAFAF7">
+          <div style="width: 52px; height: 52px; border-radius: 16px; background: #3E7C8C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 24px">3</div>
+          <h3 style="margin: 0; font-size: 22px; font-weight: 900">Try small changes</h3>
+          <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #6B5B4E">Run a two-week food break and see the before and after for yourself.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" style="max-width: 1160px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 40px">
+    <h2 style="margin: 0; font-size: clamp(2rem, 3.5vw, 2.75rem); font-weight: 900; text-align: center">Everything your gut wants you to know</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px">
+      <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 26px; display: flex; gap: 16px; align-items: flex-start">
+        <div style="flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px; background: #EEF4E4; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#36561A" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg></div>
+        <div><h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 900">One-tap stool log</h3><p style="margin: 0; font-size: 16px; line-height: 1.5; color: #6B5B4E">All 7 Bristol types with friendly pictures, plus quick tags for urgency or pain.</p></div>
+      </div>
+      <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 26px; display: flex; gap: 16px; align-items: flex-start">
+        <div style="flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px; background: #FBF0D6; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6E4F0C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"></path></svg></div>
+        <div><h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 900">Heartburn and reflux</h3><p style="margin: 0; font-size: 16px; line-height: 1.5; color: #6B5B4E">Rate the burn, note what set it off and what helped. Spot your trigger foods and habits.</p></div>
+      </div>
+      <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 26px; display: flex; gap: 16px; align-items: flex-start">
+        <div style="flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px; background: #FBE6DC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8F3B17" stroke-width="2.5" stroke-linecap="round"><path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v8M3 3v8a2 2 0 0 0 2 2M17 3c-2 2-2 6 0 9v9"></path></svg></div>
+        <div><h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 900">Food tags, not calories</h3><p style="margin: 0; font-size: 16px; line-height: 1.5; color: #6B5B4E">Tag dairy, gluten, spicy, caffeine and more. Save favourite meals for later.</p></div>
+      </div>
+      <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 26px; display: flex; gap: 16px; align-items: flex-start">
+        <div style="flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px; background: #F7E6ED; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6E2C49" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"></path></svg></div>
+        <div><h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 900">Mood, stress and sleep</h3><p style="margin: 0; font-size: 16px; line-height: 1.5; color: #6B5B4E">A ten-second daily check-in, because your gut and your head are connected.</p></div>
+      </div>
+      <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 26px; display: flex; gap: 16px; align-items: flex-start">
+        <div style="flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px; background: #E2EFF1; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2B5966" stroke-width="2.5" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg></div>
+        <div><h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 900">Pattern insights</h3><p style="margin: 0; font-size: 16px; line-height: 1.5; color: #6B5B4E">Weekly charts and plain-English tips like "dairy may upset your gut".</p></div>
+      </div>
+      <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 26px; display: flex; gap: 16px; align-items: flex-start">
+        <div style="flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px; background: #FBF0D6; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6E4F0C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"></path></svg></div>
+        <div><h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 900">Streaks, XP and badges</h3><p style="margin: 0; font-size: 16px; line-height: 1.5; color: #6B5B4E">Daily goals and little rewards that make logging a habit, not a chore.</p></div>
+      </div>
+      <div style="background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; border-radius: 24px; padding: 26px; display: flex; gap: 16px; align-items: flex-start">
+        <div style="flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px; background: #FBE3E0; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8A2318" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path></svg></div>
+        <div><h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 900">Doctor-ready summary</h3><p style="margin: 0; font-size: 16px; line-height: 1.5; color: #6B5B4E">Export the last 30 days as a PDF to bring to your GP appointment.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy" style="max-width: 1160px; margin: 0 auto; padding: 0 24px 88px">
+    <div style="background: #3B2A20; color: #FAFAF7; border-radius: 32px; padding: 56px 40px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
+      <div style="flex-shrink: 0; width: 88px; height: 88px; border-radius: 24px; background: #4E7A22; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></div>
+      <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 900">Private by design</h2>
+        <p style="margin: 0; font-size: 18px; line-height: 1.5; color: #F1E8DA">Your logs live on your phone, not on our servers. No account needed, no ads, no tracking. Lock the app with your fingerprint if you like.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="join" style="background: #EEF4E4">
+    <div style="max-width: 720px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center">
+      <h2 style="margin: 0; font-size: clamp(2rem, 3.5vw, 2.75rem); font-weight: 900">Be first to meet Gus</h2>
+      <p style="margin: 0; font-size: 18px; line-height: 1.5; color: #6B5B4E">Join the waitlist and we'll let you know when the app lands on Android.</p>
+      <sc-if value="{{ notJoined }}" hint-placeholder-val="{{ true }}">
+        <form onSubmit="{{ submit }}" style="width: 100%; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: flex-start">
+          <div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; text-align: left">
+            <label for="waitlist-email" style="font-weight: 800; font-size: 15px">Email address</label>
+            <input id="waitlist-email" type="email" placeholder="you@example.com" value="{{ email }}" onChange="{{ onEmail }}" style="min-height: 56px; box-sizing: border-box; border-radius: 16px; border: 2px solid #DCCDB8; background: #FFFFFF; padding: 0 16px; font: inherit; font-weight: 700; font-size: 17px; color: #3B2A20">
+            <sc-if value="{{ showError }}" hint-placeholder-val="{{ false }}">
+              <div style="font-weight: 800; font-size: 14px; color: #8A2318">Enter a valid email address</div>
+            </sc-if>
+          </div>
+          <button type="submit" style="align-self: flex-end; min-height: 56px; padding: 0 28px; border-radius: 16px; border: 0; background: #4E7A22; border-bottom: 5px solid #36561A; color: #FFFFFF; text-align: center; font: inherit; font-weight: 900; font-size: 18px; letter-spacing: 0.04em; cursor: pointer">JOIN</button>
+        </form>
+      </sc-if>
+      <sc-if value="{{ joined }}" hint-placeholder-val="{{ false }}">
+        <div style="background: #FFFFFF; border: 2px solid #7FAE45; border-bottom-width: 5px; border-radius: 20px; padding: 18px 24px; font-weight: 900; font-size: 18px; color: #36561A">You're on the list. Gus will be in touch!</div>
+      </sc-if>
+    </div>
+  </section>
+
+  <footer style="max-width: 1160px; margin: 0 auto; padding: 40px 24px 56px; display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: center; font-size: 15px; color: #6B5B4E; height: 314px">
+    <div style="font-weight: 900; color: #3B2A20">Loobly</div>
+    <p style="margin: 0; flex: 1 1 420px; line-height: 1.5">Loobly helps you notice patterns. It isn't medical advice and doesn't diagnose anything. If you're worried about symptoms, talk to your GP.</p>
+    <div style="display: flex; gap: 20px; font-weight: 800"><a href="#privacy">Privacy</a><a href="#join">Contact</a></div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3000}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { email: '', joined: false, error: false }; }
+renderVals() {
+const s = this.state;
+return {
+  email: s.email,
+  joined: s.joined,
+  notJoined: !s.joined,
+  showError: s.error,
+  onEmail: (e) => this.setState({ email: e.target.value, error: false }),
+  submit: (e) => {
+    e.preventDefault();
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.trim());
+    this.setState(ok ? { joined: true } : { error: true });
+  }
+};
+}
+}
+</script>
+</body>
+</html>

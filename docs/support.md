@@ -1,6 +1,6 @@
 # Loobly support playbook
 
-How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–3, as of 2026-12-26). Planned features are listed under [To write later](#to-write-later).
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–3b, as of 2026-12-26). Planned features are listed under [To write later](#to-write-later).
 
 The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
 
@@ -117,6 +117,8 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 
 - **The app may not open on a new phone after Android restores a backup.** `app.json` doesn't set `android.allowBackup`, and Expo's default is on. Once encryption is on, Android could copy the database file to a new phone without its key, and the app would show "Something went wrong" on every launch. This must be fixed in `app.json` before the first release build. Until then: say there's no fix, and only suggest clearing storage if they accept starting fresh. The restored copy can't be read without its key anyway.
 
+- **An entry made between midnight and 01:00 in Irish summer could show on the day before.** Only for stool entries saved before the v2 update (Stage 3b), which have no stored offset and are read as UTC. Every such entry so far is development data made in winter, so no real user is affected. Entries saved since v2 keep their own offset.
+
 ## Incident plan: bad release
 
 For a release that makes the app fail to open (failed migration), loses or hides entries, or stops a safety card showing (GP card, chest-pain warning).
@@ -149,7 +151,7 @@ For a release that makes the app fail to open (failed migration), loses or hides
 Add a section for each of these when its stage is built:
 - Today timeline: editing and deleting past entries (Stage 4)
 - 5-second Undo toast on quick logs
-- Local day and timezone handling, for travel and late entries (Stage 3b)
+- Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Meals and food tags
 - Heartburn, "No heartburn" and the chest-pain warning
 - Check-in and water

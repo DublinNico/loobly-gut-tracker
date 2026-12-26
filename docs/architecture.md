@@ -37,7 +37,8 @@ Loobly is a **local-first** Android app. Everything works offline; nothing leave
 - All SQL lives in `db/` (`db/queries.ts` holds the statements, `db/db.ts` runs them). Screens get the database from `useSQLiteContext()`.
 - The native splash stays up until fonts load and `initDatabase()` (key, settings, migrations) finishes.
 - Encryption: a 256-bit key is made on first launch and kept in expo-secure-store. SQLCipher needs a development build (not Expo Go or web); until then development runs unencrypted with fake data only, and a release build refuses to start without encryption.
-- IDs are UUIDs, timestamps ISO 8601 UTC
+- IDs are UUIDs, timestamps ISO 8601 UTC. Every log row also stores `utc_offset_min` (the phone's offset at `logged_at`), and days are always the user's local day: `localDay()` in `lib/localDay.ts`, `LOCAL_DAY_SQL` in `db/queries.ts`. Column and insight counting rules: [`data-model.md`](data-model.md).
+- Insights are pure functions in `lib/insights/` that take plain facts (`MealFact`, `RefluxFact`, `StoolFact`); `db/` turns rows into facts.
 - Undo = soft delete (`deleted_at`); every count, list and insight filters deleted rows. The one exception is `getStool(id)`, used only by Undo's pre-fill: it also returns an undone entry (marked `deleted`), and the form copies it only if it really is undone. The Saved screen uses `getLiveStool(id)`, which filters like every other read.
 - Route parameters are read with `oneParam()` (`lib/params.ts`): a missing, empty or repeated parameter becomes `null`, and the screen handles that on purpose.
 

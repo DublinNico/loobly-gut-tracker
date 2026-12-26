@@ -4,7 +4,17 @@
 // expo-crypto). This file imports nothing from Expo, so the Jest test
 // db/__tests__/schema.test.ts can run these EXACT statements against a real
 // SQLite in Node and prove they work. Only db/ files import this.
+import { offsetMinutesAt } from '@/lib/localDay';
 import type { BristolType, NewStool, StoolSymptoms } from '@/lib/stool';
+
+/**
+ * SQL for "the user's LOCAL day" of a row, as 'YYYY-MM-DD' (EN-05).
+ * Same rule as localDay() in lib/localDay.ts: UTC time + saved offset; a
+ * NULL offset (rows from before v2) counts as UTC. Use it in every query that
+ * groups or compares by day, never date(logged_at) on its own.
+ * The schema test checks it agrees with localDay() row by row.
+ */
+export const LOCAL_DAY_SQL = "date(logged_at, COALESCE(utc_offset_min, 0) || ' minutes')";
 
 /**
  * The SQL text of each query, exported so the schema test can run them.
@@ -14,8 +24,8 @@ export const SQL = {
     INSERT INTO stool_log (
       id, logged_at, passed, bristol_type,
       straining, pain, urgency, blood, mucus, black,
-      note, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      note, created_at, updated_at, utc_offset_min
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   // `AND deleted_at IS NULL` means undoing twice doesn't move the time.
   softDeleteStool: `
     UPDATE stool_log SET deleted_at = ?, updated_at = ?
@@ -33,6 +43,13 @@ export const SQL = {
   getLiveStool: `
     SELECT id, passed, bristol_type, straining, pain, urgency, blood, mucus, black, deleted_at
     FROM stool_log WHERE id = ? AND deleted_at IS NULL`,
+  // The local day of the latest REAL poo, for "X days since your last logged
+  // poo" (Insights). passed = 1 only: "Tried, nothing passed" isn't a bowel
+  // movement. MAX of the local day (not of logged_at), so a trip across time
+  // zones can't pick the wrong one. NULL when there are none.
+  lastLoggedPooDay: `
+    SELECT MAX(${LOCAL_DAY_SQL}) AS day
+    FROM stool_log WHERE passed = 1 AND deleted_at IS NULL`,
 } as const;
 
 /** One row of SQL.getStool, exactly as SQLite returns it (0/1 for yes/no). */
@@ -85,8 +102,16 @@ const bit = (value: boolean): 0 | 1 => (value ? 1 : 0);
 /**
  * The values for SQL.insertStool, in the same order as its `?` marks.
  * Exported (pure, no database) so the schema test can use it too.
+ * `utcOffsetMin` is the phone's offset AT `loggedAt` (not at `now`), so a
+ * backdated entry from before a clocks-change gets that day's offset; tests
+ * pass it in to try other time zones.
  */
-export function stoolInsertParams(id: string, input: NewStool, now: Date): (string | number | null)[] {
+export function stoolInsertParams(
+  id: string,
+  input: NewStool,
+  now: Date,
+  utcOffsetMin: number = offsetMinutesAt(input.loggedAt),
+): (string | number | null)[] {
   const nowText = now.toISOString();
   const { symptoms } = input;
   return [
@@ -103,6 +128,7 @@ export function stoolInsertParams(id: string, input: NewStool, now: Date): (stri
     input.note?.trim() || null, // blank note -> NULL
     nowText, // created_at
     nowText, // updated_at
+    utcOffsetMin, // utc_offset_min (EN-05)
   ];
 }
 

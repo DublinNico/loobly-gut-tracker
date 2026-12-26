@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loobly – Log stool</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; box-sizing: border-box; background: #FAFAF7; font-family: 'Nunito', system-ui, sans-serif; color: #3B2A20; display: flex; flex-direction: column">
+
+  <div style="display: flex; align-items: center; gap: 12px; padding: 22px 16px 8px">
+    <a href="Main.dc.html" aria-label="Close" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9A8A7C" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </a>
+    <div style="flex-grow: 1; height: 16px; border-radius: 999px; background: #F1E8DA; overflow: hidden"><div style="{{ progress }}"></div></div>
+  </div>
+
+  <div style="flex-grow: 1; padding: 4px 20px 0; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 900">What did it look like?</h1>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{ types }}" as="t" hint-placeholder-count="7">
+        <button type="button" onClick="{{ t.pick }}" style="{{ t.style }}">
+          <svg aria-hidden="true" width="44" height="32" viewBox="0 0 28 24" style="flex-shrink: 0">
+            <path d="{{ t.d }}" fill="{{ t.color }}"></path>
+            <path d="{{ t.d2 }}" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"></path>
+          </svg>
+          <span style="display: flex; flex-direction: column; align-items: flex-start; flex-grow: 1">
+            <span style="font-weight: 900; font-size: 15px">Type {{ t.n }} · {{ t.label }}</span>
+            <span style="font-size: 13px; font-weight: 700; color: {{ t.ink }}">{{ t.zone }}</span>
+          </span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{ flags }}" as="f" hint-placeholder-count="5">
+        <button type="button" onClick="{{ f.toggle }}" style="{{ f.style }}">{{ f.name }}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="padding: 12px 20px 28px; border-top: 2px solid #F1E8DA; display: flex; gap: 10px">
+    <a href="Saved.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; min-height: 54px; box-sizing: border-box; padding: 4px 8px; border-radius: 16px; background: #FFFFFF; border: 2px solid #EADFD0; border-bottom-width: 5px; color: #8F3B17; text-align: center; font-weight: 900; font-size: 14px; line-height: 1.15; letter-spacing: 0.03em">TRIED, NOTHING PASSED</a>
+    <a href="Saved.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; min-height: 54px; box-sizing: border-box; border-radius: 16px; background: #4E7A22; border-bottom: 5px solid #36561A; color: #FFFFFF; text-align: center; font-weight: 900; font-size: 19px; letter-spacing: 0.06em">SAVE</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { picked: 4, flags: { 'Felt complete': true } }; }
+renderVals() {
+const Z = {
+  hard:   { zone: 'Constipated', color: '#E07A4F', ink: '#8F3B17', bg: '#FBE6DC' },
+  ok:     { zone: 'Healthy',     color: '#7FAE45', ink: '#36561A', bg: '#EEF4E4' },
+  soft:   { zone: 'Bit soft',    color: '#5E9AA8', ink: '#2B5966', bg: '#E2EFF1' },
+  loose:  { zone: 'Diarrhoea',   color: '#3E7C8C', ink: '#2B5966', bg: '#E2EFF1' }
+};
+const sausage = 'M6 7h16a5 5 0 0 1 0 10H6a5 5 0 0 1 0-10z';
+const data = [
+  [1, 'Hard lumps', 'hard', 'M2 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0zM10.5 9a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0zM19 14a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0z', ''],
+  [2, 'Lumpy sausage', 'hard', 'M1 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM7 11a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM13 13a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM17 11a5 5 0 1 0 10 0a5 5 0 1 0-10 0z', ''],
+  [3, 'Cracked sausage', 'ok', sausage, 'M9 7v3M14 17v-3M19 7v3'],
+  [4, 'Smooth & soft', 'ok', sausage, ''],
+  [5, 'Soft blobs', 'soft', 'M2 13a4 3.5 0 1 0 8 0a4 3.5 0 1 0-8 0zM10 10a4 3.5 0 1 0 8 0a4 3.5 0 1 0-8 0zM18 14a4 3.5 0 1 0 8 0a4 3.5 0 1 0-8 0z', ''],
+  [6, 'Mushy, fluffy', 'loose', 'M3 15c0-4 3-5 5-4 1-3 5-4 7-2 2-2 6-1 6 2 3 0 5 2 4 5-1 2-3 2-5 2H7c-3 0-4-1-4-3z', ''],
+  [7, 'Watery', 'loose', 'M2 17c0-2 5-3 12-3s12 1 12 3-5 3-12 3S2 19 2 17zM9 8c0 2-1 3-2 3s-2-1-2-3 2-4 2-4 2 2 2 4zM21 6c0 2-1 3-2 3s-2-1-2-3 2-4 2-4 2 2 2 4z', '']
+];
+const picked = this.state.picked;
+const flagsOn = this.state.flags;
+const flagNames = ['Urgent', 'Straining', 'Pain', 'Felt complete', 'Blood', 'Mucus'];
+return {
+  progress: 'height: 100%; width: 50%; border-radius: 999px; background: #4E7A22',
+  types: data.map(([n, label, z, d, d2]) => {
+    const zz = Z[z]; const on = n === picked;
+    return {
+      n, label, d, d2, zone: zz.zone, color: zz.color, ink: zz.ink,
+      pick: () => this.setState({ picked: n }),
+      style: 'display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 6px 14px; box-sizing: border-box; border-radius: 16px; font: inherit; color: #3B2A20; text-align: left; cursor: pointer; border: 2px solid ' + (on ? zz.color : '#EADFD0') + '; border-bottom-width: 4px; background: ' + (on ? zz.bg : '#FFFFFF')
+    };
+  }),
+  flags: flagNames.map((name) => {
+    const on = !!flagsOn[name];
+    const warn = name === 'Blood';
+    return {
+      name,
+      toggle: () => this.setState({ flags: Object.assign({}, flagsOn, { [name]: !on }) }),
+      style: 'min-height: 42px; padding: 0 14px; border-radius: 14px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; border: 2px solid ' + (on ? (warn ? '#B83A2E' : '#A24C70') : '#EADFD0') + '; border-bottom-width: 4px; background: ' + (on ? (warn ? '#FBE3E0' : '#F7E6ED') : '#FFFFFF') + '; color: ' + (on ? (warn ? '#8A2318' : '#6E2C49') : '#3B2A20')
+    };
+  })
+};
+}
+}
+</script>
+</body>
+</html>
