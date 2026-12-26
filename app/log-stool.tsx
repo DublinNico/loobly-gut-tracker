@@ -1,0 +1,267 @@
+// =============================================================================
+// app/log-stool.tsx: the Log stool modal (FR-01 #5)
+// -----------------------------------------------------------------------------
+// Layout (Loobly Wireframes, LogStool artboard):
+//   top     X (close, saves nothing) + "What did it look like?"
+//   middle  7 Bristol rows + symptom chips  <- scrolls
+//   footer  TRIED, NOTHING PASSED | SAVE    <- pinned, always visible
+// The footer sits OUTSIDE the ScrollView, so SAVE is reachable without
+// scrolling on every phone size (CLAUDE.md: a log takes under 10 seconds).
+//
+// Route params:
+//   undoneId=<id>  Opened by Undo on the Saved screen: pre-fill the form with
+//                  that (already soft-deleted) entry, so a mistake is quick to fix.
+//
+// Leaving with unsaved choices (X, Android Back, closing the tab on web)
+// asks "Discard this log?" first. An untouched form closes straight away.
+// =============================================================================
+
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+
+import { AppText } from '@/components/AppText';
+import { BristolOption } from '@/components/BristolOption';
+import { Chip } from '@/components/Chip';
+import { ChunkyButton } from '@/components/ChunkyButton';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { getStool, insertStool } from '@/db/db';
+import { BRISTOL_TYPES } from '@/lib/bristol';
+import { oneParam } from '@/lib/params';
+import {
+  EMPTY_STOOL_FORM,
+  hasUnsavedChoices,
+  toNewStool,
+  type StoolForm,
+  type StoolSymptoms,
+} from '@/lib/stool';
+import { colors, spacing, touchTarget, type Tone } from '@/theme';
+
+/** The symptom chips, in screen order. Blood and Black use the warning tone. */
+const SYMPTOM_CHIPS: readonly { key: keyof StoolSymptoms; label: string; tone: Tone }[] = [
+  { key: 'urgency', label: 'Urgent', tone: 'berry' },
+  { key: 'straining', label: 'Straining', tone: 'berry' },
+  { key: 'pain', label: 'Pain', tone: 'berry' },
+  { key: 'mucus', label: 'Mucus', tone: 'berry' },
+  { key: 'blood', label: 'Blood', tone: 'brick' },
+  { key: 'black', label: 'Black', tone: 'brick' },
+];
+
+export default function LogStoolScreen() {
+  const db = useSQLiteContext();
+  // oneParam: a missing, empty or repeated parameter becomes null (review fix B).
+  const undoneId = oneParam(useLocalSearchParams<{ undoneId?: string | string[] }>().undoneId);
+
+  // The form: which type is picked and which symptoms are ticked.
+  const [form, setForm] = useState<StoolForm>(EMPTY_STOOL_FORM);
+  // True while saving: disables both buttons so a double-tap can't save twice.
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // A ref changes instantly (state waits for the next render), so two taps
+  // in the same frame still see `true` on the second one.
+  const savingRef = useRef(false);
+  // Has the user changed anything yet? If so, a late pre-fill must not
+  // overwrite their taps (review fix C).
+  const touchedRef = useRef(false);
+
+  // ---- "Discard this log?" guard -------------------------------------------
+  // The blocked "leave" action while the dialog is open, or null when it's
+  // closed. Calling it finishes the leave (closes this screen).
+  // (Stored as `{ repeat }`, because useState treats a bare function passed
+  // to its setter as an updater and would CALL it.)
+  const [pendingLeave, setPendingLeave] = useState<{ repeat: () => void } | null>(null);
+  // True once the user picked Discard, so the guard switches off for good.
+  const [discarding, setDiscarding] = useState(false);
+  // usePreventRemove blocks EVERY way of leaving this screen (X, Android Back,
+  // swipe, closing the tab on web) while its first argument is true, and calls
+  // our function instead. While saving, the guard is off, so SAVE's
+  // router.replace to Saved isn't blocked; if the save fails, `saving` goes
+  // back to false and the guard comes back on by itself.
+  const guardOn = hasUnsavedChoices(form) && !saving && !discarding;
+  const disablePrevention = usePreventRemove(guardOn, ({ repeat }) => setPendingLeave({ repeat }));
+
+  /** "Keep editing": close the dialog, the form stays exactly as it was. */
+  function keepEditing() {
+    setPendingLeave(null);
+  }
+
+  /** "Discard": close the dialog and finish leaving. Nothing is saved. */
+  function discard() {
+    const leave = pendingLeave;
+    setPendingLeave(null);
+    setDiscarding(true); // keeps guardOn in step with the hook (no dev warning)
+    leave?.repeat(); // repeat = turn the guard off + redo the blocked leave
+  }
+
+  // Undo pre-fill: load the undone entry's choices once, when opened with ?undoneId=.
+  useEffect(() => {
+    if (!undoneId) return;
+    let cancelled = false; // ignore the result if the screen closed meanwhile
+    getStool(db, undoneId)
+      .then((entry) => {
+        // Skip if the screen closed, the entry is gone, or the user already tapped.
+        if (cancelled || !entry || touchedRef.current) return;
+        setForm({ bristolType: entry.bristolType, symptoms: entry.symptoms });
+      })
+      .catch(() => {
+        // Pre-fill is a nicety: if it fails, the user just sees an empty form.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, undoneId]);
+
+  /** Every user change goes through here, so the pre-fill knows to stay out. */
+  function changeForm(update: (f: StoolForm) => StoolForm) {
+    touchedRef.current = true;
+    setForm(update);
+  }
+
+  /** Flips one symptom on or off. `...` copies the old values, then overrides one. */
+  function toggleSymptom(key: keyof StoolSymptoms, on: boolean) {
+    changeForm((f) => ({ ...f, symptoms: { ...f.symptoms, [key]: on } }));
+  }
+
+  /** SAVE (passed = true) or TRIED, NOTHING PASSED (passed = false). */
+  async function save(passed: boolean) {
+    if (savingRef.current) return; // 1. already saving: ignore the extra tap
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const entry = toNewStool(form, passed, new Date()); // 2. form -> entry (pure)
+      const id = await insertStool(db, entry); // 3. write it
+      // 4. Saved: the choices are no longer "unsaved", so switch the discard
+      //    guard off NOW (setSaving above only takes effect on the next render,
+      //    which may come after router.replace).
+      disablePrevention();
+      // 5. REPLACE this screen with Saved, so Back from Saved doesn't come
+      //    back to a form that's already been saved.
+      router.replace({ pathname: '/saved', params: { id } });
+    } catch {
+      savingRef.current = false; // 6. let them try again (the guard comes back on)
+      setSaving(false);
+      setError("Couldn't save. Please try again.");
+    }
+  }
+
+  const canSave = form.bristolType !== null && !saving;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Close without saving"
+          hitSlop={spacing.sm}
+          style={styles.close}>
+          <Svg width={24} height={24} viewBox="0 0 24 24">
+            <Path d="M6 6l12 12M18 6L6 18" stroke={colors.muted} strokeWidth={3} strokeLinecap="round" />
+          </Svg>
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content}>
+        <AppText weight="black" style={styles.title} accessibilityRole="header">
+          What did it look like?
+        </AppText>
+
+        {/* Group 1: the Bristol scale, a radio group (pick one). */}
+        <View accessibilityRole="radiogroup" style={styles.group}>
+          {BRISTOL_TYPES.map((b) => (
+            <BristolOption
+              key={b.type}
+              type={b.type}
+              selected={form.bristolType === b.type}
+              onSelect={(type) => changeForm((f) => ({ ...f, bristolType: type }))}
+            />
+          ))}
+        </View>
+
+        {/* Group 2: symptoms, checkboxes (tick any). */}
+        <View style={styles.group}>
+          <AppText weight="black" style={styles.subtitle}>
+            Anything else?
+          </AppText>
+          <View style={styles.chips}>
+            {SYMPTOM_CHIPS.map((c) => (
+              <Chip
+                key={c.key}
+                label={c.label}
+                tone={c.tone}
+                selected={form.symptoms[c.key]}
+                onToggle={(on) => toggleSymptom(c.key, on)}
+              />
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Pinned footer: outside the ScrollView, so always on screen. */}
+      <View style={styles.footer}>
+        {error ? (
+          <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.error}>
+            {error}
+          </AppText>
+        ) : null}
+        <View style={styles.buttons}>
+          <ChunkyButton
+            label="TRIED, NOTHING PASSED"
+            variant="outline"
+            onPress={() => save(false)}
+            disabled={saving}
+            style={styles.buttonWide}
+          />
+          <ChunkyButton
+            label="SAVE"
+            size="lg"
+            onPress={() => save(true)}
+            disabled={!canSave}
+            accessibilityLabel={form.bristolType === null ? 'Save, pick a type first' : 'Save'}
+            style={styles.button}
+          />
+        </View>
+      </View>
+
+      {/* Shown when leaving was blocked because of unsaved choices. */}
+      <ConfirmDialog
+        visible={pendingLeave !== null}
+        title="Discard this log?"
+        message="You haven't saved these choices yet. If you leave now, they'll be lost."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard"
+        onCancel={keepEditing}
+        onConfirm={discard}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  header: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
+  close: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
+  title: { fontSize: 24 },
+  subtitle: { fontSize: 17 },
+  group: { gap: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  footer: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    borderTopWidth: 2,
+    borderTopColor: colors.track,
+    backgroundColor: colors.bg,
+  },
+  buttons: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
+  // The long label gets a bit more of the row, so it fits on 2 lines at 360dp.
+  buttonWide: { flex: 1.3 },
+  button: { flex: 1 },
+  error: { textAlign: 'center' },
+});

@@ -1,0 +1,380 @@
+// =============================================================================
+// Integration test: Log stool screen -> database -> Saved screen -> Undo
+// -----------------------------------------------------------------------------
+// Unit tests check pieces alone. This checks they work TOGETHER: the real
+// screens, the real db/ functions and real SQL on an in-memory SQLite.
+// Only the edges are faked: navigation (expo-router) and which database the
+// screen gets (expo-sqlite's hook), plus the key module (no phone storage).
+// =============================================================================
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+import LogStoolScreen from '@/app/log-stool';
+import SavedScreen from '@/app/saved';
+import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
+
+// ---- Fakes for the edges ----------------------------------------------------
+// jest.mock factories may only use variables whose names start with `mock`.
+/** A stand-in for expo-router's usePreventRemove: what the screen asked for. */
+type MockGuard = {
+  on: boolean; // the hook's first argument on the latest render
+  disabled: boolean; // disablePrevention() or repeat() was called
+  callback: ((e: { data: { action: object }; repeat: () => void }) => void) | null;
+};
+const mockState: {
+  db: TestDb | null;
+  params: Record<string, string>;
+  redirectedTo: string | null;
+  guard: MockGuard;
+  /** True once the screen really left (not blocked by the guard). */
+  left: boolean;
+} = {
+  db: null,
+  params: {},
+  redirectedTo: null,
+  guard: { on: false, disabled: false, callback: null },
+  left: false,
+};
+
+/**
+ * Leaving the screen, the way the real navigator does it: if the guard is on
+ * (and not disabled), the leave is blocked and the screen's callback gets a
+ * `repeat` to finish it later. Otherwise the screen leaves.
+ */
+function mockLeave() {
+  const g = mockState.guard;
+  if (g.on && !g.disabled && g.callback) {
+    g.callback({
+      data: { action: {} },
+      repeat: () => {
+        g.disabled = true;
+        mockState.left = true;
+      },
+    });
+    return;
+  }
+  mockState.left = true;
+}
+
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockState.db!.asExpo }));
+jest.mock('expo-router', () => ({
+  router: { replace: jest.fn(() => mockLeave()), back: jest.fn(() => mockLeave()), push: jest.fn() },
+  useLocalSearchParams: () => mockState.params,
+  usePreventRemove: (on: boolean, callback: MockGuard['callback']) => {
+    const g = mockState.guard;
+    // Like the real hook: a NEW value of `on` re-arms the guard.
+    if (on !== g.on) g.disabled = false;
+    g.on = on;
+    g.callback = callback;
+    return () => {
+      g.disabled = true;
+    };
+  },
+  // Redirect stands in for navigation: it records where it was sent.
+  Redirect: ({ href }: { href: string }) => {
+    mockState.redirectedTo = href;
+    return null;
+  },
+}));
+jest.mock('@/db/key', () => ({ DB_KEY_PATTERN: /^[0-9a-f]{64}$/, getOrCreateDbKey: jest.fn() }));
+let mockUuid = 0;
+jest.mock('expo-crypto', () => ({ randomUUID: () => `id-${++mockUuid}` }));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { router } = require('expo-router') as { router: Record<'replace' | 'back' | 'push', jest.Mock> };
+
+// ---- Helpers -----------------------------------------------------------------
+type Row = { id: string; passed: number; bristol_type: number | null; straining: number; blood: number; deleted_at: string | null };
+const rows = () => mockState.db!.raw.prepare('SELECT * FROM stool_log').all() as Row[];
+const liveCount = () => rows().filter((r) => r.deleted_at === null).length;
+
+/** Opens Log stool, as if from the Log tab (or from Undo, with params). */
+async function openLogStool(params: Record<string, string> = {}) {
+  mockState.params = params;
+  await render(<LogStoolScreen />);
+}
+
+/** Opens Saved for an id, as router.replace('/saved?id=…') would. */
+async function openSaved(id: string) {
+  mockState.params = { id };
+  await render(<SavedScreen />);
+}
+
+/** The id Log stool sent to the Saved screen. */
+function savedIdFromRouter(): string {
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/saved', params: { id: expect.any(String) } });
+  return (router.replace.mock.calls[0][0] as { params: { id: string } }).params.id;
+}
+
+const SAVE = { name: /^Save/ };
+
+
+beforeEach(() => {
+  mockState.db = createTestDb();
+  mockState.redirectedTo = null;
+  mockState.guard = { on: false, disabled: false, callback: null };
+  mockState.left = false;
+  jest.clearAllMocks(); // clears call counts; keeps the fake implementations
+});
+afterEach(() => mockState.db!.raw.close());
+
+// ---- Tests -------------------------------------------------------------------
+describe('Log stool -> database -> Saved', () => {
+  it('TC-FR01-03 SAVE is disabled until a type is picked', async () => {
+    await openLogStool();
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    expect(screen.getByRole('button', SAVE)).toBeEnabled();
+  });
+
+  it('TC-FR01-02 pick Type 4 + SAVE -> one row with the current time, Saved opens', async () => {
+    const before = Date.now();
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const id = savedIdFromRouter();
+    const [row] = rows();
+    expect(rows()).toHaveLength(1);
+    expect(row).toMatchObject({ id, passed: 1, bristol_type: 4, deleted_at: null });
+    const loggedAt = Date.parse((row as unknown as { logged_at: string }).logged_at);
+    expect(loggedAt).toBeGreaterThanOrEqual(before - 1000);
+    expect(loggedAt).toBeLessThanOrEqual(Date.now());
+
+    await openSaved(id);
+    expect(await screen.findByText('Type 4 is in the healthy range.')).toBeTruthy();
+    expect(screen.queryByTestId('gp-card')).toBeNull();
+  });
+
+  it('TC-FR01-04 double-tapping SAVE saves only once', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 3:/ }));
+    // Note: React's test act() finishes each tap's save before the next tap,
+    // so this is "tap, tap" rather than two taps in the same instant. The
+    // same-instant case is covered by the savingRef guard in log-stool.tsx.
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    // After the first tap SAVE stays disabled (Saved is replacing this screen).
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(rows()).toHaveLength(1);
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-FR01-05 TRIED, NOTHING PASSED with Straining -> passed 0, no type', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Straining' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'TRIED, NOTHING PASSED' }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatchObject({ passed: 0, bristol_type: null, straining: 1 });
+
+    await openSaved(savedIdFromRouter());
+    expect(await screen.findByText('Trying still counts, so thanks for logging it.')).toBeTruthy();
+  });
+
+  it('TC-FR17-01 ticking Blood -> the Saved screen shows the GP card', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Blood' }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(rows()[0].blood).toBe(1);
+
+    await openSaved(savedIdFromRouter());
+    expect(await screen.findByTestId('gp-card')).toBeTruthy();
+    expect(screen.getByText('Logged.')).toBeTruthy(); // calm heading, not "Nice one!"
+  });
+
+  it('TC-EN03-02 the X closes the screen and saves nothing', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close without saving' }));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(mockState.left).toBe(true);
+    expect(rows()).toHaveLength(0);
+  });
+});
+
+describe('Discard this log? (unsaved choices)', () => {
+  const X = { name: 'Close without saving' };
+  const dialog = () => screen.queryByTestId('confirm-dialog');
+
+  it('TC-EN03-04 X with nothing picked closes straight away, no dialog', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('button', X));
+    expect(mockState.left).toBe(true);
+    expect(dialog()).toBeNull();
+  });
+
+  it('TC-EN03-04 type picked + X -> dialog; Keep editing keeps every choice', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Pain' }));
+    await fireEvent.press(screen.getByRole('button', X));
+
+    expect(mockState.left).toBe(false); // blocked
+    expect(dialog()).not.toBeNull();
+    expect(screen.getByText('Discard this log?')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(dialog()).toBeNull();
+    expect(mockState.left).toBe(false);
+    expect(screen.getByRole('radio', { name: /^Type 4:/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Pain' })).toBeChecked();
+  });
+
+  it('TC-EN03-04 a symptom alone also asks first', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Straining' }));
+    await fireEvent.press(screen.getByRole('button', X));
+    expect(dialog()).not.toBeNull();
+  });
+
+  it('TC-EN03-04 Discard closes the screen and saves nothing', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 5:/ }));
+    await fireEvent.press(screen.getByRole('button', X));
+    await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+
+    expect(mockState.left).toBe(true);
+    expect(dialog()).toBeNull();
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('TC-EN03-04 SAVE and TRIED, NOTHING PASSED are never blocked by the dialog', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 3:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(mockState.left).toBe(true);
+    expect(dialog()).toBeNull();
+
+    mockState.left = false;
+    mockState.guard = { on: false, disabled: false, callback: null };
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Straining' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'TRIED, NOTHING PASSED' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledTimes(2));
+    expect(mockState.left).toBe(true);
+    expect(dialog()).toBeNull();
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('TC-EN03-04 a form pre-filled by Undo asks before leaving', async () => {
+    // Save, then undo (soft delete), then reopen pre-filled.
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 6:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const id = savedIdFromRouter();
+    mockState.db!.raw.prepare('UPDATE stool_log SET deleted_at = ? WHERE id = ?').run('2026-12-24T10:00:00.000Z', id);
+
+    mockState.left = false;
+    mockState.guard = { on: false, disabled: false, callback: null };
+    await openLogStool({ undoneId: id });
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Type 6:/ })).toBeChecked());
+    await fireEvent.press(screen.getByRole('button', X));
+    expect(mockState.left).toBe(false);
+    expect(dialog()).not.toBeNull();
+  });
+});
+
+describe('Undo', () => {
+  it('TC-FR06-01 Undo soft-deletes the entry and reopens Log stool with the same choices', async () => {
+    // Save Type 6 with Urgent.
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 6:/ }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Urgent' }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const id = savedIdFromRouter();
+    expect(liveCount()).toBe(1);
+
+    // On Saved, tap Undo.
+    await openSaved(id);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Logged by mistake? Undo' }));
+    await waitFor(() => expect(router.replace).toHaveBeenLastCalledWith({ pathname: '/log-stool', params: { undoneId: id } }));
+
+    // The row is kept but hidden: soft delete, never a hard delete.
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].deleted_at).not.toBeNull();
+    expect(liveCount()).toBe(0);
+
+    // Log stool reopens pre-filled.
+    await openLogStool({ undoneId: id });
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Type 6:/ })).toBeChecked());
+    expect(screen.getByRole('checkbox', { name: 'Urgent' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Blood' })).not.toBeChecked();
+  });
+
+  it('TC-FR06-01 double-tapping Undo only undoes once', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 2:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const id = savedIdFromRouter();
+    router.replace.mockClear();
+
+    await openSaved(id);
+    const undo = await screen.findByRole('button', { name: 'Logged by mistake? Undo' });
+    // The Undo link isn't a disabled-able button, so the second tap DOES
+    // reach the handler: this proves the undoingRef guard ignores it.
+    await fireEvent.press(undo);
+    await fireEvent.press(undo);
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('CONTINUE closes Saved and keeps the entry', async () => {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+
+    await openSaved(savedIdFromRouter());
+    await fireEvent.press(screen.getByRole('button', { name: 'CONTINUE' }));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(liveCount()).toBe(1);
+  });
+});
+
+describe('review fixes', () => {
+  it('TC-FR01-10 Saved with no id sends you back to the tabs and touches nothing', async () => {
+    mockState.params = {};
+    await render(<SavedScreen />);
+    expect(mockState.redirectedTo).toBe('/');
+    expect(screen.queryByRole('button', { name: 'Logged by mistake? Undo' })).toBeNull();
+  });
+
+  it('TC-FR06-01 a late Undo pre-fill never overwrites what the user already tapped', async () => {
+    // Save Type 2, then undo it, so there's an undone entry to pre-fill from.
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 2:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const id = savedIdFromRouter();
+    mockState.db!.raw.prepare('UPDATE stool_log SET deleted_at = ? WHERE id = ?').run('2026-12-24T10:00:00.000Z', id);
+
+    // Make the pre-fill read slow, then tap Type 5 before it arrives.
+    const db = mockState.db!.asExpo as unknown as { getFirstAsync: (...a: unknown[]) => Promise<unknown> };
+    const realGet = db.getFirstAsync;
+    let finishRead!: () => void;
+    const readDone = new Promise<void>((resolve) => (finishRead = resolve));
+    db.getFirstAsync = async (...args) => {
+      await readDone;
+      return realGet(...args);
+    };
+    await openLogStool({ undoneId: id });
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 5:/ }));
+    // Let the slow read finish AND its result land, before checking.
+    // (Checking straight away would pass even if the guard were missing.)
+    await act(async () => {
+      finishRead();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByRole('radio', { name: /^Type 5:/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^Type 2:/ })).not.toBeChecked();
+  });
+});

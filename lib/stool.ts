@@ -1,4 +1,6 @@
 // Stool log types: the shape of a stool entry in app code.
+import { zoneOf, type Zone } from '@/lib/bristol';
+
 // Kept in lib/ (pure, no database) so screens, db/ and pure logic can all share them.
 
 /** Bristol stool scale: 1-2 constipated, 3-4 healthy, 5 soft, 6-7 diarrhoea. */
@@ -46,3 +48,78 @@ type NewStoolBase = {
 export type NewStool =
   | (NewStoolBase & { passed: true; bristolType: BristolType })
   | (NewStoolBase & { passed: false; bristolType?: never });
+
+// ---------------------------------------------------------------------------
+// Log stool form rules (Stage 3). Pure functions, unit-tested.
+// ---------------------------------------------------------------------------
+
+/** What the Log stool screen holds while you fill it in. */
+export type StoolForm = {
+  /** null = no type picked yet, so SAVE stays disabled. */
+  bristolType: BristolType | null;
+  symptoms: StoolSymptoms;
+};
+
+/** An empty form: nothing picked, nothing ticked. */
+export const EMPTY_STOOL_FORM: StoolForm = { bristolType: null, symptoms: NO_SYMPTOMS };
+
+/**
+ * True if leaving now would lose something: a type is picked or any symptom
+ * is ticked. The Log stool screen asks "Discard this log?" only when this is
+ * true; an untouched form closes straight away.
+ * A form pre-filled by Undo counts too: that entry was already undone, so
+ * leaving would lose it.
+ * O(1): there are always 6 symptoms.
+ */
+export function hasUnsavedChoices(form: StoolForm): boolean {
+  // Object.values turns { straining: false, pain: true, … } into [false, true, …];
+  // .some(Boolean) is true if at least one of them is true.
+  return form.bristolType !== null || Object.values(form.symptoms).some(Boolean);
+}
+
+/** True if the entry needs the gentle "see your GP" card: blood or black stool. */
+export function hasRedFlag(symptoms: StoolSymptoms): boolean {
+  return symptoms.blood || symptoms.black;
+}
+
+/**
+ * Turns the form into an entry ready to save.
+ * - passed = true (SAVE): needs a Bristol type, else it throws. The screen
+ *   disables SAVE without one, and the database refuses it too.
+ * - passed = false ("Tried, nothing passed"): any picked type is dropped,
+ *   because "nothing passed" never has a Bristol type. Symptoms are kept.
+ */
+export function toNewStool(form: StoolForm, passed: boolean, now: Date): NewStool {
+  const base = { loggedAt: now, symptoms: { ...form.symptoms } };
+  if (!passed) return { ...base, passed: false };
+  if (form.bristolType === null) {
+    throw new Error('Pick a Bristol type before saving.');
+  }
+  return { ...base, passed: true, bristolType: form.bristolType };
+}
+
+/** Gus's sentence for each zone. A Record forces one per zone, so none is missed. */
+const ZONE_MESSAGE: Record<Zone, (t: BristolType) => string> = {
+  constipated: (t) => `Type ${t} is on the hard side.`,
+  healthy: (t) => `Type ${t} is in the healthy range.`,
+  soft: (t) => `Type ${t} is a bit soft.`,
+  diarrhoea: (t) => `Type ${t} is on the loose side.`,
+};
+
+/** The words on the Saved screen. */
+export type SavedCopy = { heading: string; message: string };
+
+/**
+ * What Gus says after a save. Full, friendly sentences; facts about the scale
+ * only, never a diagnosis. After a red flag the heading is calm, not cheering.
+ */
+export function savedCopy(entry: { passed: boolean; bristolType?: BristolType | null }, redFlag: boolean): SavedCopy {
+  const heading = redFlag ? 'Logged.' : 'Nice one!';
+  const t = entry.bristolType;
+  // "Nothing passed" has no type: null from the database, or not set at all.
+  if (!entry.passed || t === null || t === undefined) {
+    return { heading, message: 'Trying still counts, so thanks for logging it.' };
+  }
+  // One rule for zones, from lib/bristol.ts (review fix A), never repeated here.
+  return { heading, message: ZONE_MESSAGE[zoneOf(t)](t) };
+}

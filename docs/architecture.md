@@ -38,7 +38,8 @@ Loobly is a **local-first** Android app. Everything works offline; nothing leave
 - The native splash stays up until fonts load and `initDatabase()` (key, settings, migrations) finishes.
 - Encryption: a 256-bit key is made on first launch and kept in expo-secure-store. SQLCipher needs a development build (not Expo Go or web); until then development runs unencrypted with fake data only, and a release build refuses to start without encryption.
 - IDs are UUIDs, timestamps ISO 8601 UTC
-- Undo = soft delete (`deleted_at`); every query filters deleted rows
+- Undo = soft delete (`deleted_at`); every count, list and insight filters deleted rows. The one exception is `getStool(id)`, which also returns an undone entry (marked `deleted`) so Undo can pre-fill the form with it.
+- Route parameters are read with `oneParam()` (`lib/params.ts`): a missing, empty or repeated parameter becomes `null`, and the screen handles that on purpose.
 
 ## Key decisions
 
