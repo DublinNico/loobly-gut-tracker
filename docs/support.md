@@ -1,6 +1,6 @@
 # Loobly support playbook
 
-How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–3b, as of 2026-12-26). Planned features are listed under [To write later](#to-write-later).
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–4, as of 2026-12-26). Planned features are listed under [To write later](#to-write-later).
 
 The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
 
@@ -25,21 +25,22 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ## Problems (features that exist today)
 
 ### "I logged it by mistake."
-- **Likely cause:** the entry was saved. Undo is only offered on the Saved screen, as "Logged by mistake? Undo" (`app/saved.tsx`). Once you leave Saved (CONTINUE or Back), no screen can edit or delete entries yet. That comes with the Today timeline (Stage 4).
+- **Likely cause:** the entry was saved. Right after saving, the Saved screen offers "Logged by mistake? Undo" (`app/saved.tsx`). After that, today's entries are on the Today tab with **Edit** and **Delete** (`app/(tabs)/index.tsx`, Stage 4).
 - **Fix:**
-  1. If you're still on the Saved screen, tap **Logged by mistake? Undo**.
-  2. The form opens again with the same choices. Change them and tap **SAVE**, or tap **X** and then **Discard** to remove the entry completely.
-  3. If you've already left the Saved screen, there's no way to remove it in the app today. Editing and deleting past entries is coming in a later update.
+  1. If you're still on the Saved screen, tap **Logged by mistake? Undo**. The form opens again with the same choices: change them and tap **SAVE**, or tap **X** and then **Discard**.
+  2. Otherwise, open **Today**, find the entry and tap **Edit** (change it and tap **SAVE**) or **Delete** (then **Delete** again to confirm).
+  3. Only today's entries are listed. An entry from an earlier day can't be changed in the app yet; that comes with a later history screen.
 - **Tier:** 1
 
 ### "An entry disappeared."
 - **Likely cause:** one of these.
   - **Undo was tapped on Saved.** The entry is hidden, not deleted: the row stays on the phone with `deleted_at` set (`db/queries.ts` `softDeleteStool`). If they then tapped **Discard** on the pre-filled form, it stays hidden.
   - **The app was reinstalled, or its storage was cleared** in Android Settings. That creates a new, empty database, and the old encryption key is gone too (`db/key.ts`).
-  - **No screen lists entries yet.** The Today tab is still a temporary preview, so a user may simply not find the entry anywhere.
+  - **It was deleted on Today** (Delete, then Delete again). Hidden the same way as Undo; the row stays on the phone.
+  - **It's from an earlier day.** Today only lists the current day's entries (the phone's own date), so yesterday's entries aren't shown anywhere yet.
 - **Fix:**
   1. Ask whether they tapped Undo, reinstalled the app or cleared its storage. Don't ask what the entry was.
-  2. After Undo: there's no restore button today. The entry is still on the phone, but the app can't bring it back yet. They can log it again.
+  2. After Undo or Delete: there's no restore button today. The entry is still on the phone, but the app can't bring it back yet. They can log it again.
   3. After a reinstall or cleared storage: there's no fix. The data was only on that phone.
 - **Tier:** 2 (to work out which case it is). Tier 3 if several people report it after an update.
 
@@ -106,6 +107,11 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   2. **Discard** closes it without saving.
 - **Tier:** 1
 
+### "It says This entry was deleted, so it can't be changed."
+- **Likely cause:** they tapped **Edit** on an entry that was deleted or undone meanwhile (for example in another screen still open). `updateStool` never changes an undone entry (`db/queries.ts`).
+- **Fix:** close the form with **X**. The entry is gone from Today; if it should be there, log it again.
+- **Tier:** 1
+
 ### "I'm stuck on the Saved screen and CONTINUE does nothing."
 - **Likely cause:** a known rare timing problem. Tapping X or Back at the exact moment SAVE is working can leave the Saved screen with nothing behind it (found in the PR #42 review; not fixed yet).
 - **Fix:**
@@ -149,7 +155,7 @@ For a release that makes the app fail to open (failed migration), loses or hides
 ## To write later
 
 Add a section for each of these when its stage is built:
-- Today timeline: editing and deleting past entries (Stage 4)
+- Editing entries from earlier days (a history screen)
 - 5-second Undo toast on quick logs
 - Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Meals and food tags

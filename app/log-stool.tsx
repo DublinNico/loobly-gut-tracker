@@ -11,6 +11,9 @@
 // Route params:
 //   undoneId=<id>  Opened by Undo on the Saved screen: pre-fill the form with
 //                  that (already soft-deleted) entry, so a mistake is quick to fix.
+//   editId=<id>    Opened by Edit on the Today timeline (Stage 4): load that LIVE
+//                  entry, and SAVE updates it (same time) and goes back to
+//                  Today, without the Saved screen.
 //
 // Leaving with unsaved choices (X, Android Back, closing the tab on web)
 // asks "Discard this log?" first. An untouched form closes straight away.
@@ -28,7 +31,7 @@ import { BristolOption } from '@/components/BristolOption';
 import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { getStool, insertStool } from '@/db/db';
+import { getLiveStool, getStool, insertStool, updateStool } from '@/db/db';
 import { BRISTOL_TYPES } from '@/lib/bristol';
 import { oneParam } from '@/lib/params';
 import {
@@ -36,6 +39,8 @@ import {
   hasRedFlag,
   hasUnsavedChoices,
   leaveDecision,
+  sameForm,
+  SYMPTOM_LABEL,
   toNewStool,
   type StoolForm,
   type StoolSymptoms,
@@ -44,18 +49,25 @@ import { colors, spacing, touchTarget, type Tone } from '@/theme';
 
 /** The symptom chips, in screen order. Blood and Black use the warning tone. */
 const SYMPTOM_CHIPS: readonly { key: keyof StoolSymptoms; label: string; tone: Tone }[] = [
-  { key: 'urgency', label: 'Urgent', tone: 'berry' },
-  { key: 'straining', label: 'Straining', tone: 'berry' },
-  { key: 'pain', label: 'Pain', tone: 'berry' },
-  { key: 'mucus', label: 'Mucus', tone: 'berry' },
-  { key: 'blood', label: 'Blood', tone: 'brick' },
-  { key: 'black', label: 'Black', tone: 'brick' },
+  { key: 'urgency', label: SYMPTOM_LABEL.urgency, tone: 'berry' },
+  { key: 'straining', label: SYMPTOM_LABEL.straining, tone: 'berry' },
+  { key: 'pain', label: SYMPTOM_LABEL.pain, tone: 'berry' },
+  { key: 'mucus', label: SYMPTOM_LABEL.mucus, tone: 'berry' },
+  { key: 'blood', label: SYMPTOM_LABEL.blood, tone: 'brick' },
+  { key: 'black', label: SYMPTOM_LABEL.black, tone: 'brick' },
 ];
 
 export default function LogStoolScreen() {
   const db = useSQLiteContext();
   // oneParam: a missing, empty or repeated parameter becomes null (review fix B).
-  const undoneId = oneParam(useLocalSearchParams<{ undoneId?: string | string[] }>().undoneId);
+  const params = useLocalSearchParams<{ undoneId?: string | string[]; editId?: string | string[] }>();
+  const undoneId = oneParam(params.undoneId);
+  const editId = oneParam(params.editId);
+  // Edit mode: the entry as it was loaded ('loading' until then, 'missing' if
+  // it was undone or never existed). SAVE stays off until it's 'ready'.
+  const [edit, setEdit] = useState<{ status: 'loading' } | { status: 'ready'; original: StoolForm } | { status: 'missing' }>(
+    { status: 'loading' },
+  );
 
   // The form: which type is picked and which symptoms are ticked.
   const [form, setForm] = useState<StoolForm>(EMPTY_STOOL_FORM);
@@ -84,8 +96,12 @@ export default function LogStoolScreen() {
   // True once the save has finished, just before going to Saved.
   const [saved, setSaved] = useState(false);
   // What X / Back should do right now (rules and reasons in lib/stool.ts).
+  // Editing: "unsaved" means changed from the loaded entry. New log: anything picked.
+  const unsavedChoices = editId
+    ? edit.status === 'ready' && !sameForm(form, edit.original)
+    : hasUnsavedChoices(form);
   const decision = leaveDecision({
-    unsavedChoices: hasUnsavedChoices(form),
+    unsavedChoices,
     prefilled,
     saving,
     saved,
@@ -137,6 +153,29 @@ export default function LogStoolScreen() {
     };
   }, [db, undoneId]);
 
+  // Edit: load the LIVE entry once, when opened with ?editId=.
+  useEffect(() => {
+    if (!editId) return;
+    let cancelled = false;
+    getLiveStool(db, editId)
+      .then((entry) => {
+        if (cancelled) return;
+        if (!entry) {
+          setEdit({ status: 'missing' });
+          return;
+        }
+        const original = { bristolType: entry.bristolType, symptoms: entry.symptoms };
+        setForm(original);
+        setEdit({ status: 'ready', original });
+      })
+      .catch(() => {
+        if (!cancelled) setEdit({ status: 'missing' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, editId]);
+
   /** Every user change goes through here, so the pre-fill knows to stay out. */
   function changeForm(update: (f: StoolForm) => StoolForm) {
     touchedRef.current = true;
@@ -156,6 +195,20 @@ export default function LogStoolScreen() {
     setError(null);
     try {
       const entry = toNewStool(form, passed, new Date()); // 2. form -> entry (pure)
+      if (editId) {
+        // Edit: change the entry in place (its time stays), then back to Today.
+        if (!(await updateStool(db, editId, entry))) {
+          // Deleted meanwhile (e.g. on another screen): trying again can't help.
+          savingRef.current = false;
+          setSaving(false);
+          setEdit({ status: 'missing' });
+          return;
+        }
+        setSaved(true);
+        disablePrevention();
+        router.back();
+        return;
+      }
       const id = await insertStool(db, entry); // 3. write it
       // 4. Saved: switch the guard off NOW, so the move to Saved isn't
       //    blocked (setSaved only takes effect on the next render, which may
@@ -175,7 +228,9 @@ export default function LogStoolScreen() {
     }
   }
 
-  const canSave = form.bristolType !== null && !saving;
+  // In edit mode, nothing can be saved until the entry has loaded.
+  const editBlocked = editId !== null && edit.status !== 'ready';
+  const canSave = form.bristolType !== null && !saving && !editBlocked;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -194,8 +249,11 @@ export default function LogStoolScreen() {
 
       <ScrollView contentContainerStyle={styles.content}>
         <AppText weight="black" style={styles.title} accessibilityRole="header">
-          What did it look like?
+          {editId ? 'Change this entry' : 'What did it look like?'}
         </AppText>
+        {editId && edit.status === 'missing' ? (
+          <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
+        ) : null}
 
         {/* Group 1: the Bristol scale, a radio group (pick one). */}
         <View accessibilityRole="radiogroup" style={styles.group}>
@@ -240,7 +298,7 @@ export default function LogStoolScreen() {
             label="TRIED, NOTHING PASSED"
             variant="outline"
             onPress={() => save(false)}
-            disabled={saving}
+            disabled={saving || editBlocked}
             style={styles.buttonWide}
           />
           <ChunkyButton

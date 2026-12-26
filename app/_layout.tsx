@@ -96,6 +96,8 @@ function AppShell() {
         {/* gestureEnabled: false = no swipe-down to dismiss on iOS, so the
             user leaves Saved on purpose (CONTINUE or Undo). */}
         <Stack.Screen name="saved" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
+        {/* Development only (it redirects home in a release build). */}
+        <Stack.Screen name="gallery" options={{ title: 'Component gallery' }} />
       </Stack>
     </ThemeProvider>
   );

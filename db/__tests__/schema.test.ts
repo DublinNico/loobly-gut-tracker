@@ -17,7 +17,16 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { MIGRATIONS } from '@/db/migrations';
-import { LOCAL_DAY_SQL, SQL, stoolFromRow, stoolInsertParams, type StoolRow } from '@/db/queries';
+import {
+  LOCAL_DAY_SQL,
+  SQL,
+  stoolFromRow,
+  stoolInsertParams,
+  stoolUpdateParams,
+  timelineFromRow,
+  type StoolRow,
+  type TimelineRow,
+} from '@/db/queries';
 import { localDay } from '@/lib/localDay';
 import { pendingMigrations } from '@/lib/migrate';
 import { makeSeedStools } from '@/lib/seedStools';
@@ -310,5 +319,77 @@ describe('EN-05 local day in SQL', () => {
 
     db.prepare(SQL.softDeleteStool).run(NOW.toISOString(), NOW.toISOString(), 'late');
     expect(last()).toBe('2026-12-20');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Stage 4: Today timeline, edit and delete
+// ---------------------------------------------------------------------------
+
+describe('Today timeline queries', () => {
+  // The range dayRange() gives for local 2026-12-26.
+  const RANGE = ['2026-12-25T10:00:00.000Z', '2026-12-27T12:00:00.000Z', '2026-12-26'] as const;
+  const list = (db: DatabaseSync) =>
+    (db.prepare(SQL.listStoolsForDay).all(...RANGE) as TimelineRow[]).map(timelineFromRow);
+
+  it('TC-FR12-01 lists only live entries on that LOCAL day, newest first', () => {
+    const db = migratedDb();
+    insertAt(db, 'morning', '2026-12-26T08:00:00.000Z', 0);
+    insertAt(db, 'evening', '2026-12-26T20:00:00.000Z', 0);
+    insertAt(db, 'yesterday', '2026-12-25T23:59:00.000Z', 0);
+    insertAt(db, 'nz', '2026-12-26T10:30:00.000Z', 780); // 23:30 local on the 26th
+    insertAt(db, 'nz-next', '2026-12-26T11:30:00.000Z', 780); // 00:30 local on the 27th
+    insertAt(db, 'undone', '2026-12-26T09:00:00.000Z', 0);
+    db.prepare(SQL.softDeleteStool).run(NOW.toISOString(), NOW.toISOString(), 'undone');
+
+    const entries = list(db);
+    expect(entries.map((e) => e.id)).toEqual(['evening', 'nz', 'morning']);
+    expect(entries[1]).toMatchObject({ loggedAt: '2026-12-26T10:30:00.000Z', offsetMin: 780, passed: true });
+  });
+
+  it('TC-FR12-01 an empty day lists nothing', () => {
+    expect(list(migratedDb())).toEqual([]);
+  });
+
+  it('TC-FR06-03 update changes the choices but keeps the time and offset', () => {
+    const db = migratedDb();
+    insertAt(db, 'a', '2026-12-26T08:00:00.000Z', 60);
+    const changes = db
+      .prepare(SQL.updateStool)
+      .run(
+        ...stoolUpdateParams(
+          'a',
+          { passed: true, bristolType: 6, loggedAt: new Date('2030-01-01'), symptoms: { ...NO_SYMPTOMS, urgency: true } },
+          new Date('2026-12-26T12:00:00.000Z'),
+        ),
+      ).changes;
+    expect(Number(changes)).toBe(1);
+    const row = db.prepare('SELECT * FROM stool_log').get();
+    expect(row).toMatchObject({
+      logged_at: '2026-12-26T08:00:00.000Z',
+      utc_offset_min: 60,
+      bristol_type: 6,
+      urgency: 1,
+      updated_at: '2026-12-26T12:00:00.000Z',
+      deleted_at: null,
+    });
+  });
+
+  it('TC-FR06-03 update can switch to "Tried, nothing passed" (type cleared, rules kept)', () => {
+    const db = migratedDb();
+    insertAt(db, 'a', '2026-12-26T08:00:00.000Z', 0);
+    db.prepare(SQL.updateStool).run(...stoolUpdateParams('a', { passed: false, loggedAt: NOW, symptoms: NO_SYMPTOMS }, NOW));
+    expect(db.prepare('SELECT passed, bristol_type FROM stool_log').get()).toEqual({ passed: 0, bristol_type: null });
+  });
+
+  it('TC-FR06-03 an undone entry is never changed', () => {
+    const db = migratedDb();
+    insertAt(db, 'a', '2026-12-26T08:00:00.000Z', 0);
+    db.prepare(SQL.softDeleteStool).run(NOW.toISOString(), NOW.toISOString(), 'a');
+    const r = db
+      .prepare(SQL.updateStool)
+      .run(...stoolUpdateParams('a', { passed: true, bristolType: 7, loggedAt: NOW, symptoms: NO_SYMPTOMS }, NOW));
+    expect(Number(r.changes)).toBe(0);
+    expect(db.prepare('SELECT bristol_type FROM stool_log').get()).toEqual({ bristol_type: 4 });
   });
 });

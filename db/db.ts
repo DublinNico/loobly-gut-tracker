@@ -13,9 +13,20 @@ import { Platform } from 'react-native';
 
 import { DB_KEY_PATTERN, getOrCreateDbKey } from '@/db/key';
 import { MIGRATIONS } from '@/db/migrations';
-import { SQL, stoolFromRow, stoolInsertParams, type SavedStool, type StoolRow } from '@/db/queries';
+import {
+  SQL,
+  stoolFromRow,
+  stoolInsertParams,
+  stoolUpdateParams,
+  timelineFromRow,
+  type SavedStool,
+  type StoolRow,
+  type TimelineRow,
+  type TimelineStool,
+} from '@/db/queries';
 import { pendingMigrations } from '@/lib/migrate';
 import type { NewStool } from '@/lib/stool';
+import type { DayRange } from '@/lib/today';
 
 /** The database file name on the phone. */
 export const DB_NAME = 'loobly.db';
@@ -119,4 +130,20 @@ export async function getLiveStool(db: SQLiteDatabase, id: string): Promise<Save
 export async function getStool(db: SQLiteDatabase, id: string): Promise<SavedStool | null> {
   const row = await db.getFirstAsync<StoolRow>(SQL.getStool, [id]);
   return row ? stoolFromRow(row) : null;
+}
+
+/** Today's timeline: the live entries on one local day, newest first (Stage 4). */
+export async function listStoolsForDay(db: SQLiteDatabase, range: DayRange): Promise<TimelineStool[]> {
+  const rows = await db.getAllAsync<TimelineRow>(SQL.listStoolsForDay, [range.fromIso, range.toIso, range.day]);
+  return rows.map(timelineFromRow);
+}
+
+/**
+ * Edit: saves new choices for a LIVE entry (its time stays the same).
+ * Returns false if nothing changed in the database because the entry was
+ * undone or deleted meanwhile, so the screen can say so.
+ */
+export async function updateStool(db: SQLiteDatabase, id: string, input: NewStool): Promise<boolean> {
+  const result = await db.runAsync(SQL.updateStool, stoolUpdateParams(id, input, new Date()));
+  return result.changes > 0;
 }

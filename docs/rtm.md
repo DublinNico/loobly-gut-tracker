@@ -109,7 +109,11 @@ Rules: [`docs/data-model.md`](data-model.md). Meal and heartburn tables don't ex
 | 1. Undo soft-deletes the entry (row kept, hidden from counts) and reopens Log stool pre-filled; a second tap does nothing; a late pre-fill never overwrites the user's taps; once Undo starts, CONTINUE is disabled and Back is held until it finishes; a failed Undo stays on Saved with its error; the pre-fill only copies an undone entry (never a live one, so no duplicates) | TC-FR06-01 | Automated | `tests/integration/log-stool.test.tsx`, `db/__tests__/schema.test.ts` | ✅ CI |
 | 1. On the phone: Undo from Saved, count goes back down, form shows the same choices | TC-FR06-02 | Manual | Phone: Database card count before/after | ✅ 2026-12-24 |
 
-Scenario 1's "XP or streak removed" is traced when streaks and XP exist. Scenario 2 (edit from the Today timeline) comes with the timeline. The 5-second Undo toast comes with the first quick log (+ Water).
+| 2. Edit from the Today timeline: the form loads that live entry; SAVE updates it in place (same time and offset, no new row) and goes back to Today without the Saved screen; switching to "nothing passed" clears the type; closing unchanged leaves straight away, after a change it asks; an undone or unknown entry can't be edited, also if it's undone while the form is open (EP: live / undone / unknown; ST: loading → ready / missing) | TC-FR06-03 | Automated | `tests/integration/today.test.tsx`, `db/__tests__/schema.test.ts`, `lib/__tests__/today.test.ts` | ✅ CI |
+| Delete from the Today timeline: "Delete this entry?" → Keep it changes nothing; Delete soft-deletes (row kept) and the entry leaves the list | TC-FR06-04 | Automated | `tests/integration/today.test.tsx` | ✅ CI |
+| 2. On the phone: log, edit to Type 6, delete; the Database card count follows | TC-FR06-05 | Manual | Phone (Today, then Gallery) | ✅ 2026-12-26 |
+
+Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-second Undo toast comes with the first quick log (+ Water).
 
 ## FR-17 — Red-flag GP cards (#21, in progress)
 
@@ -118,7 +122,21 @@ Scenario 1's "XP or streak removed" is traced when streaks and XP exist. Scenari
 | 1. Blood or black stool → "Worth a chat with your GP" card on Saved, calm heading (DT: blood × black); the card still shows if reading the entry back fails (Log stool passes the red flag along), and Gus never cheers while the result is unknown | TC-FR17-01 | Automated | `lib/__tests__/stool.test.ts`, `components/__tests__/GpCard.test.tsx`, `tests/integration/log-stool.test.tsx` | ✅ CI |
 | 1. On the phone: tick Blood, save, card shows, no cheering Gus, no sound | TC-FR17-02 | Manual | Phone | ✅ 2026-12-24 |
 
+Today also shows the GP card while any of today's entries has blood or black (so it still shows after an edit adds one): covered by TC-FR17-01 in `tests/integration/today.test.tsx`.
+
 Scenarios 2 (diarrhoea 3 days) and 3 (heartburn 3+ weeks) come with Today's and Insights' pattern checks.
+
+---
+
+## FR-12 — Today dashboard (#16, in progress)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| 1. Today opens first and shows Gus with a full sentence from today's count, LOG A STOOL, and today's live entries on the LOCAL day, newest first (EP: none / some / undone / other days / other time zone; BVA: midnight); a failed read offers Try again | TC-FR12-01 | Automated | `tests/integration/today.test.tsx`, `lib/__tests__/today.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
+| 2. Log something, come back: the list and sentence are updated (reload on focus) | TC-FR12-02 | Manual | Phone | ✅ 2026-12-26 |
+| Layout: tab bar stays pinned, list scrolls, no overflow at 412×892 and 360×780; Accessibility Scanner clean; TalkBack reads each row and its Edit/Delete as one sentence | TC-FR12-03 | Manual | Phone (Accessibility Scanner, TalkBack) | ✅ 2026-12-26 (layout); Scanner and TalkBack need a development build |
+
+Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13 and FR-05.
 
 ---
 
@@ -126,4 +144,4 @@ Scenarios 2 (diarrhoea 3 days) and 3 (heartburn 3+ weeks) come with Today's and 
 
 Other tests that support the components but don't map to an acceptance scenario on their own (e.g. Card, Chip, Mascot, ProgressBar rendering and accessibility, `progressFraction` clamping) run in CI without an ID. Give them one when a story's scenario depends on them.
 
-Next up: **Stage 4: Today timeline** (FR-06 Scenario 2), after the Stage 3b phone test.
+Next up: **Stage 5** (to be confirmed in its briefing).

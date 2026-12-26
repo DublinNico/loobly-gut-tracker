@@ -1,192 +1,164 @@
 // =============================================================================
-// app/(tabs)/index.tsx — Today tab (TEMPORARY: component gallery)
+// app/(tabs)/index.tsx: the Today tab, the app's home (Stage 4: FR-12 #16
+// first part, FR-06 #10 Scenario 2)
 // -----------------------------------------------------------------------------
-// Stage 1 (issue #2) needs a demo screen that shows every component variant
-// in Nunito, so we can test them on a real phone. The real Today dashboard
-// replaces this whole file in Stage 4.
+// Layout, top to bottom (all inside the ScrollView; the tab bar stays pinned):
+//   Gus + "Today" + a full sentence about today's logs
+//   LOG A STOOL          <- the screen's one solid (primary) button
+//   GP card              <- only if an entry today has blood or black
+//   Today's log          <- the timeline: Edit / Delete on each entry
 //
-// Note: this gallery breaks the "one primary button per screen" rule on
-// purpose, because its job is to show every variant side by side.
+// Only what exists is shown: Meal, Heartburn, Mood and Water buttons, streak,
+// XP and daily goals join in their own stages (no "coming soon" buttons).
+//
+// The list reloads every time Today comes into view (useFocusEffect), so an
+// entry logged, edited or undone elsewhere shows straight away.
 // =============================================================================
 
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { Card } from '@/components/Card';
-import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
-import { DatabaseStatus } from '@/components/gallery/DatabaseStatus';
-import { GalleryGoal, GallerySection } from '@/components/gallery/GalleryParts';
-import { Mascot, type MascotMood } from '@/components/Mascot';
-import { spacing, type ButtonVariant, type Tone } from '@/theme';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { GpCard } from '@/components/GpCard';
+import { Mascot } from '@/components/Mascot';
+import { TimelineItem } from '@/components/TimelineItem';
+import { listStoolsForDay, softDeleteStool } from '@/db/db';
+import type { TimelineStool } from '@/db/queries';
+import { hasRedFlag } from '@/lib/stool';
+import { dayRange, todayGreeting } from '@/lib/today';
+import { colors, spacing } from '@/theme';
 
-// Data for the gallery. Keeping it in arrays means the JSX below can loop
-// over them with .map() instead of repeating the same lines.
-const VARIANTS: ButtonVariant[] = ['olive', 'oliveLight', 'terracotta', 'teal', 'berry', 'mustard', 'outline'];
-const TONES: Tone[] = ['olive', 'terracotta', 'teal', 'berry', 'mustard'];
-const MOODS: MascotMood[] = ['happy', 'waving', 'cheering', 'thinking'];
-const SYMPTOMS = ['Urgent', 'Straining', 'Pain', 'Felt complete', 'Blood', 'Mucus'];
+/** The list: still loading, loaded, or the read failed. */
+type ListState = { status: 'loading' } | { status: 'loaded'; entries: TimelineStool[] } | { status: 'failed' };
 
 export default function TodayScreen() {
-  // Which chips are switched on. A Set holds each label at most once and can
-  // check "is this one on?" quickly (O(1)). Starts with one chip selected.
-  const [selected, setSelected] = useState<Set<string>>(new Set(['Felt complete']));
-  // How many times "+ Water" was tapped, to show a button doing something.
-  const [glasses, setGlasses] = useState(0);
+  const db = useSQLiteContext();
+  const [list, setList] = useState<ListState>({ status: 'loading' });
+  // The entry waiting for "Delete this entry?", or null when the dialog is closed.
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Instant guard against a double tap (state only updates on the next render).
+  const deletingRef = useRef(false);
 
-  // Switch one chip on or off. React state must not be changed in place, so
-  // we copy the Set, change the copy, and hand the copy back to React.
-  function toggleChip(label: string, next: boolean) {
-    setSelected((previous) => {
-      const copy = new Set(previous);
-      if (next) copy.add(label);
-      else copy.delete(label);
-      return copy;
-    });
+  /** Reads today's entries. Today = the phone's local day right now. */
+  const load = useCallback(async () => {
+    try {
+      const entries = await listStoolsForDay(db, dayRange(new Date()));
+      setList({ status: 'loaded', entries });
+    } catch {
+      setList({ status: 'failed' });
+    }
+  }, [db]);
+
+  // Every time Today comes into view: after a log, an edit or an Undo.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  /** "Delete": soft delete (the row is kept, hidden everywhere), then reload. */
+  async function confirmDelete() {
+    const id = pendingDelete;
+    setPendingDelete(null);
+    if (!id || deletingRef.current) return;
+    deletingRef.current = true;
+    setDeleting(true);
+    setError(null);
+    try {
+      await softDeleteStool(db, id);
+      await load();
+    } catch {
+      setError("Couldn't delete. Please try again.");
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
+    }
   }
+
+  const entries = list.status === 'loaded' ? list.entries : [];
+  const showGpCard = entries.some((e) => hasRedFlag(e.symptoms));
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* Only the content scrolls; the tab bar below stays pinned. */}
       <ScrollView contentContainerStyle={styles.content}>
-        {/* ---- Gus and title ---- */}
+        {/* Group 1: Gus and today's summary. */}
         <View style={styles.hero}>
           <Mascot mood="happy" size={72} />
           <View style={styles.heroText}>
-            <AppText weight="black" style={styles.title}>
-              Component gallery
+            <AppText weight="black" style={styles.title} accessibilityRole="header">
+              Today
             </AppText>
-            <AppText color="muted">
-              Stage 1 preview. The real Today screen arrives in Stage 4.
-            </AppText>
+            {list.status === 'loaded' ? <AppText color="muted">{todayGreeting(entries.length)}</AppText> : null}
           </View>
         </View>
 
-        {/* ---- Database (Stage 2 check): ready, version, count, seed button ---- */}
-        <GallerySection title="Database">
-          <DatabaseStatus />
-        </GallerySection>
+        {/* Group 2: the main action. */}
+        <ChunkyButton label="LOG A STOOL" size="lg" onPress={() => router.push('/log-stool')} />
 
-        {/* ---- Buttons: every colour variant ---- */}
-        <GallerySection title="Buttons">
-          <ChunkyButton label="Save" size="lg" onPress={() => {}} />
-          {VARIANTS.map((variant) => (
-            <ChunkyButton key={variant} label={variant} variant={variant} onPress={() => {}} />
-          ))}
-          <ChunkyButton label="Disabled" disabled onPress={() => {}} />
-          <ChunkyButton
-            label="A much longer label that has to wrap onto a second line"
-            variant="outline"
-            onPress={() => {}}
-          />
-        </GallerySection>
+        {showGpCard ? <GpCard /> : null}
 
-        {/* ---- Buttons with icons, in rows like the Today wireframe ---- */}
-        <GallerySection title="Buttons with icons">
-          <View style={styles.row}>
-            <ChunkyButton
-              label="Stool"
-              variant="oliveLight"
-              icon={{ ios: 'plus.circle', android: 'add_circle', web: 'add_circle' }}
-              onPress={() => {}}
-              style={styles.flex}
-            />
-            <ChunkyButton
-              label="Meal"
-              variant="terracotta"
-              icon={{ ios: 'fork.knife', android: 'restaurant', web: 'restaurant' }}
-              onPress={() => {}}
-              style={styles.flex}
-            />
-          </View>
-          <View style={styles.row}>
-            <ChunkyButton
-              label="Heartburn"
-              variant="mustard"
-              icon={{ ios: 'flame', android: 'local_fire_department', web: 'local_fire_department' }}
-              onPress={() => {}}
-              style={styles.flex}
-            />
-            <ChunkyButton
-              label="Mood"
-              variant="berry"
-              icon={{ ios: 'face.smiling', android: 'mood', web: 'mood' }}
-              onPress={() => {}}
-              style={styles.flex}
-            />
-          </View>
-          <ChunkyButton
-            label={`+ Water (${glasses} tapped)`}
-            variant="teal"
-            icon={{ ios: 'drop', android: 'water_drop', web: 'water_drop' }}
-            onPress={() => setGlasses((n) => n + 1)}
-          />
-        </GallerySection>
-
-        {/* ---- Chips: tap to switch on and off ---- */}
-        <GallerySection title="Chips">
-          <View style={styles.wrap}>
-            {SYMPTOMS.map((label) => (
-              <Chip
-                key={label}
-                label={label}
-                selected={selected.has(label)}
-                onToggle={(next) => toggleChip(label, next)}
-                tone="berry"
-              />
-            ))}
-          </View>
-          <AppText color="muted">Every tone, selected:</AppText>
-          <View style={styles.wrap}>
-            {TONES.map((tone) => (
-              <Chip key={tone} label={tone} selected tone={tone} onToggle={() => {}} />
-            ))}
-          </View>
-        </GallerySection>
-
-        {/* ---- Card holding progress bars, like "Daily goals" ---- */}
-        <GallerySection title="Card with progress bars">
-          <Card>
-            <AppText weight="extraBold" style={styles.cardTitle}>
-              Daily goals
+        {/* Group 3: today's timeline. */}
+        <View style={styles.group}>
+          <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+            Today&apos;s log
+          </AppText>
+          {error ? (
+            <AppText color="brickText" accessibilityLiveRegion="polite">
+              {error}
             </AppText>
-            <GalleryGoal label="Log a stool" value={1} max={1} unit="" color="oliveLight" />
-            <GalleryGoal label="Log 3 meals" value={2} max={3} unit="" color="terracotta" />
-            <GalleryGoal label="Drink 2L water" value={1.2} max={2} unit="L" color="teal" />
-            <GalleryGoal label="Mood check-in" value={0} max={1} unit="" color="berry" />
-          </Card>
-          <Card onPress={() => {}} accessibilityLabel="Tappable card example">
-            <AppText>This card is tappable: it dims while you hold it.</AppText>
-          </Card>
-        </GallerySection>
+          ) : null}
+          {list.status === 'failed' ? (
+            <>
+              <AppText color="brickText">Couldn&apos;t load today&apos;s log.</AppText>
+              <ChunkyButton label="Try again" variant="outline" onPress={load} />
+            </>
+          ) : null}
+          {list.status === 'loaded' && entries.length === 0 ? (
+            <AppText color="muted">Your entries for today will show here.</AppText>
+          ) : null}
+          {entries.map((entry) => (
+            <TimelineItem
+              key={entry.id}
+              entry={entry}
+              disabled={deleting}
+              onEdit={() => router.push({ pathname: '/log-stool', params: { editId: entry.id } })}
+              onDelete={() => setPendingDelete(entry.id)}
+            />
+          ))}
+        </View>
 
-        {/* ---- Every Gus mood ---- */}
-        <GallerySection title="Gus">
-          <View style={styles.wrap}>
-            {MOODS.map((mood) => (
-              <View key={mood} style={styles.gusItem}>
-                <Mascot mood={mood} size={84} />
-                <AppText color="muted">{mood}</AppText>
-              </View>
-            ))}
-          </View>
-        </GallerySection>
+        {/* Development builds only: the old component gallery and DB tools. */}
+        {__DEV__ ? (
+          <ChunkyButton label="Component gallery (dev only)" variant="outline" onPress={() => router.push('/gallery')} />
+        ) : null}
       </ScrollView>
+
+      <ConfirmDialog
+        visible={pendingDelete !== null}
+        title="Delete this entry?"
+        message="It will be removed from today and from your insights."
+        cancelLabel="Keep it"
+        confirmLabel="Delete"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
+  safe: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl },
   hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroText: { flex: 1, gap: spacing.xs },
-  title: { fontSize: 26 },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  flex: { flex: 1 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  cardTitle: { fontSize: 18 },
-  gusItem: { alignItems: 'center', gap: spacing.xs },
+  title: { fontSize: 28 },
+  subtitle: { fontSize: 18 },
+  group: { gap: spacing.sm },
 });

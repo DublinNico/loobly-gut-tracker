@@ -10,11 +10,37 @@ Read this at the start of every session.
 | 1 | Core components: ChunkyButton, Chip, Card, ProgressBar, Mascot (Gus) | ✅ Done (2026-12-23) |
 | 2 | Database: `db/schema.sql`, `db/db.ts`, splash waits for DB | ✅ Done (2026-12-24) |
 | 3 | Log stool + Saved screen + Undo (soft delete) + discard prompt | ✅ Done (2026-12-26) |
-| 3b | Data quality: local day + UTC offset, insight counting rules, profile history design (EN-05) | ⏳ Next |
-| 4 | Today timeline (edit/delete past entries) | ⏳ Next |
-| 5+ | Meals & heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
+| 3b | Data quality: local day + UTC offset, insight counting rules, profile history design (EN-05) | ✅ Done (2026-12-26) |
+| 4 | Today timeline (edit/delete past entries) | ✅ Done (2026-12-26) |
+| 5 | Next stage: confirmed in its briefing | ⏳ Next |
+| 6+ | Meals & heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
+
+## Stage 4 — Today timeline (done 2026-12-26, FR-12 #16 first part; FR-06 #10 Scenario 2)
+
+- Today (`app/(tabs)/index.tsx`) is the home screen: Gus with a full sentence from today's count, one solid LOG A STOOL, the GP card while any of today's entries has blood or black, and today's timeline (newest first).
+- `components/TimelineItem.tsx`: time, Bristol drawing, type and zone, symptoms, Edit and Delete (outline). TalkBack reads each row as one sentence; Edit/Delete name their entry.
+- Edit reuses Log stool with `?editId=` ("Change this entry"): SAVE runs `updateStool` (same time and offset, no new row) and goes back to Today without Saved. Unchanged form closes straight away; a changed one asks "Discard this log?". An undone or unknown entry can't be edited.
+- Delete: "Delete this entry?" (Keep it / Delete) → soft delete, list reloads.
+- `lib/today.ts`: `dayRange`, `timeLabel`, `entryText`, `todayGreeting`. `SYMPTOM_LABEL` and `sameForm` in `lib/stool.ts`.
+- `db/`: `listStoolsForDay` (UTC range + `LOCAL_DAY_SQL`, uses the index) and `updateStool` (`WHERE deleted_at IS NULL`).
+- Component gallery moved to `app/gallery.tsx` (development only; a release build redirects home).
+- Tests: 376 (was 344). Phone test ✅ (log, edit, delete, GP card, scrolling).
+
+**Decisions**
+- Only working buttons on Today: Meal, Heartburn, Mood and Water join in their own stages.
+- No editing of the time (no backdating) for now.
+- Delete uses a confirm dialog; the 5-second Undo toast still comes with + Water.
+- Today lists only the current local day; earlier days need a history screen.
+
+**Left over**
+- Accessibility Scanner and TalkBack pass on a development build (TC-FR12-03).
+- Possible tidy-up: compact rows with a tap menu instead of two buttons per entry, if the list feels heavy with many entries.
+- Streak, XP, water and daily goals (rest of FR-12) with FR-13 and FR-05.
+- Still open: `app.json` `allowBackup` before release, support email, Dependabot alerts.
+
+**Next:** Stage 5, confirmed in its briefing.
 
 ## Stage 3b — Data quality (done 2026-12-26, EN-05)
 
