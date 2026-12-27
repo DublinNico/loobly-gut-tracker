@@ -1,6 +1,6 @@
 # Loobly support playbook
 
-How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–4, as of 2026-12-26). Planned features are listed under [To write later](#to-write-later).
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–5, as of 2026-12-27). Planned features are listed under [To write later](#to-write-later).
 
 The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
 
@@ -69,11 +69,16 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   3. Encrypted backup and restore is planned for a later update. Don't promise a date.
 - **Tier:** 1. See [Known risks](#known-risks-no-reports-yet): on a new phone the app may also fail to open.
 
-### "SAVE is greyed out."
-- **Likely cause:** no stool type is picked yet. SAVE only works once one of the 7 types is chosen (`app/log-stool.tsx`).
+### "SAVE is greyed out." / "SAVE MEAL is greyed out."
+- **Likely cause:** on Log stool, no stool type is picked yet (`app/log-stool.tsx`). On Log meal, no meal type is picked yet: Breakfast, Lunch, Dinner or Snack (`app/log-meal.tsx`). Tags and the description alone aren't enough.
 - **Fix:**
-  1. Tap the type that matches best.
-  2. If nothing came out, tap **TRIED, NOTHING PASSED** instead.
+  1. Log stool: tap the type that matches best, or **TRIED, NOTHING PASSED** if nothing came out.
+  2. Log meal: tap the meal type at the top.
+- **Tier:** 1
+
+### "I can't find the food I ate in the tags."
+- **Likely cause:** the tags are fixed groups (dairy, spicy, fried/fatty…), not individual foods (`MEAL_TAGS` in `lib/meal.ts`).
+- **Fix:** tick the groups that fit, and type the food in **Describe it (optional)**. There's no way to add your own tag yet.
 - **Tier:** 1
 
 ### "It says Couldn't save. Please try again." / "Couldn't undo. Please try again."
@@ -158,7 +163,7 @@ Add a section for each of these when its stage is built:
 - Editing entries from earlier days (a history screen)
 - 5-second Undo toast on quick logs
 - Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
-- Meals and food tags
+- Meal favourites (Stage 5b) and hiding tags by diet (onboarding)
 - Heartburn, "No heartburn" and the chest-pain warning
 - Check-in and water
 - Streaks, XP, daily goals and badges

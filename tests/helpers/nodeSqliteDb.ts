@@ -45,6 +45,17 @@ export function createTestDb(): TestDb {
     async execAsync(sql: string) {
       raw.exec(sql);
     },
+    // Like expo-sqlite: all or nothing. A failure rolls everything back.
+    async withTransactionAsync(task: () => Promise<void>) {
+      raw.exec('BEGIN');
+      try {
+        await task();
+        raw.exec('COMMIT');
+      } catch (e) {
+        raw.exec('ROLLBACK');
+        throw e;
+      }
+    },
   };
   // Only the methods above exist; anything else would fail loudly in a test.
   return { asExpo: adapter as unknown as SQLiteDatabase, raw };

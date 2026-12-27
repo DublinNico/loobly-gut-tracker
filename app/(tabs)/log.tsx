@@ -1,8 +1,9 @@
 // =============================================================================
 // app/(tabs)/log.tsx: the Log tab
 // -----------------------------------------------------------------------------
-// Stage 3 has one log type, so one button. Meals, heartburn, check-in and
-// drinks join here in their own stages (no disabled "coming soon" clutter).
+// One button per log type that exists. Heartburn, check-in and drinks join
+// here in their own stages (no disabled "coming soon" clutter).
+// LOG A STOOL is the one solid button; the others are outline (CLAUDE.md).
 // =============================================================================
 
 import { router } from 'expo-router';
@@ -24,6 +25,7 @@ export default function LogScreen() {
         </AppText>
         {/* push opens the modal registered in app/_layout.tsx. */}
         <ChunkyButton label="Log a stool" size="lg" onPress={() => router.push('/log-stool')} />
+        <ChunkyButton label="Log a meal" variant="outline" size="lg" onPress={() => router.push('/log-meal')} />
       </ScrollView>
     </SafeAreaView>
   );

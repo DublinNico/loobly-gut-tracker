@@ -23,8 +23,14 @@ import {
   type StoolRow,
   type TimelineRow,
   type TimelineStool,
+  mealFromRow,
+  mealInsertParams,
+  mealUpdateParams,
+  type MealRow,
+  type SavedMeal,
 } from '@/db/queries';
 import { pendingMigrations } from '@/lib/migrate';
+import type { NewMeal } from '@/lib/meal';
 import type { NewStool } from '@/lib/stool';
 import type { DayRange } from '@/lib/today';
 
@@ -146,4 +152,78 @@ export async function listStoolsForDay(db: SQLiteDatabase, range: DayRange): Pro
 export async function updateStool(db: SQLiteDatabase, id: string, input: NewStool): Promise<boolean> {
   const result = await db.runAsync(SQL.updateStool, stoolUpdateParams(id, input, new Date()));
   return result.changes > 0;
+}
+
+// ---------------------------------------------------------------------------
+// Meal queries (Stage 5)
+// ---------------------------------------------------------------------------
+
+/** Saves a meal and its tags in ONE transaction (all or nothing); returns its id. */
+export async function insertMeal(db: SQLiteDatabase, meal: NewMeal): Promise<string> {
+  const id = Crypto.randomUUID();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(SQL.insertMeal, mealInsertParams(id, meal, new Date()));
+    for (const tag of meal.tags) await db.runAsync(SQL.insertMealTag, [id, tag]);
+  });
+  return id;
+}
+
+/**
+ * Edit: new choices for a LIVE meal (its time stays). Its tags are replaced,
+ * all in one transaction. Returns false (and changes nothing) if the meal was
+ * undone or deleted meanwhile.
+ */
+export async function updateMeal(db: SQLiteDatabase, id: string, meal: NewMeal): Promise<boolean> {
+  let updated = false;
+  await db.withTransactionAsync(async () => {
+    const result = await db.runAsync(SQL.updateMeal, mealUpdateParams(id, meal, new Date()));
+    if (result.changes === 0) return; // undone meanwhile: leave its tags alone
+    await db.runAsync(SQL.deleteMealTags, [id]);
+    for (const tag of meal.tags) await db.runAsync(SQL.insertMealTag, [id, tag]);
+    updated = true;
+  });
+  return updated;
+}
+
+/** Undo / Delete: hides the meal everywhere by setting deleted_at. The row and its tags are kept. */
+export async function softDeleteMeal(db: SQLiteDatabase, id: string): Promise<void> {
+  const now = new Date().toISOString();
+  await db.runAsync(SQL.softDeleteMeal, [now, now, id]);
+}
+
+/** One LIVE meal by id (the Saved screen and Edit). */
+export async function getLiveMeal(db: SQLiteDatabase, id: string): Promise<SavedMeal | null> {
+  const row = await db.getFirstAsync<MealRow>(SQL.getLiveMeal, [id]);
+  return row ? mealFromRow(row) : null;
+}
+
+/** One meal by id, live OR undone (Undo pre-fill only; check `deleted`). */
+export async function getMeal(db: SQLiteDatabase, id: string): Promise<SavedMeal | null> {
+  const row = await db.getFirstAsync<MealRow>(SQL.getMeal, [id]);
+  return row ? mealFromRow(row) : null;
+}
+
+/** Everything on Today's timeline: stools and meals, newest first. */
+export type DayEntry = { kind: 'stool'; entry: TimelineStool } | { kind: 'meal'; entry: SavedMeal };
+
+/**
+ * Today's stools and meals together. Each list comes back newest first, so
+ * one merge pass gives the combined order: O(s + m).
+ */
+export async function listDayEntries(db: SQLiteDatabase, range: DayRange): Promise<DayEntry[]> {
+  const stools = await listStoolsForDay(db, range);
+  const mealRows = await db.getAllAsync<MealRow>(SQL.listMealsForDay, [range.fromIso, range.toIso, range.day]);
+  const meals = mealRows.map(mealFromRow);
+  const out: DayEntry[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < stools.length || j < meals.length) {
+    // ISO text sorts in time order, so >= compares times. Ties: stool first.
+    if (j >= meals.length || (i < stools.length && stools[i].loggedAt >= meals[j].loggedAt)) {
+      out.push({ kind: 'stool', entry: stools[i++] });
+    } else {
+      out.push({ kind: 'meal', entry: meals[j++] });
+    }
+  }
+  return out;
 }

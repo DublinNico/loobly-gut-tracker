@@ -26,6 +26,15 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 - It never changes afterwards: a trip abroad doesn't move old entries to another day.
 - `NULL` = UTC. Only stool rows saved before migration v2 have it; they were all made in Ireland in winter (UTC+0), so it's correct.
 
+## Meals (Stage 5)
+
+- `meal_log`: one row per meal; follows the log-table rule. `meal_type` is breakfast, lunch, dinner or snack (CHECK). `description` is optional (trimmed, max 200 characters, blank = NULL).
+- `meal_tag`: one row per tag (`meal_id`, `tag`); the primary key stops the same tag twice on one meal. No CHECK on `tag`: the allowed keys live in `MEAL_TAGS` (`lib/meal.ts`), so a new food needs no migration. Never rename a key once released; change only its label. Tags the app doesn't know (from a newer version) are skipped when read.
+- Tags: dairy, gluten, spicy, fried/fatty, alcohol, caffeine, high-fibre, onion/garlic, beans/lentils, sweeteners, processed, fruit, chocolate, citrus/tomato, fizzy drinks, mint, **large meal**, **lay down within 3 hours after** (the last two are reflux triggers, FR-02 Scenario 3; Log meal shows them under their own heading, "Anything else about this meal?", because they describe the meal, not what was in it).
+- A meal and its tags are saved in one transaction (all or nothing).
+- Editing replaces a meal's `meal_tag` rows (delete + insert, one transaction). They're a list attached to the meal, not log entries; the `meal_log` row itself is never deleted, only soft-deleted.
+- Undo and Delete soft-delete the `meal_log` row and keep its tags, so Undo's pre-fill can copy them.
+
 ## Insight counting rules
 
 1. **Deleted rows never count.** The pure insight functions check `deletedAt` themselves, so a caller that forgets to filter can't change a stat.

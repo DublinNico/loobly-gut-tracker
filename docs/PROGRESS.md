@@ -12,10 +12,35 @@ Read this at the start of every session.
 | 3 | Log stool + Saved screen + Undo (soft delete) + discard prompt | ✅ Done (2026-12-26) |
 | 3b | Data quality: local day + UTC offset, insight counting rules, profile history design (EN-05) | ✅ Done (2026-12-26) |
 | 4 | Today timeline (edit/delete past entries) | ✅ Done (2026-12-26) |
-| 5 | Next stage: confirmed in its briefing | ⏳ Next |
-| 6+ | Meals & heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
+| 5 | Log a meal with food tags (FR-02 #6) | ✅ Done (2026-12-27) |
+| 5b | Meal favourites (FR-02 Scenario 2) | ⏳ Next |
+| 6+ | Heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
+
+## Stage 5 — Log a meal with food tags (done 2026-12-27, FR-02 #6 Scenarios 1 and 3)
+
+- `app/log-meal.tsx`: "What did you eat?", meal type (pick one: Breakfast / Lunch / Dinner / Snack), optional description (max 200), tags in two sections, pinned SAVE MEAL (off until a type is picked). Same Discard, Undo pre-fill (`?undoneId=`) and Edit (`?editId=`) rules as Log stool.
+- Tags (`lib/meal.ts`): "What was in it? (food and drink)" = the wireframe's 16; "Anything else about this meal?" = Large meal and Lay down within 3 hours after (reflux triggers, Scenario 3).
+- Migration v3: `meal_log` (log-table rule) + `meal_tag` (one row per tag, primary key stops duplicates). Meal and tags saved in one transaction; edit replaces tags in one transaction.
+- Saved takes `kind=meal` ("Lunch saved."); Undo reopens Log meal pre-filled.
+- Today: LOG A MEAL (outline) under LOG A STOOL; stools and meals in one timeline (`listDayEntries`, merge of two sorted lists), Edit and Delete for both. Log tab: "Log a meal".
+- `Chip` gained `role="radio"` for pick-one groups. Test database supports transactions.
+- Tests: 418 (was 376). Phone test ✅.
+
+**Decisions**
+- Meals before heartburn (heartburn insights need meals). Favourites split into Stage 5b.
+- LOG A MEAL is an outline button: one solid button per screen.
+- Tag names checked in app code (no CHECK, no migration for new foods); unknown tags from a newer version are skipped.
+- Edit replaces `meal_tag` rows (a list attached to the meal, not log entries); `meal_log` rows are only soft-deleted.
+- Large meal and lying down sit under their own heading: they describe the meal, not what was in it (user feedback).
+- All 18 tags show until onboarding can hide them by diet.
+
+**Left over**
+- Favourites (Stage 5b). Hiding tags by diet (onboarding). Adding your own tags (not planned yet).
+- Still open: `app.json` `allowBackup` before release, support email, Dependabot alerts; Accessibility Scanner and TalkBack on a development build.
+
+**Next:** Stage 5b — meal favourites.
 
 ## Stage 4 — Today timeline (done 2026-12-26, FR-12 #16 first part; FR-06 #10 Scenario 2)
 
