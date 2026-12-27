@@ -28,9 +28,11 @@ type ChipProps = {
   onToggle: (next: boolean) => void;
   /** Colour family used when selected. Defaults to olive. */
   tone?: Tone;
+  /** 'radio' when only one chip in the group can be on (e.g. meal type). */
+  role?: 'checkbox' | 'radio';
 };
 
-export function Chip({ label, selected, onToggle, tone = 'olive' }: ChipProps) {
+export function Chip({ label, selected, onToggle, tone = 'olive', role = 'checkbox' }: ChipProps) {
   const toneColors = tones[tone];
 
   return (
@@ -38,8 +40,9 @@ export function Chip({ label, selected, onToggle, tone = 'olive' }: ChipProps) {
       // Tapping flips the value: on -> off, off -> on.
       onPress={() => onToggle(!selected)}
       // Accessibility: a chip behaves like a checkbox, so screen readers say
-      // "Straining, checkbox, checked" or "not checked".
-      accessibilityRole="checkbox"
+      // "Straining, checkbox, checked" or "not checked" (or "radio button"
+      // in a pick-one group).
+      accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityState={{ checked: selected }}
       style={[

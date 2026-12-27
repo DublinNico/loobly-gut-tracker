@@ -1,8 +1,8 @@
 // =============================================================================
 // components/TimelineItem.tsx: one entry on the Today timeline (Stage 4)
 // -----------------------------------------------------------------------------
-// Shows the time, the Bristol drawing, what it was and the ticked symptoms,
-// with Edit and Delete. Both are outline buttons: Today's one solid button is
+// Shows the time, a drawing (Bristol type, or a plate for a meal), what it
+// was and its details (symptoms, or food tags), with Edit and Delete. Both are outline buttons: Today's one solid button is
 // "Log a stool" (CLAUDE.md: one primary action per screen).
 // =============================================================================
 
@@ -12,21 +12,24 @@ import { AppText } from '@/components/AppText';
 import { BristolIcon } from '@/components/BristolIcon';
 import { Card } from '@/components/Card';
 import { ChunkyButton } from '@/components/ChunkyButton';
-import type { TimelineStool } from '@/db/queries';
-import { entryText, timeLabel } from '@/lib/today';
+import Svg, { Circle, Path } from 'react-native-svg';
+
+import type { DayEntry } from '@/db/db';
+import { entryText, mealEntryText, timeLabel } from '@/lib/today';
 import { colors, radii, spacing } from '@/theme';
 
 type TimelineItemProps = {
-  entry: TimelineStool;
+  item: DayEntry;
   onEdit: () => void;
   onDelete: () => void;
   /** True while a delete is running, so nothing can be tapped twice. */
   disabled?: boolean;
 };
 
-export function TimelineItem({ entry, onEdit, onDelete, disabled = false }: TimelineItemProps) {
+export function TimelineItem({ item, onEdit, onDelete, disabled = false }: TimelineItemProps) {
+  const { entry } = item;
   const time = timeLabel(entry.loggedAt, entry.offsetMin);
-  const { title, detail } = entryText(entry);
+  const { title, detail } = item.kind === 'meal' ? mealEntryText(item.entry) : entryText(item.entry);
   // What TalkBack reads for the row, and the start of each button's label,
   // so "Edit" says WHICH entry it edits.
   const spoken = `${time}, ${title}${detail ? `, ${detail}` : ''}`;
@@ -34,8 +37,10 @@ export function TimelineItem({ entry, onEdit, onDelete, disabled = false }: Time
   return (
     <Card>
       <View style={styles.row} accessible accessibilityLabel={spoken}>
-        {entry.bristolType !== null ? (
-          <BristolIcon type={entry.bristolType} size={40} />
+        {item.kind === 'meal' ? (
+          <MealIcon />
+        ) : item.entry.bristolType !== null ? (
+          <BristolIcon type={item.entry.bristolType} size={40} />
         ) : (
           // "Nothing passed" has no drawing: an empty, dashed spot keeps rows lined up.
           <View style={styles.noIcon} />
@@ -70,7 +75,20 @@ export function TimelineItem({ entry, onEdit, onDelete, disabled = false }: Time
   );
 }
 
+/** A simple plate with a fork, in terracotta (the food colour). Decorative. */
+function MealIcon() {
+  return (
+    <View aria-hidden style={styles.icon}>
+      <Svg width={34} height={34} viewBox="0 0 24 24" fill="none">
+        <Circle cx={14} cy={12} r={7.5} stroke={colors.terracotta} strokeWidth={2.4} />
+        <Path d="M4 4v6M2.5 4v4.5a1.5 1.5 0 0 0 3 0V4M4 10v10" stroke={colors.terracotta} strokeWidth={1.8} strokeLinecap="round" />
+      </Svg>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  icon: { width: 40, alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   noIcon: {
     width: 40,

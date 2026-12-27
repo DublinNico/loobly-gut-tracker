@@ -31,6 +31,18 @@ Use these headings, keep it short, and stop at the end with "Reply 'go' to start
 - Keep components small and typed. No new libraries without asking.
 - Tell me exactly how to test the stage on my phone (Expo Go).
 
+## Stage review (after I've tested a stage)
+
+Before updating `docs/PROGRESS.md` or suggesting a commit:
+
+1. Start a fresh sub-agent to review the stage. It must not edit files, but it may read code and run the tests.
+2. Give it only: the stage's goal and acceptance criteria, CLAUDE.md, and the uncommitted changes (new files included). Don't give it your reasoning or say the code works.
+3. It runs two separate checks: does the code do what the stage asked, and does it follow CLAUDE.md?
+4. It also looks for missing tests, needless code and anything that breaks existing screens, and checks the privacy, undo and safety-card rules wherever they apply.
+5. It tries to disprove each problem it finds and reports only those that hold up, each with file, line, severity and a concrete example of what goes wrong.
+6. Show me the findings and explain each in plain words, so I learn from it. Don't fix anything until I say "go".
+7. After fixes, rerun the tests and have the reviewer check only what changed.
+
 ## Stack
 
 - Expo (managed) + TypeScript + Expo Router (tabs + modals)

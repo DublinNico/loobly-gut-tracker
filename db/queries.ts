@@ -5,6 +5,7 @@
 // db/__tests__/schema.test.ts can run these EXACT statements against a real
 // SQLite in Node and prove they work. Only db/ files import this.
 import { offsetMinutesAt } from '@/lib/localDay';
+import { isMealTag, sortTags as sortTagsByScreen, type MealTag, type MealType, type NewMeal } from '@/lib/meal';
 import type { BristolType, NewStool, StoolSymptoms } from '@/lib/stool';
 
 /**
@@ -66,6 +67,40 @@ export const SQL = {
       passed = ?, bristol_type = ?, straining = ?, pain = ?, urgency = ?, blood = ?, mucus = ?, black = ?,
       updated_at = ?
     WHERE id = ? AND deleted_at IS NULL`,
+
+  // ---- Meals (Stage 5) ----
+  insertMeal: `
+    INSERT INTO meal_log (id, logged_at, utc_offset_min, meal_type, description, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  insertMealTag: `INSERT INTO meal_tag (meal_id, tag) VALUES (?, ?)`,
+  // Edit replaces a meal's tags: these rows are a list attached to the meal,
+  // not log entries, so removing them doesn't break the soft-delete rule
+  // (the meal row itself is never deleted).
+  deleteMealTags: `DELETE FROM meal_tag WHERE meal_id = ?`,
+  softDeleteMeal: `
+    UPDATE meal_log SET deleted_at = ?, updated_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
+  updateMeal: `
+    UPDATE meal_log SET meal_type = ?, description = ?, updated_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
+  // One meal by id, live OR undone (Undo pre-fill only), with its tags as
+  // one comma-separated text (tag keys never contain commas).
+  getMeal: `
+    SELECT m.id, m.logged_at, m.utc_offset_min, m.meal_type, m.description, m.deleted_at,
+           (SELECT group_concat(tag) FROM meal_tag WHERE meal_id = m.id) AS tags
+    FROM meal_log m WHERE m.id = ?`,
+  getLiveMeal: `
+    SELECT m.id, m.logged_at, m.utc_offset_min, m.meal_type, m.description, m.deleted_at,
+           (SELECT group_concat(tag) FROM meal_tag WHERE meal_id = m.id) AS tags
+    FROM meal_log m WHERE m.id = ? AND m.deleted_at IS NULL`,
+  // Today's meals, like listStoolsForDay.
+  listMealsForDay: `
+    SELECT m.id, m.logged_at, m.utc_offset_min, m.meal_type, m.description, m.deleted_at,
+           (SELECT group_concat(tag) FROM meal_tag WHERE meal_id = m.id) AS tags
+    FROM meal_log m
+    WHERE m.deleted_at IS NULL AND m.logged_at >= ? AND m.logged_at < ?
+      AND ${LOCAL_DAY_SQL} = ?
+    ORDER BY m.logged_at DESC`,
 } as const;
 
 /** One row of SQL.getStool, exactly as SQLite returns it (0/1 for yes/no). */
@@ -178,4 +213,62 @@ export function stoolUpdateParams(id: string, input: NewStool, now: Date): (stri
     now.toISOString(), // updated_at
     id,
   ];
+}
+
+// ---------------------------------------------------------------------------
+// Meals (Stage 5)
+// ---------------------------------------------------------------------------
+
+/** One meal row, as SQLite returns it (tags as 'dairy,spicy' or NULL). */
+export type MealRow = {
+  id: string;
+  logged_at: string;
+  utc_offset_min: number | null;
+  meal_type: string;
+  description: string | null;
+  deleted_at: string | null;
+  tags: string | null;
+};
+
+/** A saved meal in app terms. */
+export type SavedMeal = {
+  id: string;
+  loggedAt: string;
+  offsetMin: number | null;
+  mealType: MealType;
+  description: string | null;
+  /** In screen order; unknown tag text (from a newer app version) is skipped. */
+  tags: MealTag[];
+  deleted: boolean;
+};
+
+/** Turns a meal row into app terms. Pure, so it's tested without a database. */
+export function mealFromRow(row: MealRow): SavedMeal {
+  const tags = (row.tags ? row.tags.split(',') : []).filter(isMealTag);
+  return {
+    id: row.id,
+    loggedAt: row.logged_at,
+    offsetMin: row.utc_offset_min,
+    // The schema's CHECK keeps meal_type to the four values, so this cast is safe.
+    mealType: row.meal_type as MealType,
+    description: row.description,
+    tags: sortTagsByScreen(tags),
+    deleted: row.deleted_at !== null,
+  };
+}
+
+/** Values for SQL.insertMeal. The offset is the phone's AT loggedAt (see stoolInsertParams). */
+export function mealInsertParams(
+  id: string,
+  meal: NewMeal,
+  now: Date,
+  utcOffsetMin: number = offsetMinutesAt(meal.loggedAt),
+): (string | number | null)[] {
+  const nowText = now.toISOString();
+  return [id, meal.loggedAt.toISOString(), utcOffsetMin, meal.mealType, meal.description, nowText, nowText];
+}
+
+/** Values for SQL.updateMeal: the choices change, never the time. */
+export function mealUpdateParams(id: string, meal: NewMeal, now: Date): (string | number | null)[] {
+  return [meal.mealType, meal.description, now.toISOString(), id];
 }

@@ -1,0 +1,405 @@
+// =============================================================================
+// Integration test: Log meal -> database -> Saved -> Undo, edit, and Today
+// -----------------------------------------------------------------------------
+// The real screens, the real db/ functions and real SQL on an in-memory
+// SQLite. Only navigation and the database hook are faked.
+// =============================================================================
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+import TodayScreen from '@/app/(tabs)/index';
+import LogMealScreen from '@/app/log-meal';
+import SavedScreen from '@/app/saved';
+import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
+
+// ---- Fakes for the edges ----------------------------------------------------
+type MockGuard = { on: boolean; disabled: boolean; callback: ((e: { repeat: () => void }) => void) | null };
+const mockState: {
+  db: TestDb | null;
+  params: Record<string, string>;
+  guard: MockGuard;
+  left: boolean;
+  redirectedTo: string | null;
+} = { db: null, params: {}, guard: { on: false, disabled: false, callback: null }, left: false, redirectedTo: null };
+
+function mockLeave() {
+  const g = mockState.guard;
+  if (g.on && !g.disabled && g.callback) {
+    g.callback({
+      repeat: () => {
+        g.disabled = true;
+        mockState.left = true;
+      },
+    });
+    return;
+  }
+  mockState.left = true;
+}
+
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockState.db!.asExpo }));
+jest.mock('expo-router', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const React = require('react') as typeof import('react');
+  return {
+    router: { push: jest.fn(), back: jest.fn(() => mockLeave()), replace: jest.fn(() => mockLeave()) },
+    useLocalSearchParams: () => mockState.params,
+    useFocusEffect: (effect: () => void) => React.useEffect(effect, [effect]),
+    usePreventRemove: (on: boolean, callback: MockGuard['callback']) => {
+      const g = mockState.guard;
+      if (on !== g.on) g.disabled = false;
+      g.on = on;
+      g.callback = callback;
+      return () => {
+        g.disabled = true;
+      };
+    },
+    Redirect: ({ href }: { href: string }) => {
+      mockState.redirectedTo = href;
+      return null;
+    },
+  };
+});
+jest.mock('@/db/key', () => ({ DB_KEY_PATTERN: /^[0-9a-f]{64}$/, getOrCreateDbKey: jest.fn() }));
+let mockUuid = 0;
+jest.mock('expo-crypto', () => ({ randomUUID: () => `meal-${++mockUuid}` }));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { router } = require('expo-router') as { router: Record<'replace' | 'back' | 'push', jest.Mock> };
+
+// ---- Helpers -----------------------------------------------------------------
+type MealRowRaw = { id: string; meal_type: string; description: string | null; logged_at: string; deleted_at: string | null };
+const meals = () => mockState.db!.raw.prepare('SELECT * FROM meal_log ORDER BY id').all() as MealRowRaw[];
+const tagsOf = (id: string) =>
+  (mockState.db!.raw.prepare('SELECT tag FROM meal_tag WHERE meal_id = ? ORDER BY tag').all(id) as { tag: string }[]).map(
+    (r) => r.tag,
+  );
+const SAVE = { name: /^Save meal/ };
+
+/**
+ * Makes reads whose SQL contains `match` fail (or never finish, with 'hang').
+ * Returns a function that puts the real read back.
+ */
+function breakReads(method: 'getFirstAsync' | 'getAllAsync', match: string, how: 'fail' | 'hang' = 'fail') {
+  const db = mockState.db!.asExpo as unknown as Record<string, (sql: string, ...rest: unknown[]) => Promise<unknown>>;
+  const real = db[method].bind(db);
+  db[method] = (sql, ...rest) => {
+    if (!sql.includes(match)) return real(sql, ...rest);
+    return how === 'hang' ? new Promise(() => {}) : Promise.reject(new Error('disk I/O error'));
+  };
+  return () => {
+    db[method] = real;
+  };
+}
+
+/** A fixed time today at local noon (+ minutes), so no test runs across midnight. */
+function todayAtNoon(plusMinutes = 0): { iso: string; offset: number } {
+  const d = new Date();
+  d.setHours(12, plusMinutes, 0, 0);
+  return { iso: d.toISOString(), offset: -d.getTimezoneOffset() || 0 };
+}
+
+async function openLogMeal(params: Record<string, string> = {}) {
+  mockState.params = params;
+  await render(<LogMealScreen />);
+}
+
+/** Logs Lunch with Spicy, Dairy and "chicken curry", and returns the id sent to Saved. */
+async function logLunch(): Promise<string> {
+  await openLogMeal();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Lunch' }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Dairy' }));
+  await fireEvent.changeText(screen.getByLabelText('Describe it (optional)'), 'chicken curry');
+  await fireEvent.press(screen.getByRole('button', SAVE));
+  await waitFor(() => expect(router.replace).toHaveBeenCalled());
+  const call = router.replace.mock.calls[0][0] as { pathname: string; params: { id: string; kind: string } };
+  expect(call.pathname).toBe('/saved');
+  expect(call.params.kind).toBe('meal');
+  return call.params.id;
+}
+
+beforeEach(() => {
+  mockState.db = createTestDb();
+  mockState.guard = { on: false, disabled: false, callback: null };
+  mockState.left = false;
+  mockState.redirectedTo = null;
+  jest.clearAllMocks();
+});
+afterEach(() => mockState.db!.raw.close());
+
+// ---- Tests -------------------------------------------------------------------
+describe('Log meal -> database -> Saved', () => {
+  it('TC-FR02-01 SAVE MEAL stays off until a meal type is picked', async () => {
+    await openLogMeal();
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' }));
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Snack' }));
+    expect(screen.getByRole('button', SAVE)).toBeEnabled();
+  });
+
+  it('TC-FR02-01 meal type is pick-one: choosing Dinner unpicks Lunch', async () => {
+    await openLogMeal();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Lunch' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
+    expect(screen.getByRole('radio', { name: 'Lunch' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Dinner' })).toBeChecked();
+  });
+
+  it('TC-FR02-01 Lunch + Spicy + Dairy + description -> one meal with its tags, Saved opens', async () => {
+    await openLogMeal();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Lunch' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Dairy' }));
+    await fireEvent.changeText(screen.getByLabelText('Describe it (optional)'), '  chicken curry ');
+    await fireEvent.press(screen.getByRole('button', SAVE));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(meals()).toHaveLength(1);
+    expect(meals()[0]).toMatchObject({ meal_type: 'lunch', description: 'chicken curry', deleted_at: null });
+    expect(tagsOf(meals()[0].id)).toEqual(['dairy', 'spicy']);
+  });
+
+  it('TC-FR02-03 "Lay down within 3 hours after" is saved with the meal, under its own heading', async () => {
+    await openLogMeal();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
+    expect(screen.getByText('What was in it? (food and drink)')).toBeTruthy();
+    expect(screen.getByText('Anything else about this meal?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Lay down within 3 hours after' }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(tagsOf(meals()[0].id)).toEqual(['lying_down_3h']);
+  });
+
+  it('a double tap on SAVE MEAL saves one meal', async () => {
+    await openLogMeal();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Lunch' }));
+    // Like the stool test: act() finishes each tap before the next, so this is
+    // "tap, tap". The same-instant case is the savingRef guard in log-meal.tsx.
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledTimes(1));
+    expect(meals()).toHaveLength(1);
+  });
+
+  it('a failed save keeps the form and saves nothing (meal and tags are all or nothing)', async () => {
+    const db = mockState.db!;
+    const realRun = db.asExpo.runAsync.bind(db.asExpo);
+    // Fail on the first TAG insert, after the meal row went in.
+    (db.asExpo as unknown as { runAsync: typeof realRun }).runAsync = (async (sql: string, ...rest: unknown[]) => {
+      if (sql.includes('INSERT INTO meal_tag')) throw new Error('disk full');
+      return (realRun as (...a: unknown[]) => Promise<unknown>)(sql, ...rest);
+    }) as typeof realRun;
+    await openLogMeal();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Lunch' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    expect(await screen.findByText("Couldn't save. Please try again.")).toBeTruthy();
+    expect(meals()).toHaveLength(0); // the meal row was rolled back too
+    expect(screen.getByRole('radio', { name: 'Lunch' })).toBeChecked();
+    expect(mockState.left).toBe(false);
+  });
+
+  it('TC-EN03-04 leaving with choices asks "Discard this log?"; an untouched form just closes', async () => {
+    await openLogMeal();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close without saving' }));
+    expect(mockState.left).toBe(true);
+
+    mockState.left = false;
+    await openLogMeal();
+    await fireEvent.changeText(screen.getByLabelText('Describe it (optional)'), 'toast');
+    await fireEvent.press(screen.getByRole('button', { name: 'Close without saving' }));
+    expect(mockState.left).toBe(false);
+    expect(screen.queryByTestId('confirm-dialog')).not.toBeNull();
+  });
+});
+
+describe('Saved and Undo for a meal', () => {
+  it('TC-FR02-04 Saved names the meal, with Gus cheering and no GP card', async () => {
+    const id = await logLunch();
+    mockState.params = { id, kind: 'meal' };
+    await render(<SavedScreen />);
+    expect(await screen.findByText('Lunch saved.')).toBeTruthy();
+    expect(screen.getByText('Logging meals helps Gus spot which foods go with how your gut feels.')).toBeTruthy();
+    expect(screen.getByLabelText('Gus the bean, cheering')).toBeTruthy();
+    expect(screen.queryByTestId('gp-card')).toBeNull();
+  });
+
+  it('TC-FR06-01 Undo soft-deletes the meal (row and tags kept) and reopens Log meal pre-filled', async () => {
+    const id = await logLunch();
+    router.replace.mockClear();
+    mockState.left = false;
+    mockState.params = { id, kind: 'meal' };
+    await render(<SavedScreen />);
+    await screen.findByText('Lunch saved.');
+    await fireEvent.press(screen.getByRole('button', { name: 'Logged by mistake? Undo' }));
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/log-meal', params: { undoneId: id } });
+    expect(meals()[0].deleted_at).not.toBeNull();
+    expect(tagsOf(id)).toEqual(['dairy', 'spicy']);
+
+    await openLogMeal({ undoneId: id });
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Lunch' })).toBeChecked());
+    expect(screen.getByRole('checkbox', { name: 'Spicy' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Dairy' })).toBeChecked();
+    expect(screen.getByLabelText('Describe it (optional)').props.value).toBe('chicken curry');
+  });
+
+  it('TC-FR06-01 if Undo pre-fill fails to read, it says so and Try again brings the choices back', async () => {
+    const id = await logLunch();
+    mockState.db!.raw.prepare('UPDATE meal_log SET deleted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+    const restore = breakReads('getFirstAsync', 'FROM meal_log');
+    await openLogMeal({ undoneId: id });
+    expect(await screen.findByText("Couldn't bring back your last choices.")).toBeTruthy();
+    restore();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Lunch' })).toBeChecked());
+    expect(screen.getByRole('checkbox', { name: 'Spicy' })).toBeChecked();
+    expect(screen.queryByText("Couldn't bring back your last choices.")).toBeNull();
+  });
+
+  it('TC-FR06-01 once the user starts filling in, the failed pre-fill message goes away (their choices are kept)', async () => {
+    const id = await logLunch();
+    mockState.db!.raw.prepare('UPDATE meal_log SET deleted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+    breakReads('getFirstAsync', 'FROM meal_log');
+    await openLogMeal({ undoneId: id });
+    expect(await screen.findByText("Couldn't bring back your last choices.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Snack' }));
+    expect(screen.queryByText("Couldn't bring back your last choices.")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Snack' })).toBeChecked();
+  });
+
+  it('TC-FR01-10 Saved for an unknown meal goes back to the tabs', async () => {
+    mockState.params = { id: 'nope', kind: 'meal' };
+    await render(<SavedScreen />);
+    await waitFor(() => expect(mockState.redirectedTo).toBe('/'));
+  });
+
+  it('TC-FR01-10 Saved for an undone meal goes back to the tabs (no "Lunch saved.", no Undo)', async () => {
+    const id = await logLunch();
+    mockState.db!.raw.prepare('UPDATE meal_log SET deleted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+    mockState.params = { id, kind: 'meal' };
+    await render(<SavedScreen />);
+    await waitFor(() => expect(mockState.redirectedTo).toBe('/'));
+    expect(screen.queryByText('Lunch saved.')).toBeNull();
+  });
+});
+
+describe('Edit a meal (Log meal in edit mode)', () => {
+  it('TC-FR06-03 loads the meal, SAVE MEAL updates it in place (same time, tags replaced) and goes back', async () => {
+    const id = await logLunch();
+    const timeBefore = meals()[0].logged_at;
+    jest.clearAllMocks();
+    mockState.left = false;
+    mockState.guard = { on: false, disabled: false, callback: null };
+
+    await openLogMeal({ editId: id });
+    expect(await screen.findByText('Change this meal')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Lunch' })).toBeChecked());
+    expect(screen.getByLabelText('Describe it (optional)').props.value).toBe('chicken curry');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
+    await fireEvent.changeText(screen.getByLabelText('Describe it (optional)'), 'lamb curry');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' })); // off
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Mint' })); // on
+    await fireEvent.press(screen.getByRole('button', SAVE));
+
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(meals()).toHaveLength(1);
+    expect(meals()[0]).toMatchObject({ meal_type: 'dinner', description: 'lamb curry', logged_at: timeBefore });
+    expect(tagsOf(id)).toEqual(['dairy', 'mint']);
+  });
+
+  it('TC-FR06-03 an undone meal cannot be edited', async () => {
+    const id = await logLunch();
+    mockState.db!.raw.prepare('UPDATE meal_log SET deleted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+    await openLogMeal({ editId: id });
+    expect(await screen.findByText("This meal was deleted, so it can't be changed.")).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Snack' })).toBeNull(); // no form to fill in
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
+  });
+
+  it('TC-FR06-03 while the meal loads, no form is shown (nothing typed can be overwritten); X still works', async () => {
+    const id = await logLunch();
+    breakReads('getFirstAsync', 'FROM meal_log', 'hang');
+    mockState.left = false;
+    mockState.guard = { on: false, disabled: false, callback: null };
+    await openLogMeal({ editId: id });
+    expect(screen.getByText('Loading this meal…')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Lunch' })).toBeNull();
+    expect(screen.queryByLabelText('Describe it (optional)')).toBeNull();
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close without saving' }));
+    expect(mockState.left).toBe(true);
+  });
+
+  it('TC-FR06-03 a failed read says so (not "deleted") and Try again loads the meal', async () => {
+    const id = await logLunch();
+    const restore = breakReads('getFirstAsync', 'FROM meal_log');
+    await openLogMeal({ editId: id });
+    expect(await screen.findByText("Couldn't load this meal.")).toBeTruthy();
+    expect(screen.queryByText("This meal was deleted, so it can't be changed.")).toBeNull();
+    restore();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Lunch' })).toBeChecked());
+    expect(screen.queryByText("Couldn't load this meal.")).toBeNull();
+  });
+});
+
+describe('Meals on Today', () => {
+  it('TC-FR12-01 shows meals and stools together, newest first, and LOG A MEAL opens the form', async () => {
+    const raw = mockState.db!.raw;
+    // Fixed times today (noon and 12:01 local), so the test can't fail just after midnight.
+    const stool = todayAtNoon(0);
+    const meal = todayAtNoon(1);
+    raw.prepare(
+      "INSERT INTO stool_log (id, logged_at, utc_offset_min, passed, bristol_type, created_at, updated_at) VALUES ('s', ?, ?, 1, 4, ?, ?)",
+    ).run(stool.iso, stool.offset, stool.iso, stool.iso);
+    raw.prepare(
+      "INSERT INTO meal_log (id, logged_at, utc_offset_min, meal_type, created_at, updated_at) VALUES ('m', ?, ?, 'lunch', ?, ?)",
+    ).run(meal.iso, meal.offset, meal.iso, meal.iso);
+    raw.prepare("INSERT INTO meal_tag (meal_id, tag) VALUES ('m', 'spicy')").run();
+
+    mockState.params = {};
+    await render(<TodayScreen />);
+    expect(await screen.findByText("You've logged 2 entries today. Nice work keeping track.")).toBeTruthy();
+    const titles = screen.getAllByText(/^(Lunch|Type 4: Smooth and soft · Healthy)$/).map((n) => n.props.children);
+    expect(titles).toEqual(['Lunch', 'Type 4: Smooth and soft · Healthy']); // the meal is newer
+    expect(screen.getByText('Spicy')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'LOG A MEAL' }));
+    expect(router.push).toHaveBeenCalledWith('/log-meal');
+  });
+
+  it('TC-FR17-01 if meals fail to load, stools and the GP card still show, with Try again for meals', async () => {
+    const t = todayAtNoon(0);
+    mockState.db!.raw.prepare(
+      "INSERT INTO stool_log (id, logged_at, utc_offset_min, passed, bristol_type, blood, created_at, updated_at) VALUES ('s', ?, ?, 1, 4, 1, ?, ?)",
+    ).run(t.iso, t.offset, t.iso, t.iso);
+    const restore = breakReads('getAllAsync', 'FROM meal_log');
+    mockState.params = {};
+    await render(<TodayScreen />);
+    expect(await screen.findByText("Couldn't load today's meals.")).toBeTruthy();
+    expect(screen.getByTestId('gp-card')).toBeTruthy();
+    expect(screen.getByText(/^Type 4:/)).toBeTruthy();
+    expect(screen.queryByText("Couldn't load today's log.")).toBeNull();
+    restore();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText("Couldn't load today's meals.")).toBeNull());
+  });
+
+  it('TC-FR06-03 / TC-FR06-04 Edit opens Log meal; Delete soft-deletes the meal', async () => {
+    const id = await logLunch();
+    jest.clearAllMocks();
+    mockState.params = {};
+    await render(<TodayScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: /^Edit .*Lunch/ }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/log-meal', params: { editId: id } });
+
+    await fireEvent.press(screen.getByRole('button', { name: /^Delete .*Lunch/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByText('Lunch')).toBeNull());
+    expect(meals()[0].deleted_at).not.toBeNull();
+  });
+});

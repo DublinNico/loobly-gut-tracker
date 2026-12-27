@@ -26,7 +26,12 @@ import {
   timelineFromRow,
   type StoolRow,
   type TimelineRow,
+  mealFromRow,
+  mealInsertParams,
+  mealUpdateParams,
+  type MealRow,
 } from '@/db/queries';
+import type { NewMeal } from '@/lib/meal';
 import { localDay } from '@/lib/localDay';
 import { pendingMigrations } from '@/lib/migrate';
 import { makeSeedStools } from '@/lib/seedStools';
@@ -391,5 +396,126 @@ describe('Today timeline queries', () => {
       .run(...stoolUpdateParams('a', { passed: true, bristolType: 7, loggedAt: NOW, symptoms: NO_SYMPTOMS }, NOW));
     expect(Number(r.changes)).toBe(0);
     expect(db.prepare('SELECT bristol_type FROM stool_log').get()).toEqual({ bristol_type: 4 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Stage 5: meals (FR-02)
+// ---------------------------------------------------------------------------
+
+describe('meal tables (migration v3)', () => {
+  const meal = (over: Partial<NewMeal> = {}): NewMeal => ({
+    loggedAt: new Date('2026-12-26T12:30:00.000Z'),
+    mealType: 'lunch',
+    tags: ['dairy', 'spicy'],
+    description: 'curry',
+    ...over,
+  });
+  /** Saves a meal and its tags the way db.ts does (in one transaction). */
+  function addMeal(db: DatabaseSync, id: string, m: NewMeal = meal(), offset = 0) {
+    db.exec('BEGIN');
+    db.prepare(SQL.insertMeal).run(...mealInsertParams(id, m, NOW, offset));
+    for (const t of m.tags) db.prepare(SQL.insertMealTag).run(id, t);
+    db.exec('COMMIT');
+  }
+  const read = (db: DatabaseSync, sql: string, id: string) => {
+    const row = db.prepare(sql).get(id) as MealRow | undefined;
+    return row ? mealFromRow(row) : undefined;
+  };
+
+  it('TC-FR02-02 upgrading a v2 database keeps every stool row and adds the meal tables', () => {
+    const db = new DatabaseSync(':memory:');
+    for (const m of MIGRATIONS.slice(0, 2)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    insertAt(db, 'live', '2026-12-26T08:00:00.000Z', 0);
+    insertAt(db, 'undone', '2026-12-26T09:00:00.000Z', 0);
+    db.prepare(SQL.softDeleteStool).run(NOW.toISOString(), NOW.toISOString(), 'undone');
+    for (const m of pendingMigrations(2, MIGRATIONS)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    expect(db.prepare('SELECT id, deleted_at IS NOT NULL AS gone FROM stool_log ORDER BY id').all()).toEqual([
+      { id: 'live', gone: 0 },
+      { id: 'undone', gone: 1 },
+    ]);
+    expect(shape(db)).toEqual(shape(migratedDb()));
+  });
+
+  it('TC-FR02-01 a meal and its tags round-trip (tags in screen order)', () => {
+    const db = migratedDb();
+    addMeal(db, 'm1');
+    expect(read(db, SQL.getLiveMeal, 'm1')).toEqual({
+      id: 'm1',
+      loggedAt: '2026-12-26T12:30:00.000Z',
+      offsetMin: 0,
+      mealType: 'lunch',
+      description: 'curry',
+      tags: ['dairy', 'spicy'],
+      deleted: false,
+    });
+  });
+
+  it('TC-FR02-01 refuses an unknown meal type and the same tag twice on one meal', () => {
+    const db = migratedDb();
+    const params = mealInsertParams('bad', meal(), NOW, 0);
+    params[3] = 'brunch';
+    expect(() => db.prepare(SQL.insertMeal).run(...params)).toThrow(/CHECK/);
+    addMeal(db, 'm1', meal({ tags: ['dairy'] }));
+    expect(() => db.prepare(SQL.insertMealTag).run('m1', 'dairy')).toThrow(/UNIQUE|PRIMARY/);
+  });
+
+  it('TC-FR02-03 "lying down within 3h" is stored as a tag Insights can count', () => {
+    const db = migratedDb();
+    addMeal(db, 'm1', meal({ tags: ['lying_down_3h', 'large_meal'] }));
+    const n = db.prepare("SELECT COUNT(*) AS n FROM meal_tag WHERE tag = 'lying_down_3h'").get() as { n: number };
+    expect(n.n).toBe(1);
+  });
+
+  it('TC-FR06-03 editing a meal changes type, description and tags, never its time', () => {
+    const db = migratedDb();
+    addMeal(db, 'm1', meal(), 60);
+    const changed = meal({ mealType: 'dinner', tags: ['mint'], description: null, loggedAt: new Date('2030-01-01') });
+    db.exec('BEGIN');
+    expect(Number(db.prepare(SQL.updateMeal).run(...mealUpdateParams('m1', changed, NOW)).changes)).toBe(1);
+    db.prepare(SQL.deleteMealTags).run('m1');
+    db.prepare(SQL.insertMealTag).run('m1', 'mint');
+    db.exec('COMMIT');
+    expect(read(db, SQL.getLiveMeal, 'm1')).toMatchObject({
+      loggedAt: '2026-12-26T12:30:00.000Z',
+      offsetMin: 60,
+      mealType: 'dinner',
+      description: null,
+      tags: ['mint'],
+    });
+  });
+
+  it('TC-FR06-03 an undone meal is never updated, and stays readable for Undo pre-fill', () => {
+    const db = migratedDb();
+    addMeal(db, 'm1');
+    db.prepare(SQL.softDeleteMeal).run(NOW.toISOString(), NOW.toISOString(), 'm1');
+    expect(Number(db.prepare(SQL.updateMeal).run(...mealUpdateParams('m1', meal({ mealType: 'snack' }), NOW)).changes)).toBe(0);
+    expect(read(db, SQL.getLiveMeal, 'm1')).toBeUndefined();
+    expect(read(db, SQL.getMeal, 'm1')).toMatchObject({ mealType: 'lunch', deleted: true, tags: ['dairy', 'spicy'] });
+  });
+
+  it("TC-FR12-01 today's meals: live, on the LOCAL day, newest first", () => {
+    const db = migratedDb();
+    addMeal(db, 'breakfast', meal({ loggedAt: new Date('2026-12-26T08:00:00.000Z'), mealType: 'breakfast' }));
+    addMeal(db, 'dinner', meal({ loggedAt: new Date('2026-12-26T19:00:00.000Z'), mealType: 'dinner' }));
+    addMeal(db, 'yesterday', meal({ loggedAt: new Date('2026-12-25T20:00:00.000Z') }));
+    addMeal(db, 'nz-late', meal({ loggedAt: new Date('2026-12-26T11:30:00.000Z') }), 780); // 00:30 on the 27th
+    addMeal(db, 'gone', meal({ loggedAt: new Date('2026-12-26T12:00:00.000Z') }));
+    db.prepare(SQL.softDeleteMeal).run(NOW.toISOString(), NOW.toISOString(), 'gone');
+    const rows = db
+      .prepare(SQL.listMealsForDay)
+      .all('2026-12-25T10:00:00.000Z', '2026-12-27T12:00:00.000Z', '2026-12-26') as MealRow[];
+    expect(rows.map((r) => r.id)).toEqual(['dinner', 'breakfast']);
+  });
+
+  it('TC-EN05-09 meal_log follows the log-table rule (checked by the convention test too)', () => {
+    const cols = (migratedDb().prepare('PRAGMA table_info(meal_log)').all() as { name: string }[]).map((c) => c.name);
+    expect(cols).toEqual(expect.arrayContaining(['id', 'logged_at', 'utc_offset_min', 'created_at', 'updated_at', 'deleted_at']));
   });
 });

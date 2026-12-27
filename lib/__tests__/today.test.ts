@@ -68,7 +68,7 @@ describe('entryText (TC-FR06-03)', () => {
 
 describe('todayGreeting', () => {
   it.each([
-    [0, "Nothing logged yet today. Tap Log a stool when you've been."],
+    [0, "Nothing logged yet today. Log a stool or a meal to get started."],
     [1, "You've logged 1 entry today. Nice work keeping track."],
     [3, "You've logged 3 entries today. Nice work keeping track."],
   ])('%i entries', (n, text) => {

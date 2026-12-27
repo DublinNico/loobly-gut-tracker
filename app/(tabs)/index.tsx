@@ -5,10 +5,11 @@
 // Layout, top to bottom (all inside the ScrollView; the tab bar stays pinned):
 //   Gus + "Today" + a full sentence about today's logs
 //   LOG A STOOL          <- the screen's one solid (primary) button
+//   LOG A MEAL           <- outline (Stage 5)
 //   GP card              <- only if an entry today has blood or black
 //   Today's log          <- the timeline: Edit / Delete on each entry
 //
-// Only what exists is shown: Meal, Heartburn, Mood and Water buttons, streak,
+// Only what exists is shown: Heartburn, Mood and Water buttons, streak,
 // XP and daily goals join in their own stages (no "coming soon" buttons).
 //
 // The list reloads every time Today comes into view (useFocusEffect), so an
@@ -27,20 +28,22 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GpCard } from '@/components/GpCard';
 import { Mascot } from '@/components/Mascot';
 import { TimelineItem } from '@/components/TimelineItem';
-import { listStoolsForDay, softDeleteStool } from '@/db/db';
-import type { TimelineStool } from '@/db/queries';
+import { listDayEntries, softDeleteMeal, softDeleteStool, type DayEntry } from '@/db/db';
 import { hasRedFlag } from '@/lib/stool';
 import { dayRange, todayGreeting } from '@/lib/today';
 import { colors, spacing } from '@/theme';
 
-/** The list: still loading, loaded, or the read failed. */
-type ListState = { status: 'loading' } | { status: 'loaded'; entries: TimelineStool[] } | { status: 'failed' };
+/** The list: still loading, loaded (maybe without meals), or the read failed. */
+type ListState =
+  | { status: 'loading' }
+  | { status: 'loaded'; entries: DayEntry[]; mealsFailed: boolean }
+  | { status: 'failed' };
 
 export default function TodayScreen() {
   const db = useSQLiteContext();
   const [list, setList] = useState<ListState>({ status: 'loading' });
   // The entry waiting for "Delete this entry?", or null when the dialog is closed.
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<DayEntry | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Instant guard against a double tap (state only updates on the next render).
@@ -49,8 +52,8 @@ export default function TodayScreen() {
   /** Reads today's entries. Today = the phone's local day right now. */
   const load = useCallback(async () => {
     try {
-      const entries = await listStoolsForDay(db, dayRange(new Date()));
-      setList({ status: 'loaded', entries });
+      const { entries, mealsFailed } = await listDayEntries(db, dayRange(new Date()));
+      setList({ status: 'loaded', entries, mealsFailed });
     } catch {
       setList({ status: 'failed' });
     }
@@ -65,14 +68,14 @@ export default function TodayScreen() {
 
   /** "Delete": soft delete (the row is kept, hidden everywhere), then reload. */
   async function confirmDelete() {
-    const id = pendingDelete;
+    const item = pendingDelete;
     setPendingDelete(null);
-    if (!id || deletingRef.current) return;
+    if (!item || deletingRef.current) return;
     deletingRef.current = true;
     setDeleting(true);
     setError(null);
     try {
-      await softDeleteStool(db, id);
+      await (item.kind === 'meal' ? softDeleteMeal(db, item.entry.id) : softDeleteStool(db, item.entry.id));
       await load();
     } catch {
       setError("Couldn't delete. Please try again.");
@@ -83,7 +86,7 @@ export default function TodayScreen() {
   }
 
   const entries = list.status === 'loaded' ? list.entries : [];
-  const showGpCard = entries.some((e) => hasRedFlag(e.symptoms));
+  const showGpCard = entries.some((e) => e.kind === 'stool' && hasRedFlag(e.entry.symptoms));
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -95,12 +98,17 @@ export default function TodayScreen() {
             <AppText weight="black" style={styles.title} accessibilityRole="header">
               Today
             </AppText>
-            {list.status === 'loaded' ? <AppText color="muted">{todayGreeting(entries.length)}</AppText> : null}
+            {list.status === 'loaded' && !list.mealsFailed ? (
+              <AppText color="muted">{todayGreeting(entries.length)}</AppText>
+            ) : null}
           </View>
         </View>
 
         {/* Group 2: the main action. */}
-        <ChunkyButton label="LOG A STOOL" size="lg" onPress={() => router.push('/log-stool')} />
+        <View style={styles.group}>
+          <ChunkyButton label="LOG A STOOL" size="lg" onPress={() => router.push('/log-stool')} />
+          <ChunkyButton label="LOG A MEAL" variant="outline" size="lg" onPress={() => router.push('/log-meal')} />
+        </View>
 
         {showGpCard ? <GpCard /> : null}
 
@@ -120,16 +128,27 @@ export default function TodayScreen() {
               <ChunkyButton label="Try again" variant="outline" onPress={load} />
             </>
           ) : null}
-          {list.status === 'loaded' && entries.length === 0 ? (
+          {list.status === 'loaded' && list.mealsFailed ? (
+            <>
+              <AppText color="brickText">Couldn&apos;t load today&apos;s meals.</AppText>
+              <ChunkyButton label="Try again" variant="outline" onPress={load} />
+            </>
+          ) : null}
+          {list.status === 'loaded' && entries.length === 0 && !list.mealsFailed ? (
             <AppText color="muted">Your entries for today will show here.</AppText>
           ) : null}
-          {entries.map((entry) => (
+          {entries.map((item) => (
             <TimelineItem
-              key={entry.id}
-              entry={entry}
+              key={`${item.kind}-${item.entry.id}`}
+              item={item}
               disabled={deleting}
-              onEdit={() => router.push({ pathname: '/log-stool', params: { editId: entry.id } })}
-              onDelete={() => setPendingDelete(entry.id)}
+              onEdit={() =>
+                router.push({
+                  pathname: item.kind === 'meal' ? '/log-meal' : '/log-stool',
+                  params: { editId: item.entry.id },
+                })
+              }
+              onDelete={() => setPendingDelete(item)}
             />
           ))}
         </View>

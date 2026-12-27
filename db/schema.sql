@@ -47,3 +47,23 @@ CREATE TABLE stool_log (
 -- Speeds up "entries between these times" (Today, Insights). It only
 -- contains live rows, so undone entries never slow it down.
 CREATE INDEX idx_stool_log_live ON stool_log (logged_at) WHERE deleted_at IS NULL;
+
+-- One row per meal (Stage 5). Follows the log-table rule above.
+CREATE TABLE meal_log (
+  id             TEXT PRIMARY KEY NOT NULL,
+  logged_at      TEXT NOT NULL,
+  utc_offset_min INTEGER CHECK (utc_offset_min BETWEEN -720 AND 840),
+  meal_type      TEXT NOT NULL CHECK (meal_type IN ('breakfast', 'lunch', 'dinner', 'snack')),
+  description    TEXT,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  deleted_at     TEXT
+);
+CREATE INDEX idx_meal_log_live ON meal_log (logged_at) WHERE deleted_at IS NULL;
+-- The food tags of each meal, one row per tag. The primary key stops the
+-- same tag being saved twice on one meal. Allowed names: lib/meal.ts.
+CREATE TABLE meal_tag (
+  meal_id TEXT NOT NULL REFERENCES meal_log (id),
+  tag     TEXT NOT NULL,
+  PRIMARY KEY (meal_id, tag)
+);

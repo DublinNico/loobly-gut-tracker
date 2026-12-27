@@ -10,6 +10,7 @@ A story is **Done** only when all of these are true:
 **Tested**
 - [ ] Pure logic in `lib/` has unit tests, including edge cases
 - [ ] CI is green
+- [ ] Stage review done (CLAUDE.md "Stage review"): findings fixed or explained
 - [ ] Tested on a real Android phone
 - [ ] Maestro flow added or updated if a user flow changed
 - [ ] Queries ignore soft-deleted rows; undo leaves counts, streak and XP unchanged
