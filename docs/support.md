@@ -76,6 +76,13 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   2. Log meal: tap the meal type at the top.
 - **Tier:** 1
 
+### "It says Couldn't load this meal / today's meals / your last choices."
+- **Likely cause:** reading from the phone's database failed for a moment (`app/log-meal.tsx`, `app/(tabs)/index.tsx`). The meal is not lost: a failed read never deletes anything. On Today, stools (and any GP card) still show.
+- **Fix:**
+  1. Tap **Try again**.
+  2. If it keeps failing, close the app fully and reopen it.
+- **Tier:** 1 (Tier 2 if it keeps happening after a restart)
+
 ### "I can't find the food I ate in the tags."
 - **Likely cause:** the tags are fixed groups (dairy, spicy, fried/fatty…), not individual foods (`MEAL_TAGS` in `lib/meal.ts`).
 - **Fix:** tick the groups that fit, and type the food in **Describe it (optional)**. There's no way to add your own tag yet.

@@ -10,13 +10,8 @@ export const MEAL_TYPES: readonly { key: MealType; label: string }[] = [
   { key: 'snack', label: 'Snack' },
 ];
 
-/** A meal type's name as shown to the user. */
-export const MEAL_TYPE_LABEL: Record<MealType, string> = {
-  breakfast: 'Breakfast',
-  lunch: 'Lunch',
-  dinner: 'Dinner',
-  snack: 'Snack',
-};
+/** A meal type's name as shown to the user, built from MEAL_TYPES so the words live in one place. */
+export const MEAL_TYPE_LABEL = Object.fromEntries(MEAL_TYPES.map((t) => [t.key, t.label])) as Record<MealType, string>;
 
 /**
  * The meal tags, in screen order, in two groups:

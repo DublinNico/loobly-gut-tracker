@@ -109,7 +109,7 @@ Rules: [`docs/data-model.md`](data-model.md). Meal and heartburn tables don't ex
 | 1. Pick a meal type (pick one) and tags, SAVE MEAL saves the meal and its tags; SAVE MEAL off until a type is picked; description trimmed, blank = NULL, capped at 200; an unknown type or the same tag twice is refused; a double tap saves once; a failed save rolls back meal AND tags and keeps the form (EP: type / tags / description; BVA: description length) | TC-FR02-01 | Automated | `lib/__tests__/meal.test.ts`, `db/__tests__/schema.test.ts`, `tests/integration/log-meal.test.tsx` | ✅ CI |
 | Migration v3 keeps every stool row (live and undone) and ends in the same shape as a fresh install | TC-FR02-02 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
 | 3. "Lay down within 3 hours after" (and "Large meal") sit under "Anything else about this meal?", apart from the food and drink tags, and are saved as tags Insights can count | TC-FR02-03 | Automated | `lib/__tests__/meal.test.ts`, `db/__tests__/schema.test.ts`, `tests/integration/log-meal.test.tsx` | ✅ CI |
-| Saved after a meal: "Lunch saved." with a full sentence, Gus cheering, no GP card; Undo reopens Log meal pre-filled | TC-FR02-04 | Automated | `tests/integration/log-meal.test.tsx` | ✅ CI |
+| Saved after a meal: "Lunch saved." with a full sentence, Gus cheering, no GP card; Undo reopens Log meal pre-filled (with Try again if that read fails); Edit shows no form while loading and "Couldn't load this meal." with Try again if the read fails | TC-FR02-04 | Automated | `tests/integration/log-meal.test.tsx` | ✅ CI |
 | 1. On the phone: log Lunch with tags, Saved, Undo, log again; it shows on Today; edit, delete; SAVE MEAL visible without scrolling at 412×892 and 360×780, tags wrap, the keyboard doesn't hide SAVE MEAL | TC-FR02-05 | Manual | Phone | ✅ 2026-12-27 |
 
 Scenario 2 (favourites) comes in Stage 5b. Hiding tags by diet comes with onboarding.
@@ -136,7 +136,7 @@ Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-s
 | 1. Blood or black stool → "Worth a chat with your GP" card on Saved, calm heading (DT: blood × black); the card still shows if reading the entry back fails (Log stool passes the red flag along), and Gus never cheers while the result is unknown | TC-FR17-01 | Automated | `lib/__tests__/stool.test.ts`, `components/__tests__/GpCard.test.tsx`, `tests/integration/log-stool.test.tsx` | ✅ CI |
 | 1. On the phone: tick Blood, save, card shows, no cheering Gus, no sound | TC-FR17-02 | Manual | Phone | ✅ 2026-12-24 |
 
-Today also shows the GP card while any of today's entries has blood or black (so it still shows after an edit adds one): covered by TC-FR17-01 in `tests/integration/today.test.tsx`.
+Today also shows the GP card while any of today's entries has blood or black (so it still shows after an edit adds one): covered by TC-FR17-01 in `tests/integration/today.test.tsx`; `tests/integration/log-meal.test.tsx` checks the card still shows when today's meals fail to load.
 
 Scenarios 2 (diarrhoea 3 days) and 3 (heartburn 3+ weeks) come with Today's and Insights' pattern checks.
 

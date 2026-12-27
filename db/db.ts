@@ -206,14 +206,26 @@ export async function getMeal(db: SQLiteDatabase, id: string): Promise<SavedMeal
 /** Everything on Today's timeline: stools and meals, newest first. */
 export type DayEntry = { kind: 'stool'; entry: TimelineStool } | { kind: 'meal'; entry: SavedMeal };
 
+/** Today's timeline. `mealsFailed`: the stools loaded but the meals didn't. */
+export type DayEntries = { entries: DayEntry[]; mealsFailed: boolean };
+
 /**
  * Today's stools and meals together. Each list comes back newest first, so
  * one merge pass gives the combined order: O(s + m).
+ * If reading stools fails, this throws. If only reading meals fails, the
+ * stools still come back (with mealsFailed), so the GP card for a stool
+ * marked Blood or Black never depends on the meal read (PR #46 review).
  */
-export async function listDayEntries(db: SQLiteDatabase, range: DayRange): Promise<DayEntry[]> {
+export async function listDayEntries(db: SQLiteDatabase, range: DayRange): Promise<DayEntries> {
   const stools = await listStoolsForDay(db, range);
-  const mealRows = await db.getAllAsync<MealRow>(SQL.listMealsForDay, [range.fromIso, range.toIso, range.day]);
-  const meals = mealRows.map(mealFromRow);
+  let meals: SavedMeal[] = [];
+  let mealsFailed = false;
+  try {
+    const mealRows = await db.getAllAsync<MealRow>(SQL.listMealsForDay, [range.fromIso, range.toIso, range.day]);
+    meals = mealRows.map(mealFromRow);
+  } catch {
+    mealsFailed = true;
+  }
   const out: DayEntry[] = [];
   let i = 0;
   let j = 0;
@@ -225,5 +237,5 @@ export async function listDayEntries(db: SQLiteDatabase, range: DayRange): Promi
       out.push({ kind: 'meal', entry: meals[j++] });
     }
   }
-  return out;
+  return { entries: out, mealsFailed };
 }

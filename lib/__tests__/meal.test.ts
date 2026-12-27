@@ -11,6 +11,8 @@ import {
   isMealTag,
   MAX_DESCRIPTION,
   MEAL_TAGS,
+  MEAL_TYPE_LABEL,
+  MEAL_TYPES,
   mealSavedCopy,
   mealTagLabel,
   sameMealForm,
@@ -103,6 +105,11 @@ describe('form rules (TC-EN03-04 for meals)', () => {
 });
 
 describe('words', () => {
+  it('every meal type has its label, the same on Log meal and everywhere else', () => {
+    expect(MEAL_TYPE_LABEL).toEqual({ breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' });
+    for (const t of MEAL_TYPES) expect(MEAL_TYPE_LABEL[t.key]).toBe(t.label);
+  });
+
   it('Saved says which meal, in full sentences', () => {
     expect(mealSavedCopy('lunch')).toEqual({
       heading: 'Lunch saved.',

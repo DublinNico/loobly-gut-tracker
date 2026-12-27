@@ -33,8 +33,11 @@ import { hasRedFlag } from '@/lib/stool';
 import { dayRange, todayGreeting } from '@/lib/today';
 import { colors, spacing } from '@/theme';
 
-/** The list: still loading, loaded, or the read failed. */
-type ListState = { status: 'loading' } | { status: 'loaded'; entries: DayEntry[] } | { status: 'failed' };
+/** The list: still loading, loaded (maybe without meals), or the read failed. */
+type ListState =
+  | { status: 'loading' }
+  | { status: 'loaded'; entries: DayEntry[]; mealsFailed: boolean }
+  | { status: 'failed' };
 
 export default function TodayScreen() {
   const db = useSQLiteContext();
@@ -49,8 +52,8 @@ export default function TodayScreen() {
   /** Reads today's entries. Today = the phone's local day right now. */
   const load = useCallback(async () => {
     try {
-      const entries = await listDayEntries(db, dayRange(new Date()));
-      setList({ status: 'loaded', entries });
+      const { entries, mealsFailed } = await listDayEntries(db, dayRange(new Date()));
+      setList({ status: 'loaded', entries, mealsFailed });
     } catch {
       setList({ status: 'failed' });
     }
@@ -95,7 +98,9 @@ export default function TodayScreen() {
             <AppText weight="black" style={styles.title} accessibilityRole="header">
               Today
             </AppText>
-            {list.status === 'loaded' ? <AppText color="muted">{todayGreeting(entries.length)}</AppText> : null}
+            {list.status === 'loaded' && !list.mealsFailed ? (
+              <AppText color="muted">{todayGreeting(entries.length)}</AppText>
+            ) : null}
           </View>
         </View>
 
@@ -123,7 +128,13 @@ export default function TodayScreen() {
               <ChunkyButton label="Try again" variant="outline" onPress={load} />
             </>
           ) : null}
-          {list.status === 'loaded' && entries.length === 0 ? (
+          {list.status === 'loaded' && list.mealsFailed ? (
+            <>
+              <AppText color="brickText">Couldn&apos;t load today&apos;s meals.</AppText>
+              <ChunkyButton label="Try again" variant="outline" onPress={load} />
+            </>
+          ) : null}
+          {list.status === 'loaded' && entries.length === 0 && !list.mealsFailed ? (
             <AppText color="muted">Your entries for today will show here.</AppText>
           ) : null}
           {entries.map((item) => (

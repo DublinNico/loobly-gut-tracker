@@ -69,10 +69,15 @@ export default function LogMealScreen() {
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false); // instant double-tap guard
   const touchedRef = useRef(false); // a late pre-fill must not overwrite taps
-  // Edit mode: loading until the meal is read; missing if undone or unknown.
-  const [edit, setEdit] = useState<{ status: 'loading' } | { status: 'ready'; original: MealForm } | { status: 'missing' }>(
-    { status: 'loading' },
-  );
+  // Edit mode: loading until the meal is read; missing if undone or unknown;
+  // failed if the read itself went wrong (the meal may still exist: Try again).
+  const [edit, setEdit] = useState<
+    { status: 'loading' } | { status: 'ready'; original: MealForm } | { status: 'missing' } | { status: 'failed' }
+  >({ status: 'loading' });
+  const [editAttempt, setEditAttempt] = useState(0); // bumping it re-runs the read
+  // Undo pre-fill: if reading the undone meal fails, offer Try again (PR #46 review).
+  const [prefillFailed, setPrefillFailed] = useState(false);
+  const [prefillAttempt, setPrefillAttempt] = useState(0);
 
   // ---- "Discard this log?" guard (same rules as Log stool) -----------------
   const [pendingLeave, setPendingLeave] = useState<{ repeat: () => void } | null>(null);
@@ -106,12 +111,14 @@ export default function LogMealScreen() {
         setPrefilled(true);
       })
       .catch(() => {
-        // A nicety: on failure the user just sees an empty form.
+        // The meal is already undone, so say so and offer Try again rather
+        // than silently showing a blank form. Choices made meanwhile are kept.
+        if (!cancelled && !touchedRef.current) setPrefillFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [db, undoneId]);
+  }, [db, undoneId, prefillAttempt]);
 
   // Edit: load the LIVE meal once.
   useEffect(() => {
@@ -129,16 +136,32 @@ export default function LogMealScreen() {
         setEdit({ status: 'ready', original });
       })
       .catch(() => {
-        if (!cancelled) setEdit({ status: 'missing' });
+        // A failed read is not a deleted meal: offer Try again.
+        if (!cancelled) setEdit({ status: 'failed' });
       });
     return () => {
       cancelled = true;
     };
-  }, [db, editId]);
+  }, [db, editId, editAttempt]);
+
+  /** Try again after a failed edit read. */
+  function retryEdit() {
+    setEdit({ status: 'loading' });
+    setEditAttempt((n) => n + 1);
+  }
+
+  /** Try again after a failed Undo pre-fill read. */
+  function retryPrefill() {
+    setPrefillFailed(false);
+    setPrefillAttempt((n) => n + 1);
+  }
 
   /** Every user change goes through here, so a pre-fill knows to stay out. */
   function changeForm(update: (f: MealForm) => MealForm) {
     touchedRef.current = true;
+    // Once the user starts filling in, a pre-fill can no longer replace their
+    // choices, so stop offering Try again for it (stage review, PR #46).
+    setPrefillFailed(false);
     setForm(update);
   }
 
@@ -174,6 +197,9 @@ export default function LogMealScreen() {
   }
 
   const editBlocked = editId !== null && edit.status !== 'ready';
+  // In edit mode the form only appears once the meal is loaded, so nothing
+  // typed during loading can be overwritten by the loaded meal.
+  const showForm = editId === null || edit.status === 'ready';
   const canSave = form.mealType !== null && !saving && !editBlocked;
 
   return (
@@ -197,55 +223,72 @@ export default function LogMealScreen() {
           <AppText weight="black" style={styles.title} accessibilityRole="header">
             {editId ? 'Change this meal' : 'What did you eat?'}
           </AppText>
+          {editId && edit.status === 'loading' ? <AppText color="muted">Loading this meal…</AppText> : null}
           {editId && edit.status === 'missing' ? (
             <AppText color="brickText">This meal was deleted, so it can&apos;t be changed.</AppText>
           ) : null}
+          {editId && edit.status === 'failed' ? (
+            <View style={styles.group}>
+              <AppText color="brickText">Couldn&apos;t load this meal.</AppText>
+              <ChunkyButton label="Try again" variant="outline" onPress={retryEdit} />
+            </View>
+          ) : null}
+          {prefillFailed ? (
+            <View style={styles.group}>
+              <AppText color="brickText">Couldn&apos;t bring back your last choices.</AppText>
+              <ChunkyButton label="Try again" variant="outline" onPress={retryPrefill} />
+            </View>
+          ) : null}
 
-          {/* Group 1: meal type, pick one. */}
-          <View accessibilityRole="radiogroup" style={styles.chips}>
-            {MEAL_TYPES.map((t) => (
-              <Chip
-                key={t.key}
-                label={t.label}
-                role="radio"
-                tone="terracotta"
-                selected={form.mealType === t.key}
-                onToggle={() => changeForm((f) => ({ ...f, mealType: t.key }))}
-              />
-            ))}
-          </View>
-
-          {/* Group 2: an optional short description. */}
-          <TextInput
-            value={form.description}
-            onChangeText={(text) => changeForm((f) => ({ ...f, description: text }))}
-            placeholder="Describe it (optional)"
-            placeholderTextColor={colors.muted}
-            maxLength={MAX_DESCRIPTION}
-            accessibilityLabel="Describe it (optional)"
-            style={styles.input}
-          />
-
-          {/* Groups 3 and 4: tags, tick any. Food and drink first, then facts
-              about the meal itself (they're reflux triggers, not ingredients). */}
-          {TAG_SECTIONS.map((section) => (
-            <View key={section.group} style={styles.group}>
-              <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
-                {section.title}
-              </AppText>
-              <View style={styles.chips}>
-                {tagsInGroup(section.group).map((t) => (
+          {showForm ? (
+            <>
+              {/* Group 1: meal type, pick one. */}
+              <View accessibilityRole="radiogroup" style={styles.chips}>
+                {MEAL_TYPES.map((t) => (
                   <Chip
                     key={t.key}
                     label={t.label}
+                    role="radio"
                     tone="terracotta"
-                    selected={form.tags.has(t.key)}
-                    onToggle={(on) => changeForm((f) => toggleTag(f, t.key, on))}
+                    selected={form.mealType === t.key}
+                    onToggle={() => changeForm((f) => ({ ...f, mealType: t.key }))}
                   />
                 ))}
               </View>
-            </View>
-          ))}
+
+              {/* Group 2: an optional short description. */}
+              <TextInput
+                value={form.description}
+                onChangeText={(text) => changeForm((f) => ({ ...f, description: text }))}
+                placeholder="Describe it (optional)"
+                placeholderTextColor={colors.muted}
+                maxLength={MAX_DESCRIPTION}
+                accessibilityLabel="Describe it (optional)"
+                style={styles.input}
+              />
+
+              {/* Groups 3 and 4: tags, tick any. Food and drink first, then facts
+                  about the meal itself (they're reflux triggers, not ingredients). */}
+              {TAG_SECTIONS.map((section) => (
+                <View key={section.group} style={styles.group}>
+                  <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+                    {section.title}
+                  </AppText>
+                  <View style={styles.chips}>
+                    {tagsInGroup(section.group).map((t) => (
+                      <Chip
+                        key={t.key}
+                        label={t.label}
+                        tone="terracotta"
+                        selected={form.tags.has(t.key)}
+                        onToggle={(on) => changeForm((f) => toggleTag(f, t.key, on))}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </>
+          ) : null}
         </ScrollView>
 
         {/* Pinned footer: outside the ScrollView, so always on screen. */}
@@ -289,7 +332,7 @@ const styles = StyleSheet.create({
   group: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   input: {
-    minHeight: touchTarget + 4,
+    minHeight: touchTarget + spacing.xs,
     borderWidth: 2,
     borderColor: colors.border,
     borderRadius: radii.md,
