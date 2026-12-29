@@ -425,7 +425,7 @@ describe('Meal favourites (Stage 5b, FR-02 Scenario 2)', () => {
       { saveAsFavourite: true },
     );
   }
-  const FAV = { name: 'Log Porridge & banana again, as Breakfast' };
+  const FAV = { name: 'Log Porridge & banana again, as Breakfast, with Dairy, Fruit' };
 
   it('TC-FR02-06 no past meals yet: no lists and no "Log a new meal" heading; the toggle appears once there is a description', async () => {
     await openLogMeal();
@@ -454,7 +454,7 @@ describe('Meal favourites (Stage 5b, FR-02 Scenario 2)', () => {
     expect(screen.getByText('Log a new meal')).toBeTruthy();
     expect(screen.getByRole('button', FAV)).toBeTruthy();
     expect(screen.queryByText('Recent meals')).toBeNull(); // already a favourite, so not listed twice
-    expect(screen.getByText('Breakfast · 2 tags')).toBeTruthy();
+    expect(screen.getByText('Breakfast · Dairy, Fruit')).toBeTruthy();
   });
 
   it('TC-FR02-07 one tap logs the favourite as a new meal and opens Saved; Undo pre-fills it', async () => {
@@ -538,8 +538,8 @@ describe('Meal favourites (Stage 5b, FR-02 Scenario 2)', () => {
     mockState.guard = { on: false, disabled: false, callback: null };
     await openLogMeal();
     expect(await screen.findByText('Recent meals')).toBeTruthy();
-    expect(screen.getByText('Lunch · 2 tags')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Log chicken curry again, as Lunch' }));
+    expect(screen.getByText('Lunch · Dairy, Spicy')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Log chicken curry again, as Lunch, with Dairy, Spicy' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
     const call = router.replace.mock.calls[0][0] as { pathname: string; params: { id: string } };
     expect(call.pathname).toBe('/saved');
@@ -628,7 +628,7 @@ describe('Meal favourites (Stage 5b, FR-02 Scenario 2)', () => {
     breakReads('getFirstAsync', 'm.deleted_at IS NULL', 'hang'); // the save never finishes
     // Not awaited: the press starts a save that (on purpose) never ends.
     void fireEvent.press(link);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Log chicken curry again, as Lunch' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Log chicken curry again, as Lunch, with Dairy, Spicy' })).toBeDisabled());
     expect(screen.getByRole('button', { name: 'Save chicken curry, Lunch, as a favourite' })).toBeDisabled();
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
   });

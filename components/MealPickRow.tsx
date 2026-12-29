@@ -4,7 +4,7 @@
 // Used for both lists: "Your favourites" and "Recent meals".
 //
 //   Porridge & banana                [ LOG IT ]
-//   Breakfast · 2 tags
+//   Breakfast · Dairy, Fruit
 //   Remove            (or "Save as favourite")
 //
 // LOG IT is the clear way to pick it (outline, so SAVE MEAL stays the
@@ -17,7 +17,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import type { MealTemplate } from '@/db/queries';
-import { favouriteDetail, MEAL_TYPE_LABEL } from '@/lib/meal';
+import { favouriteDetail, logAgainLabel } from '@/lib/meal';
 import { colors, radii, spacing, touchTarget } from '@/theme';
 
 type MealPickRowProps = {
@@ -38,7 +38,7 @@ export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPi
           {meal.name}
         </AppText>
         <AppText color="muted" numberOfLines={1}>
-          {favouriteDetail(meal.mealType, meal.tags.length)}
+          {favouriteDetail(meal.mealType, meal.tags)}
         </AppText>
         <Pressable
           onPress={secondary.onPress}
@@ -58,7 +58,7 @@ export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPi
         variant="outline"
         onPress={onLog}
         disabled={disabled}
-        accessibilityLabel={`Log ${meal.name} again, as ${MEAL_TYPE_LABEL[meal.mealType]}`}
+        accessibilityLabel={logAgainLabel(meal.name, meal.mealType, meal.tags)}
       />
     </View>
   );
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
   },
-  text: { flex: 1, gap: 2 },
+  text: { flex: 1, gap: spacing.xs },
   // The link is small to look at, but its tap area reaches the 44px target
   // (minHeight plus hitSlop).
   link: { alignSelf: 'flex-start', minHeight: touchTarget - spacing.md, justifyContent: 'center' },

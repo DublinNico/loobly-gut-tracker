@@ -88,8 +88,9 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Fix:**
   1. Tap **LOG IT** next to the meal. It's logged straight away; logged the wrong one? Tap **Logged by mistake? Undo** on the Saved screen.
   2. To keep a recent meal handy, tap **Save as favourite** under it. You can also tick **Save as a favourite too** (it appears once you type a description) when logging a new meal.
-  3. To take a favourite off the list, tap **Remove** under it. Meals you already logged stay, and it shows under Recent meals again.
-  4. A meal isn't listed? Check it had a description, and that it wasn't undone or deleted.
+  3. To take a favourite off the list, tap **Remove** under it, then **Remove** again in the box that asks "Remove this favourite?". Meals you already logged stay. It can show under Recent meals again, if you logged it with a description, didn't undo it, and it's one of your 3 most recent meals.
+  5. Names match whatever the case for plain letters (A–Z): "Toast" and "TOAST" are the same meal. Accented capitals (for example "Éclair" and "éclair") are treated as two different meals for now.
+  4. A meal isn't listed? Check it had a description, that it wasn't undone or deleted, and that it's one of the 3 most recent.
 - **Tier:** 1
 
 ### "I can't find the food I ate in the tags."

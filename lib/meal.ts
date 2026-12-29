@@ -121,10 +121,20 @@ export function toNewMeal(form: MealForm, now: Date): NewMeal {
   return { loggedAt: now, mealType: form.mealType, tags: sortTags(form.tags), description: description || null };
 }
 
-/** A favourite's second line on Log meal, e.g. "Breakfast · 3 tags" or "Snack · no tags". */
-export function favouriteDetail(mealType: MealType, tagCount: number): string {
-  const tags = tagCount === 0 ? 'no tags' : tagCount === 1 ? '1 tag' : `${tagCount} tags`;
-  return `${MEAL_TYPE_LABEL[mealType]} · ${tags}`;
+/**
+ * A past meal's second line on Log meal: the type and the tag NAMES, e.g.
+ * "Breakfast · Dairy, Fruit" or "Snack · no tags". Names, not a count, so two
+ * "Toast" meals with different tags can be told apart (PR #48 review). O(k).
+ */
+export function favouriteDetail(mealType: MealType, tags: readonly MealTag[]): string {
+  const names = tags.length === 0 ? 'no tags' : tags.map(mealTagLabel).join(', ');
+  return `${MEAL_TYPE_LABEL[mealType]} · ${names}`;
+}
+
+/** LOG IT's screen-reader label: name, type and tags, e.g. "Log Toast again, as Breakfast, with Dairy, Gluten". */
+export function logAgainLabel(name: string, mealType: MealType, tags: readonly MealTag[]): string {
+  const withTags = tags.length === 0 ? 'no tags' : `with ${tags.map(mealTagLabel).join(', ')}`;
+  return `Log ${name} again, as ${MEAL_TYPE_LABEL[mealType]}, ${withTags}`;
 }
 
 /** The Saved screen's words for a meal: full sentences, no judgement. */

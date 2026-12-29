@@ -137,7 +137,9 @@ describe('one-tap logging (TC-FR02-07)', () => {
     await insertMeal(t.asExpo, meal(), { saveAsFavourite: true });
     const [fav] = await listFavourites(t.asExpo);
     const id = await logFavourite(t.asExpo, fav.id);
-    await insertMeal(t.asExpo, meal({ mealType: 'snack', tags: ['mint'] }), { saveAsFavourite: true }); // changes it
+    // Same name AND type, new tags: this UPDATES that favourite (name + type match).
+    await insertMeal(t.asExpo, meal({ tags: ['mint'] }), { saveAsFavourite: true });
+    expect((await listFavourites(t.asExpo))[0]).toMatchObject({ id: fav.id, tags: ['mint'] });
     await removeFavourite(t.asExpo, fav.id);
     expect(await getLiveMeal(t.asExpo, id!)).toMatchObject({ mealType: 'breakfast', tags: ['dairy', 'fruit'] });
     expect(t.raw.prepare('SELECT deleted_at FROM meal_favourite').get()).toEqual({ deleted_at: expect.any(String) });
