@@ -89,3 +89,24 @@ CREATE TABLE meal_favourite_tag (
   tag          TEXT NOT NULL,
   PRIMARY KEY (favourite_id, tag)
 );
+
+-- Heartburn / reflux (Stage 6, FR-03). A log table (EN-05 columns).
+-- severity: 1-5 = an episode (Mild ... Severe); 0 = "No heartburn", which
+-- logs the day as checked but is never counted as an episode.
+CREATE TABLE reflux_log (
+  id             TEXT PRIMARY KEY NOT NULL,
+  logged_at      TEXT NOT NULL,
+  utc_offset_min INTEGER CHECK (utc_offset_min BETWEEN -720 AND 840),
+  severity       INTEGER NOT NULL CHECK (severity BETWEEN 0 AND 5),
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  deleted_at     TEXT
+);
+CREATE INDEX idx_reflux_log_live ON reflux_log (logged_at) WHERE deleted_at IS NULL;
+-- What you felt, when it started and what helped, one row per tag (same
+-- rules as meal_tag). Allowed names: lib/reflux.ts. "No heartburn" has none.
+CREATE TABLE reflux_tag (
+  reflux_id TEXT NOT NULL REFERENCES reflux_log (id),
+  tag       TEXT NOT NULL,
+  PRIMARY KEY (reflux_id, tag)
+);

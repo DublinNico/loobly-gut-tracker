@@ -95,7 +95,7 @@ afterEach(() => mockState.db!.raw.close());
 describe('Today', () => {
   it('TC-FR12-01 an empty day: Gus says so in a full sentence, and LOG A STOOL opens the form', async () => {
     await openToday();
-    expect(await screen.findByText("Nothing logged yet today. Log a stool or a meal to get started.")).toBeTruthy();
+    expect(await screen.findByText("Nothing logged yet today. Log a stool, a meal or heartburn to get started.")).toBeTruthy();
     expect(screen.getByText('Your entries for today will show here.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'LOG A STOOL' }));
     expect(router.push).toHaveBeenCalledWith('/log-stool');
@@ -155,7 +155,7 @@ describe('Today', () => {
     await waitFor(() => expect(screen.queryByText(/Type 4:/)).toBeNull());
     expect(rows()).toHaveLength(1);
     expect(rows()[0].deleted_at).not.toBeNull();
-    expect(screen.getByText("Nothing logged yet today. Log a stool or a meal to get started.")).toBeTruthy();
+    expect(screen.getByText("Nothing logged yet today. Log a stool, a meal or heartburn to get started.")).toBeTruthy();
   });
 
   it('a failed read says so and offers Try again', async () => {

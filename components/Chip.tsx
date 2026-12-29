@@ -17,7 +17,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { colors, radii, spacing, tones, touchTarget, type Tone } from '@/theme';
+import { colors, radii, spacing, tones, touchTarget, typeScale, type Tone } from '@/theme';
 
 type ChipProps = {
   /** Text on the chip. */
@@ -75,6 +75,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   label: {
-    fontSize: 15,
+    ...typeScale.small,
   },
 });

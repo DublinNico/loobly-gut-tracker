@@ -9,7 +9,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, spacing, typeScale } from '@/theme';
 
 type GpCardProps = {
   /** The heading. */
@@ -44,5 +44,5 @@ const styles = StyleSheet.create({
     borderColor: colors.brick,
     backgroundColor: colors.brickTint,
   },
-  title: { fontSize: 17 },
+  title: { ...typeScale.body },
 });

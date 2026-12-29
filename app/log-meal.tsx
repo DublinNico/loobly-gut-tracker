@@ -67,7 +67,7 @@ import {
 } from '@/lib/meal';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
-import { colors, fonts, radii, spacing, touchTarget } from '@/theme';
+import { colors, fonts, radii, spacing, touchTarget, typeScale } from '@/theme';
 
 /** The two tag headings, in screen order. */
 const TAG_SECTIONS: readonly { group: MealTagGroup; title: string }[] = [
@@ -555,8 +555,8 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
   close: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
-  title: { fontSize: 24 },
-  subtitle: { fontSize: 17 },
+  title: { ...typeScale.title },
+  subtitle: { ...typeScale.body },
   group: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   input: {
@@ -567,7 +567,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     paddingHorizontal: spacing.md,
     fontFamily: fonts.bold,
-    fontSize: 16,
+    ...typeScale.body,
     color: colors.ink,
   },
   footer: {

@@ -6,6 +6,7 @@
 // SQLite in Node and prove they work. Only db/ files import this.
 import { offsetMinutesAt } from '@/lib/localDay';
 import { isMealTag, sortTags as sortTagsByScreen, type MealTag, type MealType, type NewMeal } from '@/lib/meal';
+import { isRefluxTag, isSeverity, sortRefluxTags, type NewReflux, type RefluxTag, type Severity } from '@/lib/reflux';
 import type { BristolType, NewStool, StoolSymptoms } from '@/lib/stool';
 
 /**
@@ -163,6 +164,38 @@ export const SQL = {
       )
     ORDER BY logged_at DESC
     LIMIT ?`,
+
+  // ---- Heartburn / reflux (Stage 6) ----
+  insertReflux: `
+    INSERT INTO reflux_log (id, logged_at, utc_offset_min, severity, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)`,
+  insertRefluxTag: `INSERT INTO reflux_tag (reflux_id, tag) VALUES (?, ?)`,
+  // Edit replaces the tags (a list attached to the entry, like meal_tag).
+  deleteRefluxTags: `DELETE FROM reflux_tag WHERE reflux_id = ?`,
+  softDeleteReflux: `
+    UPDATE reflux_log SET deleted_at = ?, updated_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
+  // Edit: the severity changes, never the time. An undone entry isn't changed.
+  updateReflux: `
+    UPDATE reflux_log SET severity = ?, updated_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
+  // Live OR undone (Undo pre-fill only), tags as one comma-separated text.
+  getReflux: `
+    SELECT r.id, r.logged_at, r.utc_offset_min, r.severity, r.deleted_at,
+           (SELECT group_concat(tag) FROM reflux_tag WHERE reflux_id = r.id) AS tags
+    FROM reflux_log r WHERE r.id = ?`,
+  getLiveReflux: `
+    SELECT r.id, r.logged_at, r.utc_offset_min, r.severity, r.deleted_at,
+           (SELECT group_concat(tag) FROM reflux_tag WHERE reflux_id = r.id) AS tags
+    FROM reflux_log r WHERE r.id = ? AND r.deleted_at IS NULL`,
+  // Today's heartburn logs (severity 0 included), like listMealsForDay.
+  listRefluxForDay: `
+    SELECT r.id, r.logged_at, r.utc_offset_min, r.severity, r.deleted_at,
+           (SELECT group_concat(tag) FROM reflux_tag WHERE reflux_id = r.id) AS tags
+    FROM reflux_log r
+    WHERE r.deleted_at IS NULL AND r.logged_at >= ? AND r.logged_at < ?
+      AND ${LOCAL_DAY_SQL} = ?
+    ORDER BY r.logged_at DESC`,
 } as const;
 
 /** One row of SQL.getStool, exactly as SQLite returns it (0/1 for yes/no). */
@@ -355,4 +388,59 @@ export function favouriteFromRow(row: FavouriteRow): MealTemplate {
   const tags = (row.tags ? row.tags.split(',') : []).filter(isMealTag);
   // The schema's CHECK keeps meal_type to the four values, so this cast is safe.
   return { id: row.id, name: row.name, mealType: row.meal_type as MealType, tags: sortTagsByScreen(tags) };
+}
+
+// ---------------------------------------------------------------------------
+// Heartburn / reflux (Stage 6)
+// ---------------------------------------------------------------------------
+
+/** One heartburn row, as SQLite returns it (tags as 'burping,nausea' or NULL). */
+export type RefluxRow = {
+  id: string;
+  logged_at: string;
+  utc_offset_min: number | null;
+  severity: number;
+  deleted_at: string | null;
+  tags: string | null;
+};
+
+/** A saved heartburn entry in app terms. severity 0 = "No heartburn". */
+export type SavedReflux = {
+  id: string;
+  loggedAt: string;
+  offsetMin: number | null;
+  severity: Severity;
+  /** In screen order; unknown tag text (from a newer app version) is skipped. */
+  tags: RefluxTag[];
+  deleted: boolean;
+};
+
+/** Turns a heartburn row into app terms. Pure, so it's tested without a database. */
+export function refluxFromRow(row: RefluxRow): SavedReflux {
+  const tags = (row.tags ? row.tags.split(',') : []).filter(isRefluxTag);
+  return {
+    id: row.id,
+    loggedAt: row.logged_at,
+    offsetMin: row.utc_offset_min,
+    // The schema's CHECK keeps severity to 0-5; the guard keeps the type honest.
+    severity: isSeverity(row.severity) ? row.severity : 0,
+    tags: sortRefluxTags(tags),
+    deleted: row.deleted_at !== null,
+  };
+}
+
+/** Values for SQL.insertReflux. The offset is the phone's AT loggedAt (see stoolInsertParams). */
+export function refluxInsertParams(
+  id: string,
+  r: NewReflux,
+  now: Date,
+  utcOffsetMin: number = offsetMinutesAt(r.loggedAt),
+): (string | number | null)[] {
+  const nowText = now.toISOString();
+  return [id, r.loggedAt.toISOString(), utcOffsetMin, r.severity, nowText, nowText];
+}
+
+/** Values for SQL.updateReflux: the severity changes, never the time. */
+export function refluxUpdateParams(id: string, r: NewReflux, now: Date): (string | number | null)[] {
+  return [r.severity, now.toISOString(), id];
 }

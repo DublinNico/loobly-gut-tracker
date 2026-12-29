@@ -2,7 +2,7 @@ import { Link, Stack } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { colors, spacing, touchTarget } from '@/theme';
+import { colors, spacing, touchTarget, typeScale } from '@/theme';
 
 export default function NotFoundScreen() {
   return (
@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   title: {
-    fontSize: 20,
+    ...typeScale.title,
   },
   link: {
     marginTop: spacing.md,

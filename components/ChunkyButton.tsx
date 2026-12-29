@@ -18,15 +18,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import {
-  buttonVariants,
-  chunky,
-  colors,
-  radii,
-  spacing,
-  touchTarget,
-  type ButtonVariant,
-} from '@/theme';
+import { buttonVariants, chunky, colors, radii, spacing, touchTarget, typeScale, type ButtonVariant } from '@/theme';
 
 // Vertical padding inside the button (12dp).
 const PADDING_VERTICAL = spacing.sm + spacing.xs;
@@ -140,11 +132,11 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
   },
   label: {
-    fontSize: 17,
+    ...typeScale.body,
     textAlign: 'center', // long labels wrap onto a new line, centred
   },
   labelLarge: {
-    fontSize: 20,
+    ...typeScale.body,
     letterSpacing: 1,
   },
   disabled: {

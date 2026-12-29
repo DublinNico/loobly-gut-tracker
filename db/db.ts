@@ -33,9 +33,15 @@ import {
   type FavouriteRow,
   type MealTemplate,
   type RecentMeal,
+  refluxFromRow,
+  refluxInsertParams,
+  refluxUpdateParams,
+  type RefluxRow,
+  type SavedReflux,
 } from '@/db/queries';
 import { pendingMigrations } from '@/lib/migrate';
 import type { NewMeal } from '@/lib/meal';
+import type { NewReflux } from '@/lib/reflux';
 import type { NewStool } from '@/lib/stool';
 import type { DayRange } from '@/lib/today';
 
@@ -330,39 +336,99 @@ export async function getMeal(db: SQLiteDatabase, id: string): Promise<SavedMeal
   return row ? mealFromRow(row) : null;
 }
 
-/** Everything on Today's timeline: stools and meals, newest first. */
-export type DayEntry = { kind: 'stool'; entry: TimelineStool } | { kind: 'meal'; entry: SavedMeal };
+// ---------------------------------------------------------------------------
+// Heartburn / reflux (Stage 6)
+// ---------------------------------------------------------------------------
 
-/** Today's timeline. `mealsFailed`: the stools loaded but the meals didn't. */
-export type DayEntries = { entries: DayEntry[]; mealsFailed: boolean };
+/** Saves a heartburn entry and its tags in ONE transaction (all or nothing); returns its id. */
+export async function insertReflux(db: SQLiteDatabase, r: NewReflux): Promise<string> {
+  const id = Crypto.randomUUID();
+  const now = new Date();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(SQL.insertReflux, refluxInsertParams(id, r, now));
+    // "No heartburn" (0) never has tags, whatever the caller passed.
+    if (r.severity > 0) for (const tag of r.tags) await db.runAsync(SQL.insertRefluxTag, [id, tag]);
+  });
+  return id;
+}
 
 /**
- * Today's stools and meals together. Each list comes back newest first, so
- * one merge pass gives the combined order: O(s + m).
- * If reading stools fails, this throws. If only reading meals fails, the
- * stools still come back (with mealsFailed), so the GP card for a stool
- * marked Blood or Black never depends on the meal read (PR #46 review).
+ * Edit: a new severity and tags for a LIVE entry (its time stays), in one
+ * transaction. Returns false (and changes nothing) if it was undone meanwhile.
+ */
+export async function updateReflux(db: SQLiteDatabase, id: string, r: NewReflux): Promise<boolean> {
+  let updated = false;
+  await db.withTransactionAsync(async () => {
+    const result = await db.runAsync(SQL.updateReflux, refluxUpdateParams(id, r, new Date()));
+    if (result.changes === 0) return; // undone meanwhile: leave its tags alone
+    await db.runAsync(SQL.deleteRefluxTags, [id]);
+    if (r.severity > 0) for (const tag of r.tags) await db.runAsync(SQL.insertRefluxTag, [id, tag]);
+    updated = true;
+  });
+  return updated;
+}
+
+/** Undo / Delete: hides the entry everywhere by setting deleted_at. The row and its tags are kept. */
+export async function softDeleteReflux(db: SQLiteDatabase, id: string): Promise<void> {
+  const now = new Date().toISOString();
+  await db.runAsync(SQL.softDeleteReflux, [now, now, id]);
+}
+
+/** One LIVE heartburn entry by id (the Saved screen and Edit). */
+export async function getLiveReflux(db: SQLiteDatabase, id: string): Promise<SavedReflux | null> {
+  const row = await db.getFirstAsync<RefluxRow>(SQL.getLiveReflux, [id]);
+  return row ? refluxFromRow(row) : null;
+}
+
+/** One heartburn entry by id, live OR undone (Undo pre-fill only; check `deleted`). */
+export async function getReflux(db: SQLiteDatabase, id: string): Promise<SavedReflux | null> {
+  const row = await db.getFirstAsync<RefluxRow>(SQL.getReflux, [id]);
+  return row ? refluxFromRow(row) : null;
+}
+
+/** Everything on Today's timeline: stools, meals and heartburn logs, newest first. */
+export type DayEntry =
+  | { kind: 'stool'; entry: TimelineStool }
+  | { kind: 'meal'; entry: SavedMeal }
+  | { kind: 'reflux'; entry: SavedReflux };
+
+/**
+ * Today's timeline. `mealsFailed` / `refluxFailed`: the stools loaded but
+ * that list didn't (each is shown with its own Try again).
+ */
+export type DayEntries = { entries: DayEntry[]; mealsFailed: boolean; refluxFailed: boolean };
+
+/** Runs a read; on failure returns null instead of throwing, so the other lists still show. */
+async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Today's stools, meals and heartburn logs together, newest first.
+ * If reading stools fails, this throws. If only meals or heartburn fail,
+ * the rest still come back (with a flag), so the GP card for a stool marked
+ * Blood or Black never depends on the other reads (PR #46 review).
+ * Order: by time, newest first; at the same time stool, then meal, then
+ * heartburn (a stable sort keeps that). O(n log n), n = entries today.
  */
 export async function listDayEntries(db: SQLiteDatabase, range: DayRange): Promise<DayEntries> {
+  const args = [range.fromIso, range.toIso, range.day];
   const stools = await listStoolsForDay(db, range);
-  let meals: SavedMeal[] = [];
-  let mealsFailed = false;
-  try {
-    const mealRows = await db.getAllAsync<MealRow>(SQL.listMealsForDay, [range.fromIso, range.toIso, range.day]);
-    meals = mealRows.map(mealFromRow);
-  } catch {
-    mealsFailed = true;
-  }
-  const out: DayEntry[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < stools.length || j < meals.length) {
-    // ISO text sorts in time order, so >= compares times. Ties: stool first.
-    if (j >= meals.length || (i < stools.length && stools[i].loggedAt >= meals[j].loggedAt)) {
-      out.push({ kind: 'stool', entry: stools[i++] });
-    } else {
-      out.push({ kind: 'meal', entry: meals[j++] });
-    }
-  }
-  return { entries: out, mealsFailed };
+  const meals = await orNull(async () => (await db.getAllAsync<MealRow>(SQL.listMealsForDay, args)).map(mealFromRow));
+  const reflux = await orNull(async () =>
+    (await db.getAllAsync<RefluxRow>(SQL.listRefluxForDay, args)).map(refluxFromRow),
+  );
+  const entries: DayEntry[] = [
+    ...stools.map((entry): DayEntry => ({ kind: 'stool', entry })),
+    ...(meals ?? []).map((entry): DayEntry => ({ kind: 'meal', entry })),
+    ...(reflux ?? []).map((entry): DayEntry => ({ kind: 'reflux', entry })),
+  ];
+  // ISO text sorts in time order. Array.prototype.sort is stable, so ties keep
+  // the kind order above.
+  entries.sort((a, b) => (a.entry.loggedAt < b.entry.loggedAt ? 1 : a.entry.loggedAt > b.entry.loggedAt ? -1 : 0));
+  return { entries, mealsFailed: meals === null, refluxFailed: reflux === null };
 }

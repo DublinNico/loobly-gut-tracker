@@ -1,9 +1,10 @@
 // =============================================================================
 // components/TimelineItem.tsx: one entry on the Today timeline (Stage 4)
 // -----------------------------------------------------------------------------
-// Shows the time, a drawing (Bristol type, or a plate for a meal), what it
-// was and its details (symptoms, or food tags), with Edit and Delete. Both are outline buttons: Today's one solid button is
-// "Log a stool" (CLAUDE.md: one primary action per screen).
+// Shows the time, a drawing (Bristol type, a plate for a meal, a flame for
+// heartburn), what it was and its details (symptoms, food tags or heartburn
+// tags), with Edit and Delete. Both are outline buttons: Today's one solid
+// button is "Log a stool" (CLAUDE.md: one primary action per screen).
 // =============================================================================
 
 import { StyleSheet, View } from 'react-native';
@@ -12,10 +13,11 @@ import { AppText } from '@/components/AppText';
 import { BristolIcon } from '@/components/BristolIcon';
 import { Card } from '@/components/Card';
 import { ChunkyButton } from '@/components/ChunkyButton';
+import { Flame } from '@/components/SeverityOption';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { DayEntry } from '@/db/db';
-import { entryText, mealEntryText, timeLabel } from '@/lib/today';
+import { entryText, mealEntryText, refluxEntryText, timeLabel } from '@/lib/today';
 import { colors, radii, spacing } from '@/theme';
 
 type TimelineItemProps = {
@@ -29,7 +31,8 @@ type TimelineItemProps = {
 export function TimelineItem({ item, onEdit, onDelete, disabled = false }: TimelineItemProps) {
   const { entry } = item;
   const time = timeLabel(entry.loggedAt, entry.offsetMin);
-  const { title, detail } = item.kind === 'meal' ? mealEntryText(item.entry) : entryText(item.entry);
+  const { title, detail } =
+    item.kind === 'meal' ? mealEntryText(item.entry) : item.kind === 'reflux' ? refluxEntryText(item.entry) : entryText(item.entry);
   // What TalkBack reads for the row, and the start of each button's label,
   // so "Edit" says WHICH entry it edits.
   const spoken = `${time}, ${title}${detail ? `, ${detail}` : ''}`;
@@ -39,6 +42,11 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
       <View style={styles.row} accessible accessibilityLabel={spoken}>
         {item.kind === 'meal' ? (
           <MealIcon />
+        ) : item.kind === 'reflux' ? (
+          // Mustard flame for an episode; a pale one for "No heartburn".
+          <View aria-hidden style={styles.icon}>
+            <Flame color={item.entry.severity > 0 ? colors.mustard : colors.border} size={34} />
+          </View>
         ) : item.entry.bristolType !== null ? (
           <BristolIcon type={item.entry.bristolType} size={40} />
         ) : (

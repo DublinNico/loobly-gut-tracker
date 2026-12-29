@@ -70,6 +70,13 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 - Brick #B83A2E (tint #FBE3E0, text on tint #8A2318) — warnings (blood)
 - Mustard #E9B44C (shadow #B8862A, tint #FBF0D6, text on tint #6E4F0C; text on mustard = ink) — heartburn/reflux, badges, stars
 - Font: Nunito 700–900. Radius 14–18. Buttons: solid colour + 5px darker bottom border, press = shift down 3px.
+- Type scale (size/line height in dp, set once in `theme.ts`; never use other sizes):
+  - display 36/40: big numbers, Saved screen
+  - title 24/31: screen and card titles
+  - body 16/26: default text, buttons, inputs
+  - small 13/20: captions, timestamps, chips
+  - tiny 12/16: tab bar labels only
+  - Respect the phone's font size setting: never turn off font scaling, and let text wrap rather than cut off.
 - Touch targets ≥ 44px. Text contrast ≥ 4.5:1.
 - Reference phone: Samsung Galaxy A27 (6.7", 1080×2340, ~412×892 dp). Wireframes are drawn at 412×892. On every screen, the content area scrolls and the action buttons (SAVE, DONE, footers, tab bar) stay pinned and visible; test layouts at this size and at a small phone (360×780).
 
@@ -104,6 +111,8 @@ Applies from Stage 6; existing screens are updated when we next work on them.
 - **Frequency of use:** the more often an action is used, the less it animates. + Water, + Cigarette, + Vape, chips and tab changes: 150ms or less, no Gus. Saved screen: short, and never blocks the next tap. Big Gus moments are for streak milestones, badges and the daily goal only.
 - **Respond fast:** every tap gives visible feedback within 100ms, and every log shows its result within 400ms. Quick logs update the screen straight away, then write to SQLite; if the write fails, roll back and show an error. Full logs write first (it's fast) and show the result as soon as it's saved. No spinners for local data.
 - **Reduce Motion:** replace pulses, bounces and scaling with a simple fade or no animation. Haptics still follow their own toggle.
+- **Interruptible:** a tap during any animation responds immediately. Never lock the screen until an animation ends.
+- **Gus:** squash and stretch on landing, a small crouch before a jump, and his sprout settles ~100ms after his body. Ease in and out, never linear.
 
 ## Rules
 

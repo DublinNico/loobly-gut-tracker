@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ColorValue } from 'react-native';
 
-import { colors, fonts } from '@/theme';
+import { colors, fonts, typeScale } from '@/theme';
 
 type TabIconProps = {
   name: SymbolViewProps['name'];
@@ -24,7 +24,7 @@ export default function TabLayout() {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
         },
-        tabBarLabelStyle: { fontFamily: fonts.extraBold, fontSize: 12 },
+        tabBarLabelStyle: { fontFamily: fonts.extraBold, ...typeScale.tiny },
       }}>
       <Tabs.Screen
         name="index"

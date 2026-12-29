@@ -13,7 +13,7 @@ import { AppText } from '@/components/AppText';
 import { BristolIcon } from '@/components/BristolIcon';
 import { bristolInfo, ZONE_LABEL, ZONE_STYLE } from '@/lib/bristol';
 import type { BristolType } from '@/lib/stool';
-import { colors, radii, spacing, tones } from '@/theme';
+import { colors, radii, spacing, tones, typeScale } from '@/theme';
 
 type BristolOptionProps = {
   type: BristolType;
@@ -65,6 +65,6 @@ const styles = StyleSheet.create({
   },
   unselected: { backgroundColor: colors.card, borderColor: colors.border },
   text: { flex: 1 },
-  title: { fontSize: 15 },
-  zone: { fontSize: 13 },
+  title: { ...typeScale.body },
+  zone: { ...typeScale.small },
 });
