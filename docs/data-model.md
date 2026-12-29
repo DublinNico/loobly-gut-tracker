@@ -75,8 +75,10 @@ SELECT DISTINCT date(logged_at, COALESCE(utc_offset_min, 0) || ' minutes') AS da
 FROM reflux_log WHERE deleted_at IS NULL;      -- severity 0 included
 -- episodes
 SELECT logged_at FROM reflux_log WHERE deleted_at IS NULL AND severity >= 1 ORDER BY logged_at;
--- meals
-SELECT id, logged_at, utc_offset_min, tags FROM meal WHERE deleted_at IS NULL;
+-- meals, each with its tags as one text ('dairy,spicy')
+SELECT m.id, m.logged_at, m.utc_offset_min,
+       (SELECT group_concat(tag) FROM meal_tag WHERE meal_id = m.id) AS tags
+FROM meal_log m WHERE m.deleted_at IS NULL;
 ```
 
 The joining and counting is done in `heartburnTriggerStats`, not in SQL, so the rules above stay in one tested place.

@@ -14,9 +14,38 @@ Read this at the start of every session.
 | 4 | Today timeline (edit/delete past entries) | ✅ Done (2026-12-26) |
 | 5 | Log a meal with food tags (FR-02 #6) | ✅ Done (2026-12-27) |
 | 5b | Meal favourites and recent meals (FR-02 Scenario 2) | ✅ Done (2026-12-29) |
-| 6+ | Heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
+| 6 | Log heartburn or no heartburn (FR-03 #7) + type scale | ✅ Done (2026-12-29) |
+| 7+ | Check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
+
+## Stage 6 — Log heartburn or no heartburn (done 2026-12-29, FR-03 #7)
+
+- `app/log-reflux.tsx`: "Heartburn or reflux?", how bad (1–5 flames, pick one; the word shows beside "How bad?"), then *What did you feel?*, *When did it start?*, *Anything help?* chips (mustard). Pinned footer: hint, the chest-pain 112/999 line, NO HEARTBURN (outline), SAVE (solid).
+- NO HEARTBURN saves severity 0, no tags (logs the day, never an episode); with choices picked it asks "Save no heartburn instead?" first.
+- Trouble swallowing or Vomiting → "Contact your GP soon" card on Saved and Today; calm Gus. Gus cheers only for "No heartburn".
+- Saved (`kind=reflux`), Undo pre-fill, Edit and Delete on Today, Discard prompt: same as meals. Today: LOG HEARTBURN (outline); `listDayEntries` merges three lists (stable sort), each with its own Try again.
+- Migration v5: `reflux_log` (severity 0–5 CHECK) + `reflux_tag` (symptoms, start and help in one table; names in `lib/reflux.ts`).
+- Type scale (new CLAUDE.md rule): `typeScale` in `theme.ts`, `AppText` `variant` (default body); every screen switched; guard test. MealPickRow no longer cuts text off.
+- New: `lib/reflux.ts`, `components/SeverityOption.tsx`, `components/ChestPainNotice.tsx`. Tests: 520 (was 460). Phone test ✅. Stage review: 5 minor fixed, re-check clean.
+
+**Decisions**
+- Food triggers stay on Log meal only; Insights links them to heartburn in the 3 hours after a meal. Nothing is asked twice.
+- NO HEARTBURN asks first instead of being disabled (a picked severity can't be un-picked).
+- Footer buttons stacked: "NO HEARTBURN" wrapped in half the width at 360dp.
+- Chest-pain line pinned in the footer, at body size (stage review): always on screen, never the hardest text to read.
+- All heartburn chips mustard (the wireframe's terracotta and teal had no meaning).
+- "Nothing" helped is labelled "Nothing helped": Today lists tags without their headings.
+- Section headings use body size in black (the type scale has no step between body and title).
+- No live GP card on the form; it shows after SAVE, like Log stool.
+
+**Left over**
+- Section headings may feel weak at body size: revisit if needed (would change the type scale rule).
+- Insights' episode counter needs its own "severity 0 isn't an episode" test when it's built.
+- CHANGELOG isn't kept per feature yet (only project setup is listed): decide whether to start.
+- Still open: `app.json` `allowBackup` before release, support email, Dependabot alerts; Accessibility Scanner and TalkBack on a development build; Log stool's blank Undo pre-fill on a failed read.
+
+**Next:** Stage 7 — check-in and water (to confirm in its briefing).
 
 ## Stage 5b — Meal favourites and recent meals (done 2026-12-29, FR-02 #6 Scenario 2)
 
@@ -41,7 +70,6 @@ The order after Stage 4 is a draft; we'll confirm each one in its briefing.
 - Renaming a favourite; "show all" if someone wants more than 3. Log stool's Undo pre-fill still shows a blank form if its read fails (from before Stage 5).
 - Still open: `app.json` `allowBackup` before release, support email, Dependabot alerts; Accessibility Scanner and TalkBack on a development build.
 
-**Next:** Stage 6 — heartburn (FR-03), with the chest-pain warning and "No heartburn".
 
 ## Stage 5 — Log a meal with food tags (done 2026-12-27, FR-02 #6 Scenarios 1 and 3)
 

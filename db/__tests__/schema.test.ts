@@ -622,7 +622,10 @@ describe('heartburn tables (migration v5)', () => {
     });
   });
 
-  it('TC-FR03-02 "No heartburn" (0) is a logged day but not an episode', () => {
+  // Checks only that the SCHEMA supports the rule (the SQL is in the test).
+  // No app code counts episodes yet: Insights' episode counter will get its
+  // own test of this rule when it's built (stage review).
+  it('TC-FR03-02 the schema lets 0 count as a logged day but not an episode (SQL in this test)', () => {
     const db = migratedDb();
     addReflux(db, 'none', episode({ severity: 0, tags: [] }));
     addReflux(db, 'ep', episode({ severity: 2 }));

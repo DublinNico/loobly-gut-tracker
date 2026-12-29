@@ -63,7 +63,7 @@ describe('tags (TC-FR03-01)', () => {
       'Woke me up',
       'Stressed',
     ]);
-    expect(refluxTagsInGroup('help').map((t) => t.label)).toEqual(['Antacid', 'Prescribed medicine', 'Water or milk', 'Nothing']);
+    expect(refluxTagsInGroup('help').map((t) => t.label)).toEqual(['Antacid', 'Prescribed medicine', 'Water or milk', 'Nothing helped']);
     expect(new Set(REFLUX_TAGS.map((t) => t.key)).size).toBe(REFLUX_TAGS.length);
   });
 
@@ -73,7 +73,7 @@ describe('tags (TC-FR03-01)', () => {
     expect(sortRefluxTags(['antacid', 'burping', 'stressed'])).toEqual(['burping', 'stressed', 'antacid']);
   });
 
-  it('"Nothing" helped and the other "Anything help?" tags exclude each other; other groups are untouched', () => {
+  it('"Nothing helped" and the other "Anything help?" tags exclude each other; other groups are untouched', () => {
     let f = toggleRefluxTag(form(3, ['burping', 'antacid', 'water_milk']), 'nothing_helped', true);
     expect([...f.tags].sort()).toEqual(['burping', 'nothing_helped']);
     f = toggleRefluxTag(f, 'antacid', true);
@@ -150,6 +150,8 @@ describe('the words', () => {
       detail: 'Burning chest, Antacid',
     });
     expect(refluxEntryText({ severity: 1, tags: [] })).toEqual({ title: 'Heartburn 1 · Mild', detail: null });
+    // Without its heading, the help tag still says what it means.
+    expect(refluxEntryText({ severity: 3, tags: ['burning_chest', 'nothing_helped'] }).detail).toBe('Burning chest, Nothing helped');
     expect(refluxEntryText({ severity: 0, tags: [] })).toEqual({ title: 'No heartburn', detail: null });
   });
 });

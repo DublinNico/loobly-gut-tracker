@@ -51,7 +51,9 @@ export const REFLUX_TAGS = [
   { key: 'antacid', label: 'Antacid', group: 'help' },
   { key: 'prescribed_medicine', label: 'Prescribed medicine', group: 'help' },
   { key: 'water_milk', label: 'Water or milk', group: 'help' },
-  { key: 'nothing_helped', label: 'Nothing', group: 'help' },
+  // "Nothing helped", not "Nothing": Today lists tags without their
+  // headings, where "Nothing" would read as "felt nothing" (stage review).
+  { key: 'nothing_helped', label: 'Nothing helped', group: 'help' },
 ] as const;
 
 /** One tag key. */
@@ -139,9 +141,9 @@ export function sameRefluxForm(a: RefluxForm, b: RefluxForm): boolean {
 
 /**
  * A copy of the form with one tag switched on or off.
- * "Nothing" (helped) and the other "Anything help?" tags can't both be on:
- * ticking Nothing clears the others in that group, and ticking any other
- * clears Nothing. O(k).
+ * "Nothing helped" and the other "Anything help?" tags can't both be on:
+ * ticking it clears the others in that group, and ticking any other clears
+ * it. O(k).
  */
 export function toggleRefluxTag(form: RefluxForm, tag: RefluxTag, on: boolean): RefluxForm {
   const tags = new Set(form.tags);

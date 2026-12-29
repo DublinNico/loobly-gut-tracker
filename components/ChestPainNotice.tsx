@@ -30,5 +30,7 @@ export function ChestPainNotice() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  text: { flex: 1, ...typeScale.small },
+  // Body size, not small: it's the one safety line this screen must always
+  // show, so it must never be the hardest text to read (stage review).
+  text: { flex: 1, ...typeScale.body },
 });

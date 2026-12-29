@@ -54,7 +54,8 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
           <View style={styles.noIcon} />
         )}
         <View style={styles.text}>
-          <AppText weight="bold" color="muted">
+          {/* Timestamps use the small step (CLAUDE.md type scale). */}
+          <AppText weight="bold" color="muted" variant="small">
             {time}
           </AppText>
           <AppText weight="extraBold">{title}</AppText>

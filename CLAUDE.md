@@ -131,6 +131,20 @@ Applies from Stage 6; existing screens are updated when we next work on them.
 - The heartburn screen always shows: "Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn. Call 112 or 999."
 - Heartburn severity 1–5: Mild, Annoying, Uncomfortable, Bad, Severe. A "No heartburn" button saves severity 0 so symptom-free days count in insights (exclude severity 0 when counting episodes). Reflux triggers to tag: spicy, fried/fatty, alcohol, caffeine, chocolate, citrus/tomato, fizzy drinks, mint, large meals, lying down within 3h of eating.
 
+## Website review (loobly.ie)
+
+Before the loobly.ie coming-soon page goes live (and before any later change to it goes live), review it. I'm in Ireland, so use GDPR and the Irish ePrivacy Regulations. Don't change any files during the review.
+
+1. List every cookie, script, font, embed and third party that loads, and what data each one gets.
+2. Tell me if I need a cookie banner. If so, what could I remove so I don't?
+3. Check the waitlist form: email only, clear wording on what people are signing up for, nothing pre-ticked, link to the privacy notice.
+4. Draft a privacy notice: who I am, what I collect, why, legal basis, who processes it, how long I keep it, people's rights, how to unsubscribe, and the right to complain to the Data Protection Commission.
+5. Check alt text, contrast, keyboard use, labels and button names.
+6. Flag any health claim, or any claim I can't back up.
+7. List every image and font with its source and licence.
+
+Give me a list of problems, worst first, and what I need to decide.
+
 ## Public repo
 
 - The GitHub repo is public. Never commit secrets, keys, keystores, `.env` files, real user data or real health data (seed data must be fake).
