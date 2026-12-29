@@ -77,7 +77,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 1
 
 ### "It says Couldn't load this meal / today's meals / your last choices."
-- **Likely cause:** reading from the phone's database failed for a moment (`app/log-meal.tsx`, `app/log-reflux.tsx`, `app/(tabs)/index.tsx`). Today can also say "Couldn't load today's heartburn logs." The meal is not lost: a failed read never deletes anything. On Today, stools (and any GP card) still show.
+- **Likely cause:** reading from the phone's database failed for a moment (`app/log-meal.tsx`, `app/log-reflux.tsx`, `app/(tabs)/index.tsx`). Today can also say "Couldn't load today's heartburn logs." Nothing is lost: a failed read never deletes anything. On Today, stools and their GP card still show. A heartburn GP card can't show while the heartburn logs fail to load, so tap **Try again**.
 - **Fix:**
   1. Tap **Try again**.
   2. If it keeps failing, close the app fully and reopen it.
