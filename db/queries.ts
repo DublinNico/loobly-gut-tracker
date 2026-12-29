@@ -101,6 +101,68 @@ export const SQL = {
     WHERE m.deleted_at IS NULL AND m.logged_at >= ? AND m.logged_at < ?
       AND ${LOCAL_DAY_SQL} = ?
     ORDER BY m.logged_at DESC`,
+
+  // ---- Meal favourites (Stage 5b) ----
+  insertFavourite: `
+    INSERT INTO meal_favourite (id, name, meal_type, created_at, updated_at, last_used_at)
+    VALUES (?, ?, ?, ?, ?, ?)`,
+  insertFavouriteTag: `INSERT INTO meal_favourite_tag (favourite_id, tag) VALUES (?, ?)`,
+  // Saving a favourite whose name (any case) AND type already exist updates
+  // that one, so the list never fills up with copies ("Porridge", "porridge").
+  findLiveFavouriteByName: `
+    SELECT id FROM meal_favourite WHERE deleted_at IS NULL AND lower(name) = lower(?) AND meal_type = ?`,
+  updateFavourite: `
+    UPDATE meal_favourite SET meal_type = ?, updated_at = ?, last_used_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
+  // A favourite's tags are a list attached to it (like meal_tag on edit).
+  deleteFavouriteTags: `DELETE FROM meal_favourite_tag WHERE favourite_id = ?`,
+  // Most recently used first; the screen shows at most `limit` (?).
+  listFavourites: `
+    SELECT f.id, f.name, f.meal_type,
+           (SELECT group_concat(tag) FROM meal_favourite_tag WHERE favourite_id = f.id) AS tags
+    FROM meal_favourite f
+    WHERE f.deleted_at IS NULL
+    ORDER BY f.last_used_at DESC, f.created_at DESC
+    LIMIT ?`,
+  getLiveFavourite: `
+    SELECT f.id, f.name, f.meal_type,
+           (SELECT group_concat(tag) FROM meal_favourite_tag WHERE favourite_id = f.id) AS tags
+    FROM meal_favourite f
+    WHERE f.id = ? AND f.deleted_at IS NULL`,
+  touchFavourite: `
+    UPDATE meal_favourite SET last_used_at = ?, updated_at = ? WHERE id = ?`,
+  softDeleteFavourite: `
+    UPDATE meal_favourite SET deleted_at = ?, updated_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
+
+  // Recent meals (Stage 5b): the newest of each DIFFERENT live meal with a
+  // description (same description, any case; same type; same tags = the same
+  // meal), leaving out any already a favourite (same name and type), newest
+  // first, at most ?.
+  // Tags are sorted inside the key so 'dairy,spicy' and 'spicy,dairy' match.
+  listRecentMeals: `
+    WITH live AS (
+      SELECT m.id, m.logged_at, m.meal_type, trim(m.description) AS name,
+             (SELECT group_concat(tag) FROM (SELECT tag FROM meal_tag WHERE meal_id = m.id ORDER BY tag)) AS tags
+      FROM meal_log m
+      WHERE m.deleted_at IS NULL AND m.description IS NOT NULL AND trim(m.description) <> ''
+    ),
+    ranked AS (
+      SELECT live.*,
+             ROW_NUMBER() OVER (
+               PARTITION BY lower(name), meal_type, COALESCE(tags, '')
+               ORDER BY logged_at DESC
+             ) AS rn
+      FROM live
+    )
+    SELECT id, name, meal_type, tags FROM ranked r
+    WHERE rn = 1
+      AND NOT EXISTS (
+        SELECT 1 FROM meal_favourite f
+        WHERE f.deleted_at IS NULL AND lower(f.name) = lower(r.name) AND f.meal_type = r.meal_type
+      )
+    ORDER BY logged_at DESC
+    LIMIT ?`,
 } as const;
 
 /** One row of SQL.getStool, exactly as SQLite returns it (0/1 for yes/no). */
@@ -271,4 +333,26 @@ export function mealInsertParams(
 /** Values for SQL.updateMeal: the choices change, never the time. */
 export function mealUpdateParams(id: string, meal: NewMeal, now: Date): (string | number | null)[] {
   return [meal.mealType, meal.description, now.toISOString(), id];
+}
+
+// ---------------------------------------------------------------------------
+// Meal favourites (Stage 5b)
+// ---------------------------------------------------------------------------
+
+/** One favourite row, as SQLite returns it (tags as 'dairy,spicy' or NULL). */
+export type FavouriteRow = { id: string; name: string; meal_type: string; tags: string | null };
+
+/**
+ * A meal you can log again in one tap: a favourite (id = favourite id) or a
+ * recent meal (id = that meal's id). Logging copies these values into a new meal.
+ */
+export type MealTemplate = { id: string; name: string; mealType: MealType; tags: MealTag[] };
+export type Favourite = MealTemplate;
+export type RecentMeal = MealTemplate;
+
+/** Turns a favourite or recent-meal row into app terms (unknown tags skipped, screen order). */
+export function favouriteFromRow(row: FavouriteRow): MealTemplate {
+  const tags = (row.tags ? row.tags.split(',') : []).filter(isMealTag);
+  // The schema's CHECK keeps meal_type to the four values, so this cast is safe.
+  return { id: row.id, name: row.name, mealType: row.meal_type as MealType, tags: sortTagsByScreen(tags) };
 }

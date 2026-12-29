@@ -13,10 +13,35 @@ Read this at the start of every session.
 | 3b | Data quality: local day + UTC offset, insight counting rules, profile history design (EN-05) | ✅ Done (2026-12-26) |
 | 4 | Today timeline (edit/delete past entries) | ✅ Done (2026-12-26) |
 | 5 | Log a meal with food tags (FR-02 #6) | ✅ Done (2026-12-27) |
-| 5b | Meal favourites (FR-02 Scenario 2) | ⏳ Next |
+| 5b | Meal favourites and recent meals (FR-02 Scenario 2) | ✅ Done (2026-12-29) |
 | 6+ | Heartburn · check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
+
+## Stage 5b — Meal favourites and recent meals (done 2026-12-29, FR-02 #6 Scenario 2)
+
+- Log meal (new logs only) shows **Your favourites** and **Recent meals** at the top, 3 each, each row with **LOG IT** (outline) and a small link: Remove (favourites) or Save as favourite (recent). LOG IT logs it straight away and opens Saved (Undo works). Then a "Log a new meal" heading over the form.
+- Recent meals = the newest of each different meal logged with a description (same name in any case, type and tags = one), not undone, not already a favourite. No table: a window query over `meal_log` (`SQL.listRecentMeals`).
+- "Save as a favourite too" chip once there's a description (its name); saved in the meal's transaction.
+- Migration v4: `meal_favourite` + `meal_favourite_tag`. A favourite is a template: logging copies it into a new meal, so past meals never change. Remove = soft delete.
+- Clear "why is SAVE grey?" feedback: "Which meal was it?" heading, and a hint line above SAVE MEAL and above Log stool's SAVE (user feedback).
+- `components/MealPickRow.tsx` (new). Tests: 460 (was 425). Phone test ✅. Stage review run (new rule): 1 warning + 5 minor fixed, re-check: 3 minor fixed.
+
+**Decisions**
+- One tap logs straight away (Saved + Undo catch mistakes) rather than filling the form.
+- Favourites and recent meals at the top (most-used first), not at the bottom as in the wireframe.
+- Recent meals added after the phone test: a favourites list that only fills when you remember to tick a chip was too weak (user feedback).
+- 3 per list so the form stays close on a 360×780 phone.
+- Favourites match on name (any case) + meal type: "Toast · Breakfast" and "Toast · Snack" are separate; nothing is overwritten unseen.
+- Meals without a description can't be reused (nothing to call them).
+- List changes (Save as favourite, Remove) lock the screen like SAVE: one all-or-nothing save at a time.
+- No meal-type guess from the time of day (it would save wrong types silently).
+
+**Left over**
+- Renaming a favourite; "show all" if someone wants more than 3. Log stool's Undo pre-fill still shows a blank form if its read fails (from before Stage 5).
+- Still open: `app.json` `allowBackup` before release, support email, Dependabot alerts; Accessibility Scanner and TalkBack on a development build.
+
+**Next:** Stage 6 — heartburn (FR-03), with the chest-pain warning and "No heartburn".
 
 ## Stage 5 — Log a meal with food tags (done 2026-12-27, FR-02 #6 Scenarios 1 and 3)
 

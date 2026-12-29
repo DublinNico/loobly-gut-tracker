@@ -10,6 +10,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import TodayScreen from '@/app/(tabs)/index';
 import LogMealScreen from '@/app/log-meal';
 import SavedScreen from '@/app/saved';
+import { insertMeal } from '@/db/db';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
 // ---- Fakes for the edges ----------------------------------------------------
@@ -135,6 +136,17 @@ describe('Log meal -> database -> Saved', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' }));
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
     await fireEvent.press(screen.getByRole('radio', { name: 'Snack' }));
+    expect(screen.getByRole('button', SAVE)).toBeEnabled();
+  });
+
+  it('TC-FR02-01 a greyed-out SAVE MEAL says why: the hint shows until a meal type is picked', async () => {
+    await openLogMeal();
+    expect(screen.getByText('Which meal was it?')).toBeTruthy();
+    expect(screen.getByText('Pick Breakfast, Lunch, Dinner or Snack to save.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' }));
+    expect(screen.getByText('Pick Breakfast, Lunch, Dinner or Snack to save.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
+    expect(screen.queryByText('Pick Breakfast, Lunch, Dinner or Snack to save.')).toBeNull();
     expect(screen.getByRole('button', SAVE)).toBeEnabled();
   });
 
@@ -401,5 +413,237 @@ describe('Meals on Today', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByText('Lunch')).toBeNull());
     expect(meals()[0].deleted_at).not.toBeNull();
+  });
+});
+
+describe('Meal favourites (Stage 5b, FR-02 Scenario 2)', () => {
+  /** Saves a favourite the way SAVE MEAL does with the toggle on. */
+  async function addFavourite(name = 'Porridge & banana') {
+    await insertMeal(
+      mockState.db!.asExpo,
+      { loggedAt: new Date(), mealType: 'breakfast', tags: ['dairy', 'fruit'], description: name },
+      { saveAsFavourite: true },
+    );
+  }
+  const FAV = { name: 'Log Porridge & banana again, as Breakfast' };
+
+  it('TC-FR02-06 no past meals yet: no lists and no "Log a new meal" heading; the toggle appears once there is a description', async () => {
+    await openLogMeal();
+    expect(screen.queryByText('Your favourites')).toBeNull();
+    expect(screen.queryByText('Recent meals')).toBeNull();
+    expect(screen.queryByText('Log a new meal')).toBeNull();
+    expect(screen.getByText('Add a description to save this meal as a favourite.')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Save as a favourite too' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Describe it (optional)'), 'Porridge & banana');
+    expect(screen.getByRole('checkbox', { name: 'Save as a favourite too' })).toBeTruthy();
+  });
+
+  it('TC-FR02-06 SAVE MEAL with "Save as a favourite too" saves both; next time it is listed at the top', async () => {
+    await openLogMeal();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Breakfast' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Dairy' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Fruit' }));
+    await fireEvent.changeText(screen.getByLabelText('Describe it (optional)'), 'Porridge & banana');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Save as a favourite too' }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(meals()).toHaveLength(1);
+
+    await openLogMeal();
+    expect(await screen.findByText('Your favourites')).toBeTruthy();
+    expect(screen.getByText('Log a new meal')).toBeTruthy();
+    expect(screen.getByRole('button', FAV)).toBeTruthy();
+    expect(screen.queryByText('Recent meals')).toBeNull(); // already a favourite, so not listed twice
+    expect(screen.getByText('Breakfast · 2 tags')).toBeTruthy();
+  });
+
+  it('TC-FR02-07 one tap logs the favourite as a new meal and opens Saved; Undo pre-fills it', async () => {
+    await addFavourite();
+    await openLogMeal();
+    await fireEvent.press(await screen.findByRole('button', FAV));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const call = router.replace.mock.calls[0][0] as { pathname: string; params: { id: string; kind: string } };
+    expect(call).toEqual({ pathname: '/saved', params: { id: expect.any(String), kind: 'meal' } });
+    const logged = meals().find((m) => m.id === call.params.id)!;
+    expect(logged).toMatchObject({ meal_type: 'breakfast', description: 'Porridge & banana', deleted_at: null });
+    expect(tagsOf(logged.id)).toEqual(['dairy', 'fruit']);
+
+    // Undo on Saved, then Log meal opens pre-filled with the favourite's values.
+    router.replace.mockClear();
+    mockState.left = false;
+    mockState.guard = { on: false, disabled: false, callback: null };
+    mockState.params = { id: logged.id, kind: 'meal' };
+    await render(<SavedScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Logged by mistake? Undo' }));
+    await openLogMeal({ undoneId: logged.id });
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Breakfast' })).toBeChecked());
+    expect(screen.getByLabelText('Describe it (optional)').props.value).toBe('Porridge & banana');
+  });
+
+  it('TC-FR02-07 a double tap on a favourite logs it once', async () => {
+    await addFavourite();
+    const before = meals().length;
+    await openLogMeal();
+    const fav = await screen.findByRole('button', FAV);
+    await fireEvent.press(fav);
+    await fireEvent.press(fav);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledTimes(1));
+    expect(meals()).toHaveLength(before + 1);
+  });
+
+  it('TC-FR02-06 Remove asks first: Keep it keeps it; Remove moves it back to Recent meals (past meals stay)', async () => {
+    await addFavourite();
+    await openLogMeal();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove Porridge & banana, Breakfast, from favourites' }));
+    expect(screen.getByText('Remove this favourite?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep it' }));
+    expect(screen.getByRole('button', FAV)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Porridge & banana, Breakfast, from favourites' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(screen.queryByText('Your favourites')).toBeNull());
+    // The meal you logged is still there, so it's offered under Recent meals.
+    expect(screen.getByText('Recent meals')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save Porridge & banana, Breakfast, as a favourite' })).toBeTruthy();
+    expect(meals()).toHaveLength(1); // the meal saved with the favourite is untouched
+    expect(meals()[0].deleted_at).toBeNull();
+  });
+
+  it('TC-FR02-06 if the list fails to load, it says so with Try again, and the form still works', async () => {
+    await addFavourite();
+    const restore = breakReads('getAllAsync', 'FROM meal_favourite');
+    await openLogMeal();
+    expect(await screen.findByText("Couldn't load your past meals.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Snack' }));
+    expect(screen.getByRole('button', SAVE)).toBeEnabled();
+    restore();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', FAV)).toBeTruthy();
+  });
+
+  it('TC-FR02-06 editing a meal shows no favourites and no favourite toggle', async () => {
+    await addFavourite();
+    const id = meals()[0].id;
+    await openLogMeal({ editId: id });
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Breakfast' })).toBeChecked());
+    expect(screen.queryByText('Your favourites')).toBeNull();
+    expect(screen.queryByText('Recent meals')).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Save as a favourite too' })).toBeNull();
+  });
+
+  it('TC-FR02-09 a past meal (never a favourite) shows under Recent meals; LOG IT logs it again and opens Saved', async () => {
+    const id = await logLunch(); // Lunch, Spicy + Dairy, "chicken curry"
+    router.replace.mockClear();
+    mockState.left = false;
+    mockState.guard = { on: false, disabled: false, callback: null };
+    await openLogMeal();
+    expect(await screen.findByText('Recent meals')).toBeTruthy();
+    expect(screen.getByText('Lunch · 2 tags')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Log chicken curry again, as Lunch' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const call = router.replace.mock.calls[0][0] as { pathname: string; params: { id: string } };
+    expect(call.pathname).toBe('/saved');
+    expect(call.params.id).not.toBe(id);
+    const again = meals().find((m) => m.id === call.params.id)!;
+    expect(again).toMatchObject({ meal_type: 'lunch', description: 'chicken curry' });
+    expect(tagsOf(again.id)).toEqual(['dairy', 'spicy']);
+  });
+
+  it('TC-FR02-09 "Save as favourite" on a recent meal moves it up into Your favourites', async () => {
+    await logLunch();
+    await openLogMeal();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save chicken curry, Lunch, as a favourite' }));
+    expect(await screen.findByText('Your favourites')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove chicken curry, Lunch, from favourites' })).toBeTruthy();
+    expect(screen.queryByText('Recent meals')).toBeNull();
+  });
+
+  it('TC-FR02-09 a meal with no description is not offered again (nothing to call it)', async () => {
+    await openLogMeal();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Snack' }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    await openLogMeal();
+    await waitFor(() => expect(screen.getByText('Add a description to save this meal as a favourite.')).toBeTruthy());
+    expect(screen.queryByText('Recent meals')).toBeNull();
+  });
+
+  /** Makes writes whose SQL contains `match` fail. */
+  function breakWrites(match: string) {
+    const db = mockState.db!.asExpo as unknown as Record<string, (sql: string, ...rest: unknown[]) => Promise<unknown>>;
+    const real = db.runAsync.bind(db);
+    db.runAsync = (sql, ...rest) => (sql.includes(match) ? Promise.reject(new Error('disk full')) : real(sql, ...rest));
+  }
+
+  it('TC-FR02-07 a favourite removed meanwhile: LOG IT says so, saves nothing, and the list updates', async () => {
+    await addFavourite();
+    await openLogMeal();
+    const logIt = await screen.findByRole('button', FAV);
+    mockState.db!.raw.prepare('UPDATE meal_favourite SET deleted_at = ?').run(new Date().toISOString());
+    await fireEvent.press(logIt);
+    expect(await screen.findByText('That favourite was removed, so nothing was saved.')).toBeTruthy();
+    expect(meals()).toHaveLength(1);
+    expect(router.replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByText('Your favourites')).toBeNull());
+  });
+
+  it('TC-FR02-07 if LOG IT fails to save, it says so and the rows work again', async () => {
+    await addFavourite();
+    breakWrites('INSERT INTO meal_log');
+    await openLogMeal();
+    await fireEvent.press(await screen.findByRole('button', FAV));
+    expect(await screen.findByText("Couldn't save. Please try again.")).toBeTruthy();
+    expect(screen.getByRole('button', FAV)).toBeEnabled();
+    expect(meals()).toHaveLength(1);
+  });
+
+  it('TC-FR02-09 "Save as favourite" on a meal deleted meanwhile says so and the list updates', async () => {
+    const id = await logLunch();
+    await openLogMeal();
+    const link = await screen.findByRole('button', { name: 'Save chicken curry, Lunch, as a favourite' });
+    mockState.db!.raw.prepare('UPDATE meal_log SET deleted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+    await fireEvent.press(link);
+    expect(await screen.findByText("That meal was deleted, so it can't be a favourite.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Recent meals')).toBeNull());
+    expect(screen.queryByText('Your favourites')).toBeNull();
+  });
+
+  it('TC-FR02-09 if "Save as favourite" fails, it says so and nothing is half-saved', async () => {
+    await logLunch();
+    // Fail only the TAG write, after the favourite row went in: the row must roll back too.
+    breakWrites('INSERT INTO meal_favourite_tag');
+    await openLogMeal();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save chicken curry, Lunch, as a favourite' }));
+    expect(await screen.findByText("Couldn't save that favourite. Please try again.")).toBeTruthy();
+    const n = mockState.db!.raw.prepare('SELECT COUNT(*) AS n FROM meal_favourite').get() as { n: number };
+    expect(n.n).toBe(0);
+    expect(screen.getByText('Recent meals')).toBeTruthy();
+  });
+
+  it('TC-FR02-09 while "Save as favourite" runs, LOG IT, the links and SAVE MEAL are locked (one save at a time)', async () => {
+    await logLunch();
+    await openLogMeal();
+    const link = await screen.findByRole('button', { name: 'Save chicken curry, Lunch, as a favourite' });
+    await fireEvent.press(screen.getByRole('radio', { name: 'Snack' }));
+    breakReads('getFirstAsync', 'm.deleted_at IS NULL', 'hang'); // the save never finishes
+    // Not awaited: the press starts a save that (on purpose) never ends.
+    void fireEvent.press(link);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Log chicken curry again, as Lunch' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Save chicken curry, Lunch, as a favourite' })).toBeDisabled();
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
+  });
+
+  it('TC-FR02-06 after a change the lists stay on screen while they reload (nothing jumps)', async () => {
+    await addFavourite();
+    await openLogMeal();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove Porridge & banana, Breakfast, from favourites' }));
+    breakReads('getAllAsync', 'FROM meal_favourite', 'hang'); // the reload never finishes
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
+    // The soft delete is done (the reload is what hangs), and the old list still shows.
+    await waitFor(() =>
+      expect(mockState.db!.raw.prepare('SELECT deleted_at FROM meal_favourite').get()).toEqual({ deleted_at: expect.any(String) }),
+    );
+    expect(screen.getByText('Your favourites')).toBeTruthy();
+    expect(screen.getByText('Which meal was it?')).toBeTruthy();
   });
 });

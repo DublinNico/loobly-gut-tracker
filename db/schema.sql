@@ -67,3 +67,25 @@ CREATE TABLE meal_tag (
   tag     TEXT NOT NULL,
   PRIMARY KEY (meal_id, tag)
 );
+
+-- Meal favourites (Stage 5b). A template, not a log, so no logged_at or
+-- utc_offset_min: logging one copies its values into meal_log + meal_tag,
+-- so changing or removing a favourite never changes past meals. The name is
+-- also the logged meal's description. Removing = soft delete (deleted_at).
+-- last_used_at orders the list (most recently used first).
+CREATE TABLE meal_favourite (
+  id           TEXT PRIMARY KEY NOT NULL,
+  name         TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  meal_type    TEXT NOT NULL CHECK (meal_type IN ('breakfast', 'lunch', 'dinner', 'snack')),
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  last_used_at TEXT NOT NULL,
+  deleted_at   TEXT
+);
+CREATE INDEX idx_meal_favourite_live ON meal_favourite (last_used_at) WHERE deleted_at IS NULL;
+-- The favourite's tags, one row per tag (same rules as meal_tag).
+CREATE TABLE meal_favourite_tag (
+  favourite_id TEXT NOT NULL REFERENCES meal_favourite (id),
+  tag          TEXT NOT NULL,
+  PRIMARY KEY (favourite_id, tag)
+);

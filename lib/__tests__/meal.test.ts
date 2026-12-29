@@ -13,6 +13,7 @@ import {
   MEAL_TAGS,
   MEAL_TYPE_LABEL,
   MEAL_TYPES,
+  favouriteDetail,
   mealSavedCopy,
   mealTagLabel,
   sameMealForm,
@@ -105,6 +106,12 @@ describe('form rules (TC-EN03-04 for meals)', () => {
 });
 
 describe('words', () => {
+  it('a favourite\'s second line: meal type and how many tags (TC-FR02-06)', () => {
+    expect(favouriteDetail('breakfast', 3)).toBe('Breakfast · 3 tags');
+    expect(favouriteDetail('snack', 1)).toBe('Snack · 1 tag');
+    expect(favouriteDetail('dinner', 0)).toBe('Dinner · no tags');
+  });
+
   it('every meal type has its label, the same on Log meal and everywhere else', () => {
     expect(MEAL_TYPE_LABEL).toEqual({ breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' });
     for (const t of MEAL_TYPES) expect(MEAL_TYPE_LABEL[t.key]).toBe(t.label);

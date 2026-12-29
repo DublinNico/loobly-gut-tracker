@@ -28,6 +28,11 @@ import {
   mealUpdateParams,
   type MealRow,
   type SavedMeal,
+  favouriteFromRow,
+  type Favourite,
+  type FavouriteRow,
+  type MealTemplate,
+  type RecentMeal,
 } from '@/db/queries';
 import { pendingMigrations } from '@/lib/migrate';
 import type { NewMeal } from '@/lib/meal';
@@ -158,14 +163,136 @@ export async function updateStool(db: SQLiteDatabase, id: string, input: NewStoo
 // Meal queries (Stage 5)
 // ---------------------------------------------------------------------------
 
-/** Saves a meal and its tags in ONE transaction (all or nothing); returns its id. */
-export async function insertMeal(db: SQLiteDatabase, meal: NewMeal): Promise<string> {
+/**
+ * Saves a meal and its tags in ONE transaction (all or nothing); returns its id.
+ * With `saveAsFavourite` (and a description, which becomes the favourite's
+ * name), the favourite is saved in the same transaction (Stage 5b).
+ */
+export async function insertMeal(
+  db: SQLiteDatabase,
+  meal: NewMeal,
+  options: { saveAsFavourite?: boolean } = {},
+): Promise<string> {
   const id = Crypto.randomUUID();
+  const now = new Date();
   await db.withTransactionAsync(async () => {
-    await db.runAsync(SQL.insertMeal, mealInsertParams(id, meal, new Date()));
+    await db.runAsync(SQL.insertMeal, mealInsertParams(id, meal, now));
     for (const tag of meal.tags) await db.runAsync(SQL.insertMealTag, [id, tag]);
+    if (options.saveAsFavourite && meal.description) await saveFavourite(db, meal, meal.description, now);
   });
   return id;
+}
+
+// ---------------------------------------------------------------------------
+// Meal favourites (Stage 5b)
+// ---------------------------------------------------------------------------
+
+/**
+ * How many favourites and recent meals Log meal shows. 3 each keeps the
+ * normal form close enough on a 360x780 phone (stage review).
+ */
+export const FAVOURITES_SHOWN = 3;
+export const RECENT_SHOWN = 3;
+
+/**
+ * Saves a favourite. Call it INSIDE a transaction. If a live favourite with
+ * the same name (any case) AND meal type exists, it's updated instead (new
+ * tags, moved to the top). "Toast · Breakfast" and "Toast · Snack" are two
+ * separate favourites, so nothing is overwritten unseen. O(k) for k tags.
+ */
+async function saveFavourite(db: SQLiteDatabase, meal: NewMeal, name: string, now: Date): Promise<void> {
+  const nowText = now.toISOString();
+  const existing = await db.getFirstAsync<{ id: string }>(SQL.findLiveFavouriteByName, [name, meal.mealType]);
+  let favId: string;
+  if (existing) {
+    favId = existing.id;
+    await db.runAsync(SQL.updateFavourite, [meal.mealType, nowText, nowText, favId]);
+    await db.runAsync(SQL.deleteFavouriteTags, [favId]);
+  } else {
+    favId = Crypto.randomUUID();
+    await db.runAsync(SQL.insertFavourite, [favId, name, meal.mealType, nowText, nowText, nowText]);
+  }
+  for (const tag of meal.tags) await db.runAsync(SQL.insertFavouriteTag, [favId, tag]);
+}
+
+/** The favourites for Log meal: live ones, most recently used first. */
+export async function listFavourites(db: SQLiteDatabase, limit = FAVOURITES_SHOWN): Promise<Favourite[]> {
+  const rows = await db.getAllAsync<FavouriteRow>(SQL.listFavourites, [limit]);
+  return rows.map(favouriteFromRow);
+}
+
+/**
+ * One tap: logs a favourite as a new meal at `now`. Copies its type, tags
+ * and name (as the description) into meal_log + meal_tag and moves it to the
+ * top of the list, all in one transaction. Returns the new meal's id, or null
+ * (and saves nothing) if the favourite was removed meanwhile.
+ */
+export async function logFavourite(db: SQLiteDatabase, favId: string, now: Date = new Date()): Promise<string | null> {
+  let mealId: string | null = null;
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync<FavouriteRow>(SQL.getLiveFavourite, [favId]);
+    if (!row) return;
+    mealId = await copyIntoNewMeal(db, favouriteFromRow(row), now);
+    await db.runAsync(SQL.touchFavourite, [now.toISOString(), now.toISOString(), favId]);
+  });
+  return mealId;
+}
+
+/** Inside a transaction: a new meal at `now` with the template's type, tags and name. O(k). */
+async function copyIntoNewMeal(db: SQLiteDatabase, t: MealTemplate, now: Date): Promise<string> {
+  const id = Crypto.randomUUID();
+  const meal: NewMeal = { loggedAt: now, mealType: t.mealType, tags: t.tags, description: t.name };
+  await db.runAsync(SQL.insertMeal, mealInsertParams(id, meal, now));
+  for (const tag of t.tags) await db.runAsync(SQL.insertMealTag, [id, tag]);
+  return id;
+}
+
+/** Past meals to log again: the newest of each different described meal, not already a favourite. */
+export async function listRecentMeals(db: SQLiteDatabase, limit = RECENT_SHOWN): Promise<RecentMeal[]> {
+  const rows = await db.getAllAsync<FavouriteRow>(SQL.listRecentMeals, [limit]);
+  return rows.map(favouriteFromRow);
+}
+
+/**
+ * One tap on a recent meal: logs it again at `now` (one transaction).
+ * Returns the new meal's id, or null (saving nothing) if that meal was
+ * undone or deleted meanwhile.
+ */
+export async function logMealAgain(db: SQLiteDatabase, mealId: string, now: Date = new Date()): Promise<string | null> {
+  let newId: string | null = null;
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync<MealRow>(SQL.getLiveMeal, [mealId]);
+    if (!row) return;
+    const past = mealFromRow(row);
+    if (!past.description) return; // recent meals always have one; stay safe
+    newId = await copyIntoNewMeal(db, { id: past.id, name: past.description, mealType: past.mealType, tags: past.tags }, now);
+  });
+  return newId;
+}
+
+/**
+ * "Save as favourite" on a recent meal: makes a favourite from a past meal
+ * (named by its description). Returns false if that meal is gone or has no
+ * description. The same name again updates that favourite (see saveFavourite).
+ */
+export async function favouriteFromMeal(db: SQLiteDatabase, mealId: string): Promise<boolean> {
+  let done = false;
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync<MealRow>(SQL.getLiveMeal, [mealId]);
+    if (!row) return;
+    const past = mealFromRow(row);
+    if (!past.description) return;
+    const meal: NewMeal = { loggedAt: new Date(), mealType: past.mealType, tags: past.tags, description: past.description };
+    await saveFavourite(db, meal, past.description.trim(), new Date());
+    done = true;
+  });
+  return done;
+}
+
+/** Removes a favourite (soft delete). Meals already logged from it stay as they are. */
+export async function removeFavourite(db: SQLiteDatabase, favId: string): Promise<void> {
+  const now = new Date().toISOString();
+  await db.runAsync(SQL.softDeleteFavourite, [now, now, favId]);
 }
 
 /**

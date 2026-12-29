@@ -35,6 +35,14 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 - Editing replaces a meal's `meal_tag` rows (delete + insert, one transaction). They're a list attached to the meal, not log entries; the `meal_log` row itself is never deleted, only soft-deleted.
 - Undo and Delete soft-delete the `meal_log` row and keep its tags, so Undo's pre-fill can copy them.
 
+## Meal favourites (Stage 5b)
+
+- `meal_favourite` (`id`, `name`, `meal_type`, `created_at`, `updated_at`, `last_used_at`, `deleted_at`) and `meal_favourite_tag` (`favourite_id`, `tag`, primary key on both).
+- A favourite is a **template, not a log**: no `logged_at` or `utc_offset_min`, and it's never counted in insights. Logging one **copies** its type, tags and name (as the description) into a new `meal_log` row + `meal_tag` rows, in one transaction. Changing or removing a favourite never changes past meals.
+- The name is the meal's description (required; `CHECK (length(trim(name)) > 0)`). Saving a favourite whose name (any case) and meal type already exist updates that one: new tags, moved to the top. The same name with a different type is a separate favourite ("Toast · Breakfast" and "Toast · Snack").
+- Remove = soft delete (`deleted_at`). The list shows live favourites, `ORDER BY last_used_at DESC, created_at DESC`, at most 3.
+- **Recent meals** (no table: read from `meal_log` + `meal_tag`, `SQL.listRecentMeals`): the newest live meal of each different meal with a description. Same meal = same description (trimmed, any case), same type and same tags (sorted). Meals already a favourite (same name and type) are left out. At most 3, newest first. Logging one again copies it into a new meal, like a favourite.
+
 ## Insight counting rules
 
 1. **Deleted rows never count.** The pure insight functions check `deletedAt` themselves, so a caller that forgets to filter can't change a stat.

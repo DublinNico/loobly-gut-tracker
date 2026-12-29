@@ -121,6 +121,12 @@ export function toNewMeal(form: MealForm, now: Date): NewMeal {
   return { loggedAt: now, mealType: form.mealType, tags: sortTags(form.tags), description: description || null };
 }
 
+/** A favourite's second line on Log meal, e.g. "Breakfast · 3 tags" or "Snack · no tags". */
+export function favouriteDetail(mealType: MealType, tagCount: number): string {
+  const tags = tagCount === 0 ? 'no tags' : tagCount === 1 ? '1 tag' : `${tagCount} tags`;
+  return `${MEAL_TYPE_LABEL[mealType]} · ${tags}`;
+}
+
 /** The Saved screen's words for a meal: full sentences, no judgement. */
 export function mealSavedCopy(mealType: MealType): { heading: string; message: string } {
   return {

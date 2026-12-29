@@ -1,9 +1,10 @@
 // =============================================================================
-// app/log-meal.tsx: the Log meal modal (Stage 5, FR-02 #6)
+// app/log-meal.tsx: the Log meal modal (Stage 5 and 5b, FR-02 #6)
 // -----------------------------------------------------------------------------
-// Layout (Loobly Wireframes, LogMeal artboard; favourites come in Stage 5b):
+// Layout (Loobly Wireframes, LogMeal artboard):
 //   top     X (close, saves nothing) + "What did you eat?"
-//   middle  meal type (pick one) · description (optional) ·
+//   middle  your favourites · recent meals (Stage 5b, below) ·
+//           meal type (pick one) · description (optional) ·
 //           what was in it (food and drink) · anything else about it  <- scrolls
 //   footer  SAVE MEAL                                                   <- pinned
 //
@@ -14,6 +15,16 @@
 //
 // Leaving with unsaved choices asks "Discard this log?" first (the same rules
 // as Log stool: leaveDecision in lib/stool.ts).
+//
+// Logging a past meal again (Stage 5b, FR-02 Scenario 2), new logs only:
+//   - "Your favourites" then "Recent meals" sit at the top (most-used first),
+//     up to 3 each. LOG IT logs that meal straight away and opens Saved,
+//     where Undo catches a mistake.
+//   - Recent meals = the newest of each different meal you logged with a
+//     description; "Save as favourite" moves one into Your favourites.
+//   - "Save as a favourite too" (shown once there's a description, which
+//     becomes its name) saves a new meal as a favourite at the same time.
+//   - Below the lists, "Log a new meal" starts the normal form.
 // =============================================================================
 
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
@@ -27,12 +38,25 @@ import { AppText } from '@/components/AppText';
 import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { getLiveMeal, getMeal, insertMeal, updateMeal } from '@/db/db';
-import type { SavedMeal } from '@/db/queries';
+import { MealPickRow } from '@/components/MealPickRow';
+import {
+  favouriteFromMeal,
+  getLiveMeal,
+  getMeal,
+  insertMeal,
+  listFavourites,
+  listRecentMeals,
+  logFavourite,
+  logMealAgain,
+  removeFavourite,
+  updateMeal,
+} from '@/db/db';
+import type { Favourite, RecentMeal, SavedMeal } from '@/db/queries';
 import {
   EMPTY_MEAL_FORM,
   hasUnsavedMealChoices,
   MAX_DESCRIPTION,
+  MEAL_TYPE_LABEL,
   MEAL_TYPES,
   sameMealForm,
   tagsInGroup,
@@ -78,6 +102,14 @@ export default function LogMealScreen() {
   // Undo pre-fill: if reading the undone meal fails, offer Try again (PR #46 review).
   const [prefillFailed, setPrefillFailed] = useState(false);
   const [prefillAttempt, setPrefillAttempt] = useState(0);
+  // Past meals to log again (new logs only): favourites and recent meals,
+  // read together, plus "Save as a favourite too" for a new meal.
+  const [favs, setFavs] = useState<
+    { status: 'loading' } | { status: 'loaded'; list: Favourite[]; recent: RecentMeal[] } | { status: 'failed' }
+  >({ status: 'loading' });
+  const [favAttempt, setFavAttempt] = useState(0);
+  const [saveAsFavourite, setSaveAsFavourite] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState<Favourite | null>(null);
 
   // ---- "Discard this log?" guard (same rules as Log stool) -----------------
   const [pendingLeave, setPendingLeave] = useState<{ repeat: () => void } | null>(null);
@@ -144,6 +176,107 @@ export default function LogMealScreen() {
     };
   }, [db, editId, editAttempt]);
 
+  // Favourites and recent meals: read once (and again after Try again or a change).
+  useEffect(() => {
+    if (editId) return; // editing one entry: no lists
+    let cancelled = false;
+    Promise.all([listFavourites(db), listRecentMeals(db)])
+      .then(([list, recent]) => {
+        if (!cancelled) setFavs({ status: 'loaded', list, recent });
+      })
+      .catch(() => {
+        // The rest of the form still works; offer Try again for the list.
+        if (!cancelled) setFavs({ status: 'failed' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, editId, favAttempt]);
+
+  /**
+   * Read the lists again. After a change (save, remove, a gone item) the old
+   * lists stay on screen until the new ones arrive, so nothing jumps under
+   * the user's finger. Try again after a failed read shows loading first.
+   */
+  function reloadFavourites({ showLoading = false } = {}) {
+    if (showLoading) setFavs({ status: 'loading' });
+    setFavAttempt((n) => n + 1);
+  }
+
+  /**
+   * Runs one list change (Save as favourite, Remove) with the screen locked,
+   * like SAVE MEAL and LOG IT: the phone's database runs one all-or-nothing
+   * save at a time, so a second tap must wait (stage review, PR 5b).
+   */
+  async function whileLocked(task: () => Promise<void>) {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      await task();
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  /**
+   * LOG IT: log a favourite or a recent meal now, then open Saved (whose
+   * Undo catches mistakes). `log` returns null if it was removed meanwhile.
+   */
+  async function logPick(log: () => Promise<string | null>, goneMessage: string) {
+    if (savingRef.current) return; // double tap, or a SAVE MEAL already running
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const id = await log();
+      if (id === null) {
+        // Removed meanwhile (e.g. on another screen): nothing was saved.
+        savingRef.current = false;
+        setSaving(false);
+        setError(goneMessage);
+        reloadFavourites();
+        return;
+      }
+      setSaved(true);
+      disablePrevention();
+      router.replace({ pathname: '/saved', params: { id, kind: 'meal' } });
+    } catch {
+      savingRef.current = false;
+      setSaving(false);
+      setError("Couldn't save. Please try again.");
+    }
+  }
+
+  /** "Save as favourite" on a recent meal: it moves up into Your favourites. */
+  async function saveRecentAsFavourite(meal: RecentMeal) {
+    await whileLocked(async () => {
+      try {
+        if (!(await favouriteFromMeal(db, meal.id))) setError("That meal was deleted, so it can't be a favourite.");
+      } catch {
+        setError("Couldn't save that favourite. Please try again.");
+      }
+      reloadFavourites(); // either way, show what's really saved now
+    });
+  }
+
+  /** "Remove": soft-deletes the favourite. Meals already logged from it stay. */
+  async function confirmRemove() {
+    const fav = pendingRemove;
+    setPendingRemove(null);
+    if (!fav) return;
+    await whileLocked(async () => {
+      try {
+        await removeFavourite(db, fav.id);
+      } catch {
+        setError("Couldn't remove that favourite. Please try again.");
+      }
+      reloadFavourites();
+    });
+  }
+
   /** Try again after a failed edit read. */
   function retryEdit() {
     setEdit({ status: 'loading' });
@@ -185,7 +318,8 @@ export default function LogMealScreen() {
         router.back();
         return;
       }
-      const id = await insertMeal(db, meal); // meal + tags, all or nothing
+      // Meal + tags (+ the favourite, if ticked), all or nothing.
+      const id = await insertMeal(db, meal, { saveAsFavourite });
       setSaved(true);
       disablePrevention();
       router.replace({ pathname: '/saved', params: { id, kind: 'meal' } });
@@ -201,6 +335,10 @@ export default function LogMealScreen() {
   // typed during loading can be overwritten by the loaded meal.
   const showForm = editId === null || edit.status === 'ready';
   const canSave = form.mealType !== null && !saving && !editBlocked;
+  const hasDescription = form.description.trim() !== '';
+  const favList = favs.status === 'loaded' ? favs.list : [];
+  const recentList = favs.status === 'loaded' ? favs.recent : [];
+  const hasPicks = !editId && (favList.length > 0 || recentList.length > 0);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -240,20 +378,79 @@ export default function LogMealScreen() {
             </View>
           ) : null}
 
+          {/* Past meals first: the quickest way to log (new logs only). */}
+          {!editId && favList.length > 0 ? (
+            <View style={styles.group}>
+              <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+                Your favourites
+              </AppText>
+              {favList.map((f) => (
+                <MealPickRow
+                  key={f.id}
+                  meal={f}
+                  disabled={saving}
+                  onLog={() => logPick(() => logFavourite(db, f.id), 'That favourite was removed, so nothing was saved.')}
+                  secondary={{
+                    label: 'Remove',
+                    // The type is in the label: two favourites can share a name.
+                    accessibilityLabel: `Remove ${f.name}, ${MEAL_TYPE_LABEL[f.mealType]}, from favourites`,
+                    onPress: () => setPendingRemove(f),
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
+          {!editId && recentList.length > 0 ? (
+            <View style={styles.group}>
+              <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+                Recent meals
+              </AppText>
+              {recentList.map((m) => (
+                <MealPickRow
+                  key={m.id}
+                  meal={m}
+                  disabled={saving}
+                  onLog={() => logPick(() => logMealAgain(db, m.id), 'That meal was deleted, so nothing was saved.')}
+                  secondary={{
+                    label: 'Save as favourite',
+                    accessibilityLabel: `Save ${m.name}, ${MEAL_TYPE_LABEL[m.mealType]}, as a favourite`,
+                    onPress: () => saveRecentAsFavourite(m),
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
+          {!editId && favs.status === 'failed' ? (
+            <View style={styles.group}>
+              <AppText color="brickText">Couldn&apos;t load your past meals.</AppText>
+              <ChunkyButton label="Try again" variant="outline" onPress={() => reloadFavourites({ showLoading: true })} />
+            </View>
+          ) : null}
+          {hasPicks && showForm ? (
+            <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+              Log a new meal
+            </AppText>
+          ) : null}
+
           {showForm ? (
             <>
-              {/* Group 1: meal type, pick one. */}
-              <View accessibilityRole="radiogroup" style={styles.chips}>
-                {MEAL_TYPES.map((t) => (
-                  <Chip
-                    key={t.key}
-                    label={t.label}
-                    role="radio"
-                    tone="terracotta"
-                    selected={form.mealType === t.key}
-                    onToggle={() => changeForm((f) => ({ ...f, mealType: t.key }))}
-                  />
-                ))}
+              {/* Group 1: meal type, pick one. Labelled, so it's clearly a step. */}
+              <View style={styles.group}>
+                <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+                  Which meal was it?
+                </AppText>
+                <View accessibilityRole="radiogroup" style={styles.chips}>
+                  {MEAL_TYPES.map((t) => (
+                    <Chip
+                      key={t.key}
+                      label={t.label}
+                      role="radio"
+                      tone="terracotta"
+                      selected={form.mealType === t.key}
+                      onToggle={() => changeForm((f) => ({ ...f, mealType: t.key }))}
+                    />
+                  ))}
+                </View>
               </View>
 
               {/* Group 2: an optional short description. */}
@@ -266,6 +463,22 @@ export default function LogMealScreen() {
                 accessibilityLabel="Describe it (optional)"
                 style={styles.input}
               />
+
+              {/* Save as a favourite: needs a description, which becomes its name. */}
+              {!editId ? (
+                hasDescription ? (
+                  <View style={styles.chips}>
+                    <Chip
+                      label="Save as a favourite too"
+                      tone="terracotta"
+                      selected={saveAsFavourite}
+                      onToggle={setSaveAsFavourite}
+                    />
+                  </View>
+                ) : (
+                  <AppText color="muted">Add a description to save this meal as a favourite.</AppText>
+                )
+              ) : null}
 
               {/* Groups 3 and 4: tags, tick any. Food and drink first, then facts
                   about the meal itself (they're reflux triggers, not ingredients). */}
@@ -298,6 +511,12 @@ export default function LogMealScreen() {
               {error}
             </AppText>
           ) : null}
+          {/* Says why SAVE MEAL is greyed out, right next to it. */}
+          {showForm && form.mealType === null && !error ? (
+            <AppText color="muted" style={styles.center}>
+              Pick Breakfast, Lunch, Dinner or Snack to save.
+            </AppText>
+          ) : null}
           <ChunkyButton
             label="SAVE MEAL"
             size="lg"
@@ -316,6 +535,15 @@ export default function LogMealScreen() {
         confirmLabel="Discard"
         onCancel={() => setPendingLeave(null)}
         onConfirm={discard}
+      />
+      <ConfirmDialog
+        visible={pendingRemove !== null}
+        title="Remove this favourite?"
+        message="Meals you've already logged stay as they are."
+        cancelLabel="Keep it"
+        confirmLabel="Remove"
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={confirmRemove}
       />
     </SafeAreaView>
   );
