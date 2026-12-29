@@ -293,6 +293,12 @@ export default function LogStoolScreen() {
             {error}
           </AppText>
         ) : null}
+        {/* Says why SAVE is greyed out, right next to it (new logs only). */}
+        {!editId && form.bristolType === null && !error ? (
+          <AppText color="muted" style={styles.error}>
+            Pick the type that matches best, or tap TRIED, NOTHING PASSED.
+          </AppText>
+        ) : null}
         <View style={styles.buttons}>
           <ChunkyButton
             label="TRIED, NOTHING PASSED"

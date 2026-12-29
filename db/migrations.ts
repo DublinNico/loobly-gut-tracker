@@ -79,4 +79,26 @@ CREATE TABLE meal_tag (
 );
 `,
   },
+  {
+    // Stage 5b: meal favourites (FR-02 Scenario 2). A favourite is a template,
+    // not a log: logging it COPIES its values into meal_log + meal_tag.
+    version: 4,
+    sql: `
+CREATE TABLE meal_favourite (
+  id           TEXT PRIMARY KEY NOT NULL,
+  name         TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  meal_type    TEXT NOT NULL CHECK (meal_type IN ('breakfast', 'lunch', 'dinner', 'snack')),
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  last_used_at TEXT NOT NULL,
+  deleted_at   TEXT
+);
+CREATE INDEX idx_meal_favourite_live ON meal_favourite (last_used_at) WHERE deleted_at IS NULL;
+CREATE TABLE meal_favourite_tag (
+  favourite_id TEXT NOT NULL REFERENCES meal_favourite (id),
+  tag          TEXT NOT NULL,
+  PRIMARY KEY (favourite_id, tag)
+);
+`,
+  },
 ];

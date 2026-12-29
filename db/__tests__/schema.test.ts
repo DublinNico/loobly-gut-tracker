@@ -443,6 +443,34 @@ describe('meal tables (migration v3)', () => {
     expect(shape(db)).toEqual(shape(migratedDb()));
   });
 
+  it('TC-FR02-06 upgrading a v3 database keeps every meal and its tags, and adds the favourite tables', () => {
+    const db = new DatabaseSync(':memory:');
+    for (const m of MIGRATIONS.slice(0, 3)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    addMeal(db, 'm1');
+    addMeal(db, 'm2', meal({ mealType: 'snack', tags: [] }));
+    db.prepare(SQL.softDeleteMeal).run(NOW.toISOString(), NOW.toISOString(), 'm2');
+    for (const m of pendingMigrations(3, MIGRATIONS)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    expect(read(db, SQL.getLiveMeal, 'm1')).toMatchObject({ tags: ['dairy', 'spicy'], deleted: false });
+    expect(read(db, SQL.getMeal, 'm2')).toMatchObject({ mealType: 'snack', deleted: true });
+    expect(shape(db)).toEqual(shape(migratedDb()));
+  });
+
+  it('TC-FR02-06 a favourite needs a real name and one of the four meal types; no tag twice', () => {
+    const db = migratedDb();
+    const t = NOW.toISOString();
+    expect(() => db.prepare(SQL.insertFavourite).run('f0', '   ', 'lunch', t, t, t)).toThrow(/CHECK/);
+    expect(() => db.prepare(SQL.insertFavourite).run('f0', 'Toast', 'brunch', t, t, t)).toThrow(/CHECK/);
+    db.prepare(SQL.insertFavourite).run('f1', 'Toast', 'breakfast', t, t, t);
+    db.prepare(SQL.insertFavouriteTag).run('f1', 'gluten');
+    expect(() => db.prepare(SQL.insertFavouriteTag).run('f1', 'gluten')).toThrow(/UNIQUE|PRIMARY/);
+  });
+
   it('TC-FR02-01 a meal and its tags round-trip (tags in screen order)', () => {
     const db = migratedDb();
     addMeal(db, 'm1');

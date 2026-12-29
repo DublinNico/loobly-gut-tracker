@@ -125,11 +125,14 @@ afterEach(() => mockState.db!.raw.close());
 
 // ---- Tests -------------------------------------------------------------------
 describe('Log stool -> database -> Saved', () => {
-  it('TC-FR01-03 SAVE is disabled until a type is picked', async () => {
+  it('TC-FR01-03 SAVE is disabled until a type is picked, and a hint says why', async () => {
+    const HINT = 'Pick the type that matches best, or tap TRIED, NOTHING PASSED.';
     await openLogStool();
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
+    expect(screen.getByText(HINT)).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
     expect(screen.getByRole('button', SAVE)).toBeEnabled();
+    expect(screen.queryByText(HINT)).toBeNull();
   });
 
   it('TC-FR01-02 pick Type 4 + SAVE -> one row with the current time, Saved opens', async () => {

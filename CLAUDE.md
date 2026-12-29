@@ -95,6 +95,16 @@ Check these in every briefing; CodeRabbit (`.coderabbit.yaml`) checks them on ev
 - Page background stays #FAFAF7. No cream backgrounds, even if a wireframe shows one.
 - Terracotta is an accent only (food, constipated), never the main colour of a screen.
 
+### Motion
+
+Applies from Stage 6; existing screens are updated when we next work on them.
+
+- **Confirm saves:** a quick log's button (+ Water, + Cigarette, + Vape) draws a tick and pulses once (~300ms) with the haptic, never just a label swap. Full logs (stool, meal, heartburn, check-in) confirm on the Saved screen.
+- **Stage the focus:** when a modal, sheet or pop-up opens, dim the screen behind it (~50% ink #3B2A20, fade ~200ms). Only the pop-up is interactive.
+- **Frequency of use:** the more often an action is used, the less it animates. + Water, + Cigarette, + Vape, chips and tab changes: 150ms or less, no Gus. Saved screen: short, and never blocks the next tap. Big Gus moments are for streak milestones, badges and the daily goal only.
+- **Respond fast:** every tap gives visible feedback within 100ms, and every log shows its result within 400ms. Quick logs update the screen straight away, then write to SQLite; if the write fails, roll back and show an error. Full logs write first (it's fast) and show the result as soon as it's saved. No spinners for local data.
+- **Reduce Motion:** replace pulses, bounces and scaling with a simple fade or no animation. Haptics still follow their own toggle.
+
 ## Rules
 
 - Data stays on device. No analytics. The only network calls allowed are Google Play Billing/RevenueCat and the opt-in AI proxy (stats only, never raw logs).

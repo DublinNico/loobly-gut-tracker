@@ -13,6 +13,8 @@ import {
   MEAL_TAGS,
   MEAL_TYPE_LABEL,
   MEAL_TYPES,
+  favouriteDetail,
+  logAgainLabel,
   mealSavedCopy,
   mealTagLabel,
   sameMealForm,
@@ -105,6 +107,16 @@ describe('form rules (TC-EN03-04 for meals)', () => {
 });
 
 describe('words', () => {
+  it('a favourite\'s second line and LOG IT label: meal type and tag names (TC-FR02-06)', () => {
+    expect(favouriteDetail('breakfast', ['dairy', 'fruit'])).toBe('Breakfast · Dairy, Fruit');
+    expect(favouriteDetail('snack', ['lying_down_3h'])).toBe('Snack · Lay down within 3 hours after');
+    expect(favouriteDetail('dinner', [])).toBe('Dinner · no tags');
+    // Two "Toast" meals with different tags read differently, on screen and to TalkBack.
+    expect(logAgainLabel('Toast', 'breakfast', ['dairy'])).toBe('Log Toast again, as Breakfast, with Dairy');
+    expect(logAgainLabel('Toast', 'breakfast', ['gluten'])).toBe('Log Toast again, as Breakfast, with Gluten');
+    expect(logAgainLabel('Toast', 'snack', [])).toBe('Log Toast again, as Snack, no tags');
+  });
+
   it('every meal type has its label, the same on Log meal and everywhere else', () => {
     expect(MEAL_TYPE_LABEL).toEqual({ breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' });
     for (const t of MEAL_TYPES) expect(MEAL_TYPE_LABEL[t.key]).toBe(t.label);

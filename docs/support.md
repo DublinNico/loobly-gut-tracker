@@ -1,6 +1,6 @@
 # Loobly support playbook
 
-How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–5, as of 2026-12-27). Planned features are listed under [To write later](#to-write-later).
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–5b, as of 2026-12-29). Planned features are listed under [To write later](#to-write-later).
 
 The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
 
@@ -70,7 +70,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 1. See [Known risks](#known-risks-no-reports-yet): on a new phone the app may also fail to open.
 
 ### "SAVE is greyed out." / "SAVE MEAL is greyed out."
-- **Likely cause:** on Log stool, no stool type is picked yet (`app/log-stool.tsx`). On Log meal, no meal type is picked yet: Breakfast, Lunch, Dinner or Snack (`app/log-meal.tsx`). Tags and the description alone aren't enough.
+- **Likely cause:** on Log stool, no stool type is picked yet (`app/log-stool.tsx`). On Log meal, no meal type is picked yet: Breakfast, Lunch, Dinner or Snack (`app/log-meal.tsx`). Tags and the description alone aren't enough. A grey line just above the button says what's missing.
 - **Fix:**
   1. Log stool: tap the type that matches best, or **TRIED, NOTHING PASSED** if nothing came out.
   2. Log meal: tap the meal type at the top.
@@ -82,6 +82,16 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   1. Tap **Try again**.
   2. If it keeps failing, close the app fully and reopen it.
 - **Tier:** 1 (Tier 2 if it keeps happening after a restart)
+
+### "How do I log a meal I had before?" / "Where are my favourites?"
+- **Likely cause:** past meals show at the top of Log meal, under **Your favourites** and **Recent meals** (up to 3 each), but only meals logged **with a description**, which is how they're named. They don't show when editing a meal (`app/log-meal.tsx`).
+- **Fix:**
+  1. Tap **LOG IT** next to the meal. It's logged straight away; logged the wrong one? Tap **Logged by mistake? Undo** on the Saved screen.
+  2. To keep a recent meal handy, tap **Save as favourite** under it. You can also tick **Save as a favourite too** (it appears once you type a description) when logging a new meal.
+  3. To take a favourite off the list, tap **Remove** under it, then **Remove** again in the box that asks "Remove this favourite?". Meals you already logged stay. It can show under Recent meals again, if you logged it with a description, didn't undo it, and it's one of your 3 most recent meals.
+  5. Names match whatever the case for plain letters (A–Z): "Toast" and "TOAST" are the same meal. Accented capitals (for example "Éclair" and "éclair") are treated as two different meals for now.
+  4. A meal isn't listed? Check it had a description, that it wasn't undone or deleted, and that it's one of the 3 most recent.
+- **Tier:** 1
 
 ### "I can't find the food I ate in the tags."
 - **Likely cause:** the tags are fixed groups (dairy, spicy, fried/fatty…), not individual foods (`MEAL_TAGS` in `lib/meal.ts`).
@@ -170,7 +180,7 @@ Add a section for each of these when its stage is built:
 - Editing entries from earlier days (a history screen)
 - 5-second Undo toast on quick logs
 - Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
-- Meal favourites (Stage 5b) and hiding tags by diet (onboarding)
+- Hiding tags by diet (onboarding); renaming a favourite
 - Heartburn, "No heartburn" and the chest-pain warning
 - Check-in and water
 - Streaks, XP, daily goals and badges

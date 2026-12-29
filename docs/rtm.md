@@ -102,7 +102,7 @@ Rules: [`docs/data-model.md`](data-model.md). Meal and heartburn tables don't ex
 | Saved opened without a usable id (missing, empty, repeated) or with an id that isn't a live entry (unknown, already undone) goes back to the tabs, changes nothing and never offers Undo (EP; each case checked on the real screen) | TC-FR01-10 | Automated | `lib/__tests__/params.test.ts`, `db/__tests__/schema.test.ts`, `tests/integration/log-stool.test.tsx` | ✅ CI |
 | 1–4 on the phone: save, nothing passed, SAVE visible without scrolling at 412×892 and 360×780 | TC-FR01-09 | Manual | Phone + browser at 360 wide (see `docs/PROGRESS.md` Stage 3 test steps) | ✅ 2026-12-24 |
 
-## FR-02 — Log a meal with food tags (#6, in progress)
+## FR-02 — Log a meal with food tags (#6, done)
 
 | Scenario | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
@@ -112,7 +112,12 @@ Rules: [`docs/data-model.md`](data-model.md). Meal and heartburn tables don't ex
 | Saved after a meal: "Lunch saved." with a full sentence, Gus cheering, no GP card; Undo reopens Log meal pre-filled (with Try again if that read fails); Edit shows no form while loading and "Couldn't load this meal." with Try again if the read fails | TC-FR02-04 | Automated | `tests/integration/log-meal.test.tsx` | ✅ CI |
 | 1. On the phone: log Lunch with tags, Saved, Undo, log again; it shows on Today; edit, delete; SAVE MEAL visible without scrolling at 412×892 and 360×780, tags wrap, the keyboard doesn't hide SAVE MEAL | TC-FR02-05 | Manual | Phone | ✅ 2026-12-27 |
 
-Scenario 2 (favourites) comes in Stage 5b. Hiding tags by diet comes with onboarding.
+| 2. Save as a favourite (toggle shown once there's a description, which becomes the name; saved with the meal in one transaction; the same name (any case) and type again updates it, a different type is a separate favourite); "Your favourites" shows live favourites, most recently used first, at most 3; Remove asks first and never changes past meals (the meal can then show under Recent meals, if it's eligible and among the 3 most recent); migration v4 keeps every meal; a failed read shows "Couldn't load your past meals." with Try again and the form still works; edit mode shows no lists | TC-FR02-06 | Automated | `db/__tests__/favourites.test.ts`, `db/__tests__/schema.test.ts`, `lib/__tests__/meal.test.ts`, `tests/integration/log-meal.test.tsx` | ✅ CI |
+| 2. One tap logs a favourite as a new meal (type, tags and name copied; moves to the top) and opens Saved, whose Undo pre-fills it; a double tap logs once; a removed favourite logs nothing; a failure part-way saves nothing | TC-FR02-07 | Automated | `db/__tests__/favourites.test.ts`, `tests/integration/log-meal.test.tsx` | ✅ CI |
+| 2. Recent meals: the newest of each different meal logged with a description (same name in any case, type and tags = one), not undone, not already a favourite (same name and type), at most 3, newest first; LOG IT logs it again as a new meal and opens Saved; "Save as favourite" moves it into Your favourites; a meal with no description isn't offered; a meal or favourite gone meanwhile says so and saves nothing; failures say so; while a list change runs, LOG IT, the links and SAVE MEAL are locked; lists stay on screen while they reload | TC-FR02-09 | Automated | `db/__tests__/favourites.test.ts`, `tests/integration/log-meal.test.tsx` | ✅ CI |
+| 2. On the phone: log a meal with a description, reopen Log meal and find it under Recent meals; LOG IT logs it again (Saved, then Today); Save as favourite moves it to Your favourites; Remove moves it back; SAVE MEAL still visible without scrolling at 412×892 and 360×780 | TC-FR02-08 | Manual | Phone | ✅ 2026-12-29 |
+
+Hiding tags by diet comes with onboarding.
 
 ---
 
@@ -158,4 +163,4 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 
 Other tests that support the components but don't map to an acceptance scenario on their own (e.g. Card, Chip, Mascot, ProgressBar rendering and accessibility, `progressFraction` clamping) run in CI without an ID. Give them one when a story's scenario depends on them.
 
-Next up: **Stage 5b: meal favourites** (FR-02 Scenario 2).
+Next up: **Stage 6: heartburn** (FR-03).
