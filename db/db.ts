@@ -38,12 +38,14 @@ import {
   refluxUpdateParams,
   type RefluxRow,
   type SavedReflux,
+  waterInsertParams,
 } from '@/db/queries';
 import { pendingMigrations } from '@/lib/migrate';
 import type { NewMeal } from '@/lib/meal';
 import type { NewReflux } from '@/lib/reflux';
 import type { NewStool } from '@/lib/stool';
 import type { DayRange } from '@/lib/today';
+import { GLASS_ML } from '@/lib/water';
 
 /** The database file name on the phone. */
 export const DB_NAME = 'loobly.db';
@@ -334,6 +336,82 @@ export async function getLiveMeal(db: SQLiteDatabase, id: string): Promise<Saved
 export async function getMeal(db: SQLiteDatabase, id: string): Promise<SavedMeal | null> {
   const row = await db.getFirstAsync<MealRow>(SQL.getMeal, [id]);
   return row ? mealFromRow(row) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Water (Stage 7)
+// ---------------------------------------------------------------------------
+
+/**
+ * Saves one glass of water (250 ml unless `ml` says otherwise), logged now;
+ * returns its id. One row per glass. O(1).
+ */
+export async function insertWater(db: SQLiteDatabase, ml: number = GLASS_ML, now: Date = new Date()): Promise<string> {
+  const id = Crypto.randomUUID();
+  await db.runAsync(SQL.insertWater, waterInsertParams(id, ml, now));
+  return id;
+}
+
+// ---------------------------------------------------------------------------
+// First-launch intro (Stage 2b, FR-26)
+// ---------------------------------------------------------------------------
+
+/** Has the first-launch intro been seen (or skipped)? */
+export async function introSeen(db: SQLiteDatabase): Promise<boolean> {
+  const row = await db.getFirstAsync<{ intro_seen_at: string | null }>(SQL.introSeen);
+  return row?.intro_seen_at != null;
+}
+
+/** Remembers that the intro was seen, so it never plays again. Safe to call twice. */
+export async function markIntroSeen(db: SQLiteDatabase, now: Date = new Date()): Promise<void> {
+  const t = now.toISOString();
+  await db.runAsync(SQL.markIntroSeen, [t, t, t]);
+}
+
+/** Development only (the component gallery): the intro plays again on the next launch. */
+export async function resetIntroSeen(db: SQLiteDatabase): Promise<void> {
+  await db.runAsync(SQL.resetIntroSeen, [new Date().toISOString()]);
+}
+
+/** Glasses taken off by − or "Remove all": their ids and how much water. */
+export type RemovedWater = { ids: string[]; ml: number };
+
+/**
+ * − on Today: soft-deletes the newest live glass of that day, in one
+ * transaction (find + hide). Returns what was removed, or null if there was
+ * none. O(n), n = glasses that day.
+ */
+export async function removeLastWater(db: SQLiteDatabase, range: DayRange): Promise<RemovedWater | null> {
+  return removeWater(db, range, 1);
+}
+
+/** "Remove all water today": soft-deletes every live glass of that day, in one transaction. O(n). */
+export async function removeAllWater(db: SQLiteDatabase, range: DayRange): Promise<RemovedWater> {
+  return (await removeWater(db, range, Infinity)) ?? { ids: [], ml: 0 };
+}
+
+/** Soft-deletes up to `limit` of the day's newest live glasses; null if there were none. */
+async function removeWater(db: SQLiteDatabase, range: DayRange, limit: number): Promise<RemovedWater | null> {
+  let removed: RemovedWater | null = null;
+  await db.withTransactionAsync(async () => {
+    const live = await db.getAllAsync<{ id: string; amount_ml: number }>(SQL.liveWaterForDay, [
+      range.fromIso,
+      range.toIso,
+      range.day,
+    ]);
+    const picked = live.slice(0, limit);
+    if (picked.length === 0) return;
+    const now = new Date().toISOString();
+    for (const g of picked) await db.runAsync(SQL.softDeleteWater, [now, now, g.id]);
+    removed = { ids: picked.map((g) => g.id), ml: picked.reduce((sum, g) => sum + g.amount_ml, 0) };
+  });
+  return removed;
+}
+
+/** Millilitres of water on that local day: live glasses only, 0 if none. O(n), n = glasses that day. */
+export async function waterTotalForDay(db: SQLiteDatabase, range: DayRange): Promise<number> {
+  const row = await db.getFirstAsync<{ total: number }>(SQL.waterTotalForDay, [range.fromIso, range.toIso, range.day]);
+  return row?.total ?? 0;
 }
 
 // ---------------------------------------------------------------------------

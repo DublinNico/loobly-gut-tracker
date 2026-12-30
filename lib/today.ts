@@ -77,9 +77,72 @@ export function refluxEntryText(entry: { severity: Severity; tags: readonly Refl
   };
 }
 
-/** Gus's line on Today: a full sentence from the user's own logs only. */
-export function todayGreeting(count: number): string {
+/**
+ * Gus's line on Today: a full sentence from the user's own logs only.
+ * `count` = timeline entries (stools, meals, heartburn); `waterMl` = today's
+ * water, which isn't in the timeline but still means something was logged.
+ */
+export function todayGreeting(count: number, waterMl = 0): string {
+  if (count === 0 && waterMl > 0) return 'Only water so far today. Log a stool, a meal or heartburn when you can.';
   if (count === 0) return "Nothing logged yet today. Log a stool, a meal or heartburn to get started.";
   if (count === 1) return "You've logged 1 entry today. Nice work keeping track.";
   return `You've logged ${count} entries today. Nice work keeping track.`;
+}
+
+// ---- Daily goals (Today's "Daily goals" card) ---------------------------------
+// The wireframe's four goals. Targets are fixed for now (FR-13 personalises
+// them from onboarding later). Numbers come only from the user's own logs.
+
+/** One goal row, ready to draw. `value` null = couldn't be read (shows "–"). */
+export type GoalRow = {
+  key: 'stool' | 'meals' | 'water' | 'mood';
+  label: string;
+  value: number | null;
+  max: number;
+  /** What the row shows on the right, e.g. "2/3" or "1.2/2L". */
+  shown: string;
+  done: boolean;
+  /** The goal can't be logged yet (a PLACEHOLDER): "–", and TalkBack says "not built yet". */
+  notBuilt?: boolean;
+};
+
+export const MEALS_GOAL = 3;
+export const WATER_GOAL_ML = 2000;
+
+/** Litres with up to 2 decimals and no trailing zeros, e.g. 1200 -> "1.2". */
+function litres(ml: number): string {
+  return String(Number((ml / 1000).toFixed(2)));
+}
+
+/**
+ * Today's goals from what was counted. Pass null for anything that failed to
+ * load: its row shows "–" and never counts as done. Stool counts any stool
+ * log, "Tried, nothing passed" included (CLAUDE.md). Mood: check-ins arrive in
+ * Stage 7b; until then pass 'notBuilt' ("–", never a made-up 0). O(1).
+ */
+export function dailyGoals(counts: {
+  stools: number | null;
+  meals: number | null;
+  waterMl: number | null;
+  checkIns: number | null | 'notBuilt';
+}): GoalRow[] {
+  const row = (key: GoalRow['key'], label: string, value: number | null, max: number, shown: (v: number) => string): GoalRow => ({
+    key,
+    label,
+    value,
+    max,
+    shown: value === null ? '–' : shown(value),
+    done: value !== null && value >= max,
+  });
+  return [
+    row('stool', 'Log a stool', counts.stools, 1, (v) => `${v}/1`),
+    row('meals', `Log ${MEALS_GOAL} meals`, counts.meals, MEALS_GOAL, (v) => `${v}/${MEALS_GOAL}`),
+    // Over the goal still counts (a goal, not a limit): "2.5L · goal reached".
+    row('water', `Drink ${litres(WATER_GOAL_ML)}L water`, counts.waterMl, WATER_GOAL_ML, (v) =>
+      v >= WATER_GOAL_ML ? `${litres(v)}L · goal reached` : `${litres(v)}/${litres(WATER_GOAL_ML)}L`,
+    ),
+    counts.checkIns === 'notBuilt'
+      ? { ...row('mood', 'Mood check-in', null, 1, String), notBuilt: true }
+      : row('mood', 'Mood check-in', counts.checkIns, 1, (v) => `${v}/1`),
+  ];
 }

@@ -110,3 +110,29 @@ CREATE TABLE reflux_tag (
   tag       TEXT NOT NULL,
   PRIMARY KEY (reflux_id, tag)
 );
+
+-- ---------------------------------------------------------------------------
+-- Water (Stage 7, FR-05). One row per glass tapped on + Water; the day's
+-- total is SUM(amount_ml) of live rows. − and "Remove all" = soft delete.
+-- ---------------------------------------------------------------------------
+CREATE TABLE water_log (
+  id             TEXT PRIMARY KEY NOT NULL,
+  logged_at      TEXT NOT NULL,
+  utc_offset_min INTEGER CHECK (utc_offset_min BETWEEN -720 AND 840),
+  amount_ml      INTEGER NOT NULL CHECK (amount_ml BETWEEN 1 AND 2000),
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  deleted_at     TEXT
+);
+CREATE INDEX idx_water_log_live ON water_log (logged_at) WHERE deleted_at IS NULL;
+
+-- ---------------------------------------------------------------------------
+-- The user's profile (Stage 2b, FR-26): one row, id = 1. For now only when the
+-- first-launch intro was seen; onboarding adds its answers later.
+-- ---------------------------------------------------------------------------
+CREATE TABLE user_profile (
+  id            INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+  intro_seen_at TEXT,
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
+);

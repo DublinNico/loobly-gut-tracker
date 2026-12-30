@@ -360,7 +360,7 @@ describe('Edit a meal (Log meal in edit mode)', () => {
 });
 
 describe('Meals on Today', () => {
-  it('TC-FR12-01 shows meals and stools together, newest first, and LOG A MEAL opens the form', async () => {
+  it('TC-FR12-01 shows meals and stools together, newest first, and the Meal tile opens the form', async () => {
     const raw = mockState.db!.raw;
     // Fixed times today (noon and 12:01 local), so the test can't fail just after midnight.
     const stool = todayAtNoon(0);
@@ -380,11 +380,11 @@ describe('Meals on Today', () => {
     expect(titles).toEqual(['Lunch', 'Type 4: Smooth and soft · Healthy']); // the meal is newer
     expect(screen.getByText('Spicy')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'LOG A MEAL' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Log a meal' }));
     expect(router.push).toHaveBeenCalledWith('/log-meal');
   });
 
-  it('TC-FR17-01 if meals fail to load, stools and the GP card still show, with Try again for meals', async () => {
+  it('TC-FR12-01 if meals fail to load, stools still show, with Try again for meals', async () => {
     const t = todayAtNoon(0);
     mockState.db!.raw.prepare(
       "INSERT INTO stool_log (id, logged_at, utc_offset_min, passed, bristol_type, blood, created_at, updated_at) VALUES ('s', ?, ?, 1, 4, 1, ?, ?)",
@@ -393,7 +393,9 @@ describe('Meals on Today', () => {
     mockState.params = {};
     await render(<TodayScreen />);
     expect(await screen.findByText("Couldn't load today's meals.")).toBeTruthy();
-    expect(screen.getByTestId('gp-card')).toBeTruthy();
+    expect(screen.queryByTestId('gp-card')).toBeNull(); // no GP card on Today
+    // The meals goal can't be counted: "–", not 0.
+    expect(screen.getByLabelText("Log 3 meals, couldn't load")).toBeTruthy();
     expect(screen.getByText(/^Type 4:/)).toBeTruthy();
     expect(screen.queryByText("Couldn't load today's log.")).toBeNull();
     restore();

@@ -31,6 +31,7 @@ import { BristolOption } from '@/components/BristolOption';
 import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { GpCard } from '@/components/GpCard';
 import { getLiveStool, getStool, insertStool, updateStool } from '@/db/db';
 import { BRISTOL_TYPES } from '@/lib/bristol';
 import { oneParam } from '@/lib/params';
@@ -283,6 +284,10 @@ export default function LogStoolScreen() {
               />
             ))}
           </View>
+          {/* Blood or Black ticked: the GP card shows right here, as on the
+              heartburn form. An edit goes back to Today (not Saved), and Today
+              only shows a small triangle, so this is where an edit sees it. */}
+          {hasRedFlag(form.symptoms) ? <GpCard /> : null}
         </View>
       </ScrollView>
 

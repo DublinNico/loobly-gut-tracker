@@ -4,19 +4,21 @@
 // Layout (Loobly Wireframes, LogReflux artboard):
 //   top     X (close, saves nothing)
 //   middle  "Heartburn or reflux?" · How bad? (1-5, pick one) ·
-//           What did you feel? · When did it start? · the chest-pain line ·
-//           Anything help?                                            <- scrolls
-//   footer  hint or error · NO HEARTBURN · SAVE                       <- pinned
+//           What did you feel? · When did it start? · Anything help? ·
+//           the chest-pain line (last)                                <- scrolls
+//   footer  error (if any) · NO HEARTBURN · SAVE                      <- pinned
 //
 // The chest-pain line is always part of the screen (CLAUDE.md, FR-03
-// Scenario 4): under "When did it start?" in the form, and under the message
-// while an edit loads, fails or is gone. It used to be pinned in the footer,
-// but there it dominated the screen (your call, 2026-12-30).
+// Scenario 4): last in the scroll area, in small text, in every state (the
+// form, or the message while an edit loads, fails or is gone). It was pinned
+// in the footer, then under "When did it start?"; both dominated the screen
+// (your calls, 2026-12-30). There's no "Pick 1–5" hint: SAVE simply stays off
+// until a severity is picked (removed 2026-12-30).
 //
 // Ticking Trouble swallowing or Vomiting shows the "Contact your GP soon"
 // card right away, under "What did you feel?" (FR-03 Scenario 3), so the
 // advice never depends on reaching Saved: an edit goes straight back to Today.
-// Saved and Today show it too.
+// Saved shows it too; Today only shows a small hazard triangle on the entry.
 //
 // NO HEARTBURN saves severity 0 with no tags (FR-03 Scenario 2). If you've
 // already picked something, it asks first, so your choices are never thrown
@@ -315,15 +317,13 @@ export default function LogRefluxScreen() {
                     <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} />
                   </View>
                 ) : null}
-                {/* The chest-pain line, under "When did it start?". */}
-                {section.group === 'start' ? <ChestPainNotice /> : null}
               </View>
             ))}
           </>
-        ) : (
-          // No form (edit loading, failed or gone): the line still shows.
-          <ChestPainNotice />
-        )}
+        ) : null}
+        {/* The chest-pain line: always shown, last on the screen, in every
+            state (form, edit loading, failed or gone). */}
+        <ChestPainNotice />
       </ScrollView>
 
       {/* Pinned footer: always on screen. */}
@@ -331,11 +331,6 @@ export default function LogRefluxScreen() {
         {error ? (
           <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.center}>
             {error}
-          </AppText>
-        ) : null}
-        {showForm && form.severity === null && !error ? (
-          <AppText color="muted" style={styles.center}>
-            Pick 1–5 to save, or tap NO HEARTBURN.
           </AppText>
         ) : null}
         {/* Stacked, not side by side: "NO HEARTBURN" wraps onto two lines

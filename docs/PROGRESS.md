@@ -15,7 +15,8 @@ Read this at the start of every session.
 | 5 | Log a meal with food tags (FR-02 #6) | ✅ Done (2026-12-27) |
 | 5b | Meal favourites and recent meals (FR-02 Scenario 2) | ✅ Done (2026-12-29) |
 | 6 | Log heartburn or no heartburn (FR-03 #7) + type scale | ✅ Done (2026-12-29) |
-| 7+ | Check-in & water · streaks/XP/goals · medicines · insights · reminders · onboarding & intro · smoking/drinking · sounds · paywall | ⏳ |
+| 7 | Log water + Today in the wireframe layout + Gus's idle animation + first-launch intro (FR-05 #9, FR-12/13, FR-26 #33) | ✅ Done (2026-12-30) |
+| 7b+ | Check-in (mood) · streaks/XP · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
 
@@ -29,6 +30,38 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Support email set up, and added to `docs/support.md`.
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
+- [ ] Native splash (Gus on olive, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Stage 7 — Water, Today layout, Gus's idle animation, first-launch intro (done 2026-12-30, FR-05 #9, FR-12/FR-13, FR-26 #33)
+
+- **Water** (`lib/water.ts`, `lib/useTodayWater.ts`, `components/WaterControls.tsx`, `components/QuickLogButton.tsx`): + Water adds a 250 ml glass straight away, then saves (a failed save rolls back and says so); the tick and pulse follow only a save that worked. A **−** in the tile's corner removes today's newest glass, any time; a long press offers "Remove all water today" (asks first). Soft delete only. Never a made-up total: an unknown total is read after saving; a late read is thrown away; after midnight the total is re-read; − reads the real total after removing; fast − taps are queued.
+- **Goal, not a limit:** past 2 L the goal row says "… · goal reached"; from 4 L each whole litre asks "Add another glass?" first.
+- **Today in the wireframe layout** (`components/TodayParts.tsx`, `components/LogTile.tsx`): stats bar, Gus with a speech bubble, Daily goals (stool 1, meals 3, water 2 L, mood), solid log tiles (Stool, Meal, Heartburn, Mood placeholder, + Water), habit chips placeholder, timeline. Placeholders are dimmed, not tappable, and say "not built yet"; unknown numbers show "–". Tiles wrap at 360 dp instead of squashing. Today reloads when the app comes back from the background, and fades in once when everything has loaded.
+- **Red flags on Today:** no GP card and no GP words; a flagged entry shows a small brick triangle after its symptoms (TalkBack reads the GP sentence). The card shows live on the Log stool form (Blood or Black) and on the heartburn form, and on Saved.
+- **Gus** (`components/Mascot.tsx`): flat ground shadow; idle animation on Today (drop-in with squash and stretch, bob, sprout sway that settles after him, blink); an `intro` animation (drop from high up, light buzz on landing, two waves). Still with Reduce Motion. One Reduce Motion hook for the whole app (`lib/motion.ts`).
+- **First-launch intro** (`app/intro.tsx`, `components/Wordmark.tsx`, `lib/launch.ts`): screen 1 Gus drops in and waves on olive; screen 2 Gus shrinks up from the same spot, "Loobly" pops in, "Get to know your gut"; then a 0.4 s fade to the page colour and into Today. Once only (migration v7: `user_profile.intro_seen_at`). Tap skips; Reduce Motion: screen 2 still for 1 s. Dev gallery can replay or reset it.
+- **Heartburn form tweaks:** the chest-pain line is last on the form, in small text; the "Pick 1–5" hint is gone.
+- Removed: the water Undo toast (`components/UndoToast.tsx`). New package: `expo-haptics` (approved in the briefing). Jest stand-in for Reanimated: `tests/setup/reanimated.js`.
+- Tests: 618 (was 520). Phone test ✅. Stage review + bug fixer: all findings fixed; two re-checks.
+
+**Decisions**
+- No Undo toast for water: − (any time) and long-press "Remove all" instead (CLAUDE.md Undo rule updated).
+- Today follows the wireframe: solid tiles in each log type's colour (CLAUDE.md design principle exception added).
+- GP card off Today (it repeated on every visit); a triangle on the entry instead. Live GP card on the stool form, so an edit (which goes back to Today) still sees it. Replaces Stage 6's "No live GP card on the form".
+- Chest-pain line: was pinned in the footer at body size (Stage 6), then under "When did it start?", now last on the form in small ink text. It may need a scroll to see; CLAUDE.md only says the screen always shows it.
+- 2 L is a goal, not a cap; a question from 4 L stops accidental taps.
+- Mood goal shows "–" until check-ins exist (no made-up 0).
+- Intro goes to Today until onboarding exists; native splash waits for a development build.
+- Small phones (360 dp): Heartburn wraps to its own row rather than squeezing three tiles.
+
+**Left over**
+- FR-17 Scenario 2 (diarrhoea 3 days in a row) needs its own place on Today.
+- Log stool and Log meal still show a grey "what's missing" line above SAVE: keep or remove like heartburn?
+- Streak, XP and habit chips are placeholders (later stages).
+- Native splash and the first-launch flash check: development build (Before release).
+- AI decisions 1 and 4 still deferred.
+
+**Next:** Stage 7b — mood check-in (to confirm in its briefing).
 
 ## Stage 6 — Log heartburn or no heartburn (done 2026-12-29, FR-03 #7)
 

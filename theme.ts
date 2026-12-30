@@ -62,9 +62,8 @@ export const colors = {
   // ---- Gus the bean (from the artwork in assets/svg/gus) --------------------
   // Gus's body is oliveLight, his eyes are white/ink and his stem is
   // oliveShadow, so only the colours below are new.
-  gusRim: '#5B8C2A', // darker edge on his right side, leaf and arms
+  gusRim: '#5B8C2A', // darker green for his leaf and arms
   gusOnOlive: '#8FBF52', // lighter body used on olive backgrounds (splash/intro)
-  gusRimOnOlive: '#6E9E36', // his rim when he's on an olive background
   gusCheek: '#F0A08C', // pink cheeks
   gusTongue: '#D9604F', // tongue when he's cheering
 } as const;

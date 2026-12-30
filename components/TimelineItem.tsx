@@ -3,8 +3,16 @@
 // -----------------------------------------------------------------------------
 // Shows the time, a drawing (Bristol type, a plate for a meal, a flame for
 // heartburn), what it was and its details (symptoms, food tags or heartburn
-// tags), with Edit and Delete. Both are outline buttons: Today's one solid
-// button is "Log a stool" (CLAUDE.md: one primary action per screen).
+// tags), with Edit and Delete (outline buttons, so the coloured log tiles
+// stay the main actions).
+//
+// Red flags (blood or black stool; trouble swallowing or vomiting with
+// heartburn) add a brick hazard triangle right after the entry's symptoms
+// (or tags), no words on screen
+// (the full GP card shows on Saved). TalkBack still hears "Worth a chat with
+// your GP" / "Contact your GP soon" as part of the entry. It also marks an
+// edit that adds a red flag (an edit goes back to Today, not to Saved).
+// Never a diagnosis; no sound.
 // =============================================================================
 
 import { StyleSheet, View } from 'react-native';
@@ -13,10 +21,13 @@ import { AppText } from '@/components/AppText';
 import { BristolIcon } from '@/components/BristolIcon';
 import { Card } from '@/components/Card';
 import { ChunkyButton } from '@/components/ChunkyButton';
+import { GP_CARD_TITLE } from '@/components/GpCard';
 import { Flame } from '@/components/SeverityOption';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { DayEntry } from '@/db/db';
+import { hasRefluxRedFlag, REFLUX_GP_TITLE } from '@/lib/reflux';
+import { hasRedFlag } from '@/lib/stool';
 import { entryText, mealEntryText, refluxEntryText, timeLabel } from '@/lib/today';
 import { colors, radii, spacing } from '@/theme';
 
@@ -35,7 +46,14 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
     item.kind === 'meal' ? mealEntryText(item.entry) : item.kind === 'reflux' ? refluxEntryText(item.entry) : entryText(item.entry);
   // What TalkBack reads for the row, and the start of each button's label,
   // so "Edit" says WHICH entry it edits.
-  const spoken = `${time}, ${title}${detail ? `, ${detail}` : ''}`;
+  // The warning for a red flag, or null.
+  const warning =
+    item.kind === 'stool' && hasRedFlag(item.entry.symptoms)
+      ? GP_CARD_TITLE
+      : item.kind === 'reflux' && item.entry.severity > 0 && hasRefluxRedFlag(item.entry.tags)
+        ? REFLUX_GP_TITLE
+        : null;
+  const spoken = `${time}, ${title}${detail ? `, ${detail}` : ''}${warning ? `. ${warning}` : ''}`;
 
   return (
     <Card>
@@ -59,7 +77,21 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
             {time}
           </AppText>
           <AppText weight="extraBold">{title}</AppText>
-          {detail ? <AppText color="muted">{detail}</AppText> : null}
+          {/* The symptoms (or tags), with the hazard triangle right after them on a red flag. */}
+          {detail || warning ? (
+            <View style={styles.detailRow}>
+              {detail ? (
+                <AppText color="muted" style={styles.detailText}>
+                  {detail}
+                </AppText>
+              ) : null}
+              {warning ? (
+                <View testID="gp-warning">
+                  <WarningIcon />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       </View>
       <View style={styles.actions}>
@@ -81,6 +113,16 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
         />
       </View>
     </Card>
+  );
+}
+
+/** A brick hazard triangle with "!". TalkBack gets the words from the entry's label. */
+function WarningIcon() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24" aria-hidden>
+      <Path d="M12 3L2 21h20z" fill={colors.brick} stroke={colors.brick} strokeWidth={2} strokeLinejoin="round" />
+      <Path d="M12 10v5M12 18h.01" stroke={colors.white} strokeWidth={2.5} strokeLinecap="round" />
+    </Svg>
   );
 }
 
@@ -110,4 +152,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   action: { flex: 1 },
+  detailRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  detailText: { flexShrink: 1 },
 });

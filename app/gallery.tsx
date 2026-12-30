@@ -10,7 +10,8 @@
 // purpose, because its job is to show every variant side by side.
 // =============================================================================
 
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +21,7 @@ import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { DatabaseStatus } from '@/components/gallery/DatabaseStatus';
+import { resetIntroSeen } from '@/db/db';
 import { GalleryGoal, GallerySection } from '@/components/gallery/GalleryParts';
 import { Mascot, type MascotMood } from '@/components/Mascot';
 import { spacing, typeScale, type ButtonVariant, type Tone } from '@/theme';
@@ -32,6 +34,7 @@ const MOODS: MascotMood[] = ['happy', 'waving', 'cheering', 'thinking'];
 const SYMPTOMS = ['Urgent', 'Straining', 'Pain', 'Felt complete', 'Blood', 'Mucus'];
 
 export default function GalleryScreen() {
+  const db = useSQLiteContext();
   // Which chips are switched on. A Set holds each label at most once and can
   // check "is this one on?" quickly (O(1)). Starts with one chip selected.
   const [selected, setSelected] = useState<Set<string>>(new Set(['Felt complete']));
@@ -68,6 +71,12 @@ export default function GalleryScreen() {
             </AppText>
           </View>
         </View>
+
+        {/* ---- Launch intro (FR-26): watch it again without reinstalling ---- */}
+        <GallerySection title="Launch intro">
+          <ChunkyButton label="Play the intro now" variant="outline" onPress={() => router.push('/intro')} />
+          <ChunkyButton label="Show it on next launch" variant="outline" onPress={() => resetIntroSeen(db)} />
+        </GallerySection>
 
         {/* ---- Database (Stage 2 check): ready, version, count, seed button ---- */}
         <GallerySection title="Database">

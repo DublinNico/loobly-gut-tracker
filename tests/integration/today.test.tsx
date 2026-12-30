@@ -5,7 +5,8 @@
 // in-memory SQLite. Only navigation and the database hook are faked.
 // =============================================================================
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/index';
 import LogStoolScreen from '@/app/log-stool';
@@ -93,11 +94,11 @@ afterEach(() => mockState.db!.raw.close());
 
 // ---- Tests -------------------------------------------------------------------
 describe('Today', () => {
-  it('TC-FR12-01 an empty day: Gus says so in a full sentence, and LOG A STOOL opens the form', async () => {
+  it('TC-FR12-01 an empty day: Gus says so in a full sentence, and the Stool tile opens the form', async () => {
     await openToday();
     expect(await screen.findByText("Nothing logged yet today. Log a stool, a meal or heartburn to get started.")).toBeTruthy();
     expect(screen.getByText('Your entries for today will show here.')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'LOG A STOOL' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Log a stool' }));
     expect(router.push).toHaveBeenCalledWith('/log-stool');
   });
 
@@ -117,17 +118,44 @@ describe('Today', () => {
     expect(screen.queryByText(/Type 7:/)).toBeNull();
   });
 
-  it('TC-FR17-01 a red-flag entry today shows the GP card; without one there is none', async () => {
-    addEntry('a', { bristolType: 4 });
+  it('TC-FR17-01 no GP card or GP words on Today; the flagged entry shows a hazard triangle, others don\'t', async () => {
+    addEntry('a', { bristolType: 4, symptoms: { ...NO_SYMPTOMS, black: true } });
+    addEntry('b', { bristolType: 3 }, 1);
     await openToday();
     await screen.findByText(/Type 4:/);
     expect(screen.queryByTestId('gp-card')).toBeNull();
+    expect(screen.getAllByTestId('gp-warning')).toHaveLength(1);
+    expect(screen.queryByText('Worth a chat with your GP')).toBeNull(); // the symbol only
+    // TalkBack still hears it as part of that entry.
+    expect(screen.getByLabelText(/^\d.*Type 4:.*\. Worth a chat with your GP$/)).toBeTruthy();
   });
 
-  it('TC-FR17-01 ...and with blood or black it shows', async () => {
-    addEntry('a', { bristolType: 4, symptoms: { ...NO_SYMPTOMS, black: true } });
+  it('TC-FR13-01 the wireframe layout: stats bar, Gus in a bubble, goals counted from the logs', async () => {
+    addEntry('a', { bristolType: 4 });
+    addEntry('b', { passed: false }); // "Tried, nothing passed" counts for the goal
     await openToday();
-    expect(await screen.findByTestId('gp-card')).toBeTruthy();
+    expect(await screen.findByText("You've logged 2 entries today. Nice work keeping track.")).toBeTruthy();
+    expect(screen.getByTestId('daily-goals')).toBeTruthy();
+    expect(screen.getByText('1 of 4')).toBeTruthy(); // stool done; meals, water, mood not
+    expect(screen.getByLabelText('Log a stool, 2/1, done')).toBeTruthy();
+    expect(screen.getByLabelText('Log 3 meals, 0/3')).toBeTruthy();
+    expect(screen.getByLabelText('Drink 2L water, 0/2L')).toBeTruthy();
+    // "–", never a made-up 0 (the Mood tile is a placeholder too, so look inside the goals card).
+    expect(within(screen.getByTestId('daily-goals')).getByLabelText('Mood check-in, not built yet')).toBeTruthy();
+    expect(screen.getByLabelText('Water today, 0 ml')).toBeTruthy();
+  });
+
+  it('TC-FR13-01 placeholders: no made-up numbers, dimmed, and not tappable', async () => {
+    await openToday();
+    await screen.findByTestId('daily-goals');
+    expect(screen.getByLabelText('Streak, not built yet')).toBeTruthy();
+    expect(screen.getByLabelText('XP, not built yet')).toBeTruthy();
+    for (const name of ['Mood check-in, not built yet', 'Cigarette, not built yet', 'Vape, not built yet', 'Drink, not built yet']) {
+      const el = screen.getByRole('button', { name });
+      expect(el.props.accessibilityState.disabled).toBe(true);
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Mood check-in, not built yet' }));
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('TC-FR06-03 Edit opens Log stool in edit mode for that entry', async () => {
@@ -156,6 +184,24 @@ describe('Today', () => {
     expect(rows()).toHaveLength(1);
     expect(rows()[0].deleted_at).not.toBeNull();
     expect(screen.getByText("Nothing logged yet today. Log a stool, a meal or heartburn to get started.")).toBeTruthy();
+  });
+
+  it('TC-FR12-01 back from the background (e.g. the next morning): Today reloads, without fading in again', async () => {
+    let onChange: ((state: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      onChange = handler as (state: string) => void;
+      return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const R = require('react-native-reanimated') as { withTiming: jest.Mock };
+    const fades = () => R.withTiming.mock.calls.filter((c) => c[0] === 1 && (c[1] as { duration?: number })?.duration === 250);
+    await openToday();
+    await screen.findByText('Your entries for today will show here.');
+    expect(fades()).toHaveLength(1); // Today faded in once everything had loaded
+    addEntry('a', { bristolType: 4 }); // e.g. the day changed while it was in the background
+    await act(async () => onChange!('active'));
+    expect(await screen.findByText(/Type 4:/)).toBeTruthy();
+    expect(fades()).toHaveLength(1); // not again
   });
 
   it('a failed read says so and offers Try again', async () => {
@@ -191,6 +237,19 @@ describe('Log stool in edit mode', () => {
     expect(mockState.left).toBe(true);
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toMatchObject({ id: 'a', bristol_type: 6, urgency: 1, logged_at: timeBefore });
+  });
+
+  it('TC-FR17-01 ticking Blood while editing shows the GP card on the form, and SAVE keeps it', async () => {
+    addEntry('a', { bristolType: 4 });
+    await openEdit('a');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Type 4:/ })).toBeChecked());
+    expect(screen.queryByTestId('gp-card')).toBeNull();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Blood' }));
+    expect(screen.getByTestId('gp-card')).toBeTruthy(); // an edit never reaches Saved, so it shows here
+    await fireEvent.press(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    // Saved with Blood: Today then shows the triangle for it (TC-FR17-01 above renders that).
+    expect(mockState.db!.raw.prepare('SELECT blood FROM stool_log WHERE id = ?').get('a')).toEqual({ blood: 1 });
   });
 
   it('TC-FR06-03 closing without changes leaves straight away; after a change it asks first', async () => {
