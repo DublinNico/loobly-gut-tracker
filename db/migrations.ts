@@ -124,4 +124,39 @@ CREATE TABLE reflux_tag (
 );
 `,
   },
+  {
+    // Stage 7: water (FR-05). One row per glass (not a running total), so
+    // Undo removes exactly one glass and the day's total is a SUM of live
+    // rows. amount_ml is stored (always 250 for now) so a custom glass size
+    // needs no migration; the CHECK stops a typo logging 25 litres.
+    version: 6,
+    sql: `
+CREATE TABLE water_log (
+  id             TEXT PRIMARY KEY NOT NULL,
+  logged_at      TEXT NOT NULL,
+  utc_offset_min INTEGER CHECK (utc_offset_min BETWEEN -720 AND 840),
+  amount_ml      INTEGER NOT NULL CHECK (amount_ml BETWEEN 1 AND 2000),
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  deleted_at     TEXT
+);
+CREATE INDEX idx_water_log_live ON water_log (logged_at) WHERE deleted_at IS NULL;
+`,
+  },
+  {
+    // v7 (Stage 2b, FR-26 #33): the user's profile, ONE row (id = 1). For now
+    // it only remembers when the first-launch intro was seen (or skipped), so
+    // it plays once. Onboarding adds its answers as new columns later
+    // (CLAUDE.md: answers saved to user_profile). Not a log table: no
+    // logged_at or deleted_at (it is never "undone").
+    version: 7,
+    sql: `
+CREATE TABLE user_profile (
+  id            INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+  intro_seen_at TEXT,
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
+);
+`,
+  },
 ];

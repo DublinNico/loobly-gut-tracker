@@ -16,11 +16,34 @@
 //               stands out on the olive background (CLAUDE.md "Launch")
 //
 // Usage: <Mascot mood="waving" size={160} />
+//        <Mascot mood="happy" animation="idle" playKey={n} />   (Today)
+//
+// ANIMATION (docs/animations.md; only "idle", animation 3, is built so far):
+// Gus is drawn as three stacked layers of the same drawing, each in its own
+// Animated.View, so each part moves around its own pivot point:
+//   1. sprout  (stem + leaf)          sway around its base (54, 7)
+//   2. body    (arms, body, cheeks, mouth)
+//   3. eyes    (whites + pupils)      blink around (59, 46)
+// and the whole stack drops in and bobs around his bottom centre (52, 96).
+// The motion runs on the UI thread (Reanimated), so it never blocks a tap.
 // =============================================================================
 
-import { View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme';
 
 export type MascotMood = 'happy' | 'waving' | 'cheering' | 'thinking' | 'onOlive';
@@ -35,6 +58,17 @@ type MascotProps = {
    * (most of the time), so screen readers skip him.
    */
   accessibilityLabel?: string;
+  /**
+   * 'idle' = Today's drop-in, bob, sway and blink (docs/animations.md 3).
+   * 'intro' = the first-launch drop from high up, a buzz as he lands, two
+   * waves, then the idle bob (docs/animations.md 1). Default 'none'.
+   */
+  animation?: 'idle' | 'intro' | 'none';
+  /**
+   * Starts the animation: bump it each time the screen gains focus (1, 2, 3…)
+   * to replay the drop-in; 0 = stopped (screen not focused).
+   */
+  playKey?: number;
 };
 
 // ---- Shared shapes (SVG path strings copied from the artwork) ---------------
@@ -44,10 +78,6 @@ type MascotProps = {
 // The whole bean outline (his body).
 const BODY =
   'M56 6C80 6 92 28 90 52C88 78 72 96 50 96C27 96 12 82 13 63C14 52 24 47 26 39C28 31 19 25 23 16C27 8 40 6 56 6Z';
-// The darker edge down his right side (gives him a bit of depth).
-const RIM = 'M56 6C80 6 92 28 90 52C88 78 72 96 50 96';
-// On olive the rim sits slightly inside the white outline.
-const RIM_ON_OLIVE = 'M56 9C78 10 88 30 87 52C85 76 70 92 50 93';
 // The sprout: a short stem and one leaf.
 const STEM = 'M54 7q-2-7 3-12';
 const LEAF = 'M57 -5q10-7 18 1q-10 6-18-1z';
@@ -59,10 +89,172 @@ const ARMS_CHEER = ['M18 58q-16-12-14-34', 'M89 54q14-12 10-34'];
 // swapping moods never makes Gus jump. Cheering's arms reach highest, so the
 // box is sized to fit them: x from -8, y from -22, 120 wide, 124 tall.
 const VIEW_BOX = '-8 -22 120 124';
-const ASPECT = 124 / 120; // height / width
+const VB = { x: -8, y: -22, w: 120, h: 124 };
+export const ASPECT = VB.h / VB.w; // height / width
 
-export function Mascot({ mood = 'happy', size = 72, accessibilityLabel }: MascotProps) {
+/** A pivot in Gus's SVG coordinates as a transformOrigin on the layer, e.g. "50% 95%". */
+function origin(x: number, y: number): string {
+  return `${(((x - VB.x) / VB.w) * 100).toFixed(2)}% ${(((y - VB.y) / VB.h) * 100).toFixed(2)}%`;
+}
+
+// ---- Timings and easings (docs/animations.md) ------------------------------------
+const ORIGIN_GUS = origin(52, 96);
+const ORIGIN_SPROUT = origin(54, 7);
+const ORIGIN_EYES = origin(59, 46);
+const ORIGIN_SHADOW = origin(52, 97);
+const ORIGIN_ARM_R = origin(89, 56);
+const gentle = Easing.inOut(Easing.sin);
+const out = Easing.out(Easing.cubic);
+/** The drop-in: 600ms, falling (330ms), squash, a small rebound and settle. */
+export const DROP_MS = 600;
+const DROP_FROM = -60; // SVG units above his resting place
+const BOB_HALF_MS = 1300; // 2.6s loop: up, then down
+const BOB_UP = -5;
+const SWAY_HALF_MS = 1100; // 2.2s loop: one side, then the other
+const SWAY_DEG = 6;
+const BLINK_EVERY_MS = 4000;
+const BLINK_HALF_MS = 80; // 160ms blink: close, then open
+/** The intro (docs/animations.md 1): 800ms drop from 160 up, landing at 440ms. */
+export const INTRO_DROP_MS = 800;
+export const INTRO_LAND_MS = 440;
+const WAVE_DEG = -22;
+const WAVE_LEG_MS = 125; // two waves (out, back, out, back) in 500ms
+
+export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animation = 'none', playKey = 0 }: MascotProps) {
   const onOlive = mood === 'onOlive';
+  // Waving moods draw their right arm in its own layer (it waves in the intro).
+  const waves = mood === 'waving' || onOlive;
+  const reduceMotion = useReduceMotion();
+  // SVG units -> dp at this size (the drop and bob are in SVG units).
+  const unit = size / VB.w;
+
+  // One shared value per moving thing; the styles below read them on the UI thread.
+  const dropY = useSharedValue(0);
+  const bobY = useSharedValue(0);
+  const squashX = useSharedValue(1);
+  const squashY = useSharedValue(1);
+  const sway = useSharedValue(0);
+  const blink = useSharedValue(1);
+  const grow = useSharedValue(1); // intro: 0.8 -> 1
+  const fade = useSharedValue(1); // intro: 0 -> 1
+  const wave = useSharedValue(0); // right arm, degrees
+  const shadowIn = useSharedValue(1); // intro: shadow 0.3 -> 1
+
+  useEffect(() => {
+    const all = [dropY, bobY, squashX, squashY, sway, blink, grow, fade, wave, shadowIn];
+    let landTimer: ReturnType<typeof setTimeout> | undefined;
+    const reset = () => {
+      clearTimeout(landTimer);
+      all.forEach((v) => cancelAnimation(v));
+      grow.value = 1;
+      fade.value = 1;
+      wave.value = 0;
+      shadowIn.value = 1;
+      dropY.value = 0;
+      bobY.value = 0;
+      squashX.value = 1;
+      squashY.value = 1;
+      sway.value = 0;
+      blink.value = 1;
+    };
+    // Not animated, not focused, or Reduce Motion: Gus stays still.
+    if (animation === 'none' || playKey === 0 || reduceMotion) {
+      reset();
+      return;
+    }
+    reset();
+    const intro = animation === 'intro';
+    // Then, in both: bob, sway and blink for ever (from step 2 below).
+    const settled = intro ? INTRO_DROP_MS + 100 : DROP_MS;
+    if (intro) {
+      // INTRO (docs/animations.md 1): from 160 up, small and see-through,
+      // fall for 440ms, squash on landing (with a light buzz), a small
+      // rebound with a stretch, settle by 800ms; then wave twice.
+      dropY.value = -160;
+      grow.value = 0.8;
+      fade.value = 0;
+      shadowIn.value = 0.3;
+      dropY.value = withSequence(
+        withTiming(0, { duration: INTRO_LAND_MS, easing: Easing.in(Easing.quad) }),
+        withTiming(-10, { duration: 160, easing: out }),
+        withTiming(0, { duration: INTRO_DROP_MS - INTRO_LAND_MS - 160, easing: gentle }),
+      );
+      grow.value = withTiming(1, { duration: INTRO_LAND_MS, easing: out });
+      fade.value = withTiming(1, { duration: 300, easing: out });
+      shadowIn.value = withTiming(1, { duration: INTRO_DROP_MS, easing: out });
+      squashX.value = withSequence(
+        withDelay(INTRO_LAND_MS - 50, withTiming(1.14, { duration: 50, easing: out })),
+        withTiming(0.96, { duration: 160, easing: gentle }),
+        withTiming(1, { duration: 200, easing: gentle }),
+      );
+      squashY.value = withSequence(
+        withDelay(INTRO_LAND_MS - 50, withTiming(0.84, { duration: 50, easing: out })),
+        withTiming(1.05, { duration: 160, easing: gentle }),
+        withTiming(1, { duration: 200, easing: gentle }),
+      );
+      landTimer = setTimeout(() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      }, INTRO_LAND_MS);
+      const leg = (deg: number) => withTiming(deg, { duration: WAVE_LEG_MS, easing: gentle });
+      wave.value = withDelay(INTRO_DROP_MS, withSequence(leg(WAVE_DEG), leg(0), leg(WAVE_DEG), leg(0)));
+    }
+    // 1. (Today) Drop in once: fall (ease in), land with a squash, a small
+    //    rebound with a stretch, then settle (docs/animations.md 3).
+    if (!intro) dropY.value = DROP_FROM;
+    if (!intro) dropY.value = withSequence(
+      withTiming(0, { duration: 330, easing: Easing.in(Easing.quad) }),
+      withTiming(-10, { duration: 120, easing: out }),
+      withTiming(0, { duration: 150, easing: gentle }),
+    );
+    if (!intro) squashX.value = withSequence(
+      withDelay(280, withTiming(1.14, { duration: 50, easing: out })),
+      withTiming(0.96, { duration: 120, easing: gentle }),
+      withTiming(1, { duration: 150, easing: gentle }),
+    );
+    if (!intro) squashY.value = withSequence(
+      withDelay(280, withTiming(0.84, { duration: 50, easing: out })),
+      withTiming(1.05, { duration: 120, easing: gentle }),
+      withTiming(1, { duration: 150, easing: gentle }),
+    );
+    // 2. Then bob for ever: up 5, down again, 2.6s a loop.
+    bobY.value = withDelay(
+      settled,
+      withRepeat(withSequence(withTiming(BOB_UP, { duration: BOB_HALF_MS, easing: gentle }), withTiming(0, { duration: BOB_HALF_MS, easing: gentle })), -1),
+    );
+    // 3. The sprout sways −6° ↔ 6°, 2.2s a loop; it starts ~100ms after the
+    //    body lands, so it "settles" after him (CLAUDE.md Motion: Gus).
+    sway.value = withDelay(
+      settled + 100,
+      withRepeat(withSequence(withTiming(SWAY_DEG, { duration: SWAY_HALF_MS, easing: gentle }), withTiming(-SWAY_DEG, { duration: SWAY_HALF_MS, easing: gentle })), -1, true),
+    );
+    // 4. Blink every 4s: eyes squash to 10% and back in 160ms.
+    blink.value = withRepeat(
+      withSequence(
+        withDelay(BLINK_EVERY_MS - 2 * BLINK_HALF_MS, withTiming(0.1, { duration: BLINK_HALF_MS, easing: gentle })),
+        withTiming(1, { duration: BLINK_HALF_MS, easing: gentle }),
+      ),
+      -1,
+    );
+    return reset; // leaving the screen (or unmounting) stops everything
+  }, [animation, playKey, reduceMotion, dropY, bobY, squashX, squashY, sway, blink, grow, fade, wave, shadowIn]);
+
+  const gusStyle = useAnimatedStyle(() => ({
+    opacity: fade.value,
+    transform: [
+      { translateY: (dropY.value + bobY.value) * unit },
+      { scaleX: grow.value * squashX.value },
+      { scaleY: grow.value * squashY.value },
+    ],
+  }));
+  const armStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${wave.value}deg` }] }));
+  const sproutStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${sway.value}deg` }] }));
+  const eyesStyle = useAnimatedStyle(() => ({ transform: [{ scaleY: blink.value }] }));
+  // His shadow stays on the ground and shrinks while he's up in the air
+  // (half size at the top of the drop, a touch smaller at the top of a bob).
+  const shadowStyle = useAnimatedStyle(() => {
+    const up = -(dropY.value + bobY.value); // 0 on the ground, 60 at the top of the drop
+    return { opacity: shadowIn.value, transform: [{ scale: shadowIn.value * (1 - Math.min(up, 60) / 120) }] };
+  });
 
   // Shorthand for SVG line properties we repeat a lot: rounded line ends.
   const round = { strokeLinecap: 'round' as const, fill: 'none' };
@@ -73,65 +265,81 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel }: Mascot
       accessible={!!accessibilityLabel}
       accessibilityRole={accessibilityLabel ? 'image' : undefined}
       accessibilityLabel={accessibilityLabel}
-      importantForAccessibility={accessibilityLabel ? 'yes' : 'no-hide-descendants'}>
-      <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
-        {/* ---- Arms (drawn first so the body sits on top of them) ---- */}
-        {mood === 'waving' &&
-          ARMS_WAVE.map((d) => <Path key={d} d={d} stroke={colors.gusRim} strokeWidth={7} {...round} />)}
-        {mood === 'cheering' &&
-          ARMS_CHEER.map((d) => <Path key={d} d={d} stroke={colors.gusRim} strokeWidth={8} {...round} />)}
-        {onOlive &&
-          ARMS_WAVE.map((d) => (
-            // A wide white line underneath + a narrower green line on top
-            // = a green arm with a white outline.
-            <Path key={d} d={d} stroke={colors.white} strokeWidth={9} {...round} />
-          ))}
-        {onOlive &&
-          ARMS_WAVE.map((d) => (
-            <Path key={`${d}-fill`} d={d} stroke={colors.gusOnOlive} strokeWidth={7} {...round} />
-          ))}
+      importantForAccessibility={accessibilityLabel ? 'yes' : 'no-hide-descendants'}
+      style={{ width: size, height: size * ASPECT }}>
+      {/* His shadow on the ground: a flat, soft oval (no blur), outside the
+          moving Gus so it stays put while he drops and bobs. */}
+      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_SHADOW }, shadowStyle]}>
+        <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
+          <Ellipse cx={52} cy={98} rx={28} ry={3.5} fill={colors.ink} fillOpacity={onOlive ? 0.2 : 0.1} />
+        </Svg>
+      </Animated.View>
+      {/* The whole of Gus: drops in, squashes, then bobs (pivot: bottom centre). */}
+      <Animated.View style={[{ width: size, height: size * ASPECT, transformOrigin: ORIGIN_GUS }, gusStyle]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_SPROUT }, sproutStyle]}>
+          <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
+            {/* ---- Sprout ---- */}
+            {onOlive && <Path d={STEM} stroke={colors.white} strokeWidth={5} {...round} />}
+            <Path
+              d={LEAF}
+              fill={colors.gusRim}
+              stroke={onOlive ? colors.white : undefined}
+              strokeWidth={onOlive ? 1.5 : 0}
+              strokeLinejoin="round"
+            />
+            <Path d={STEM} stroke={colors.oliveShadow} strokeWidth={3} {...round} />
+          </Svg>
+        </Animated.View>
+        {/* The right arm (waving moods): its own layer, so it can wave around the shoulder. */}
+        {waves ? (
+          <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_ARM_R }, armStyle]}>
+            <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
+              {onOlive ? <Path d={ARMS_WAVE[1]} stroke={colors.white} strokeWidth={9} {...round} /> : null}
+              <Path d={ARMS_WAVE[1]} stroke={onOlive ? colors.gusOnOlive : colors.gusRim} strokeWidth={7} {...round} />
+            </Svg>
+          </Animated.View>
+        ) : null}
+        {/* Left arm, body, cheeks and mouth: move only with the whole of Gus. */}
+        <View style={StyleSheet.absoluteFill}>
+          <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
+            {/* ---- Arms (drawn first so the body sits on top of them) ---- */}
+            {mood === 'waving' && <Path d={ARMS_WAVE[0]} stroke={colors.gusRim} strokeWidth={7} {...round} />}
+            {mood === 'cheering' &&
+              ARMS_CHEER.map((d) => <Path key={d} d={d} stroke={colors.gusRim} strokeWidth={8} {...round} />)}
+            {/* On olive: a wide white line under a narrower green one = a green arm with a white outline. */}
+            {onOlive && <Path d={ARMS_WAVE[0]} stroke={colors.white} strokeWidth={9} {...round} />}
+            {onOlive && <Path d={ARMS_WAVE[0]} stroke={colors.gusOnOlive} strokeWidth={7} {...round} />}
 
-        {/* ---- Sprout ---- */}
-        {onOlive && <Path d={STEM} stroke={colors.white} strokeWidth={5} {...round} />}
-        <Path
-          d={LEAF}
-          fill={colors.gusRim}
-          stroke={onOlive ? colors.white : undefined}
-          strokeWidth={onOlive ? 1.5 : 0}
-          strokeLinejoin="round"
-        />
-        <Path d={STEM} stroke={colors.oliveShadow} strokeWidth={3} {...round} />
+            {/* ---- Body and shine ---- */}
+            <Path
+              d={BODY}
+              fill={onOlive ? colors.gusOnOlive : colors.oliveLight}
+              stroke={onOlive ? colors.white : undefined}
+              strokeWidth={onOlive ? 2.5 : 0}
+              strokeLinejoin="round"
+            />
+            {/* The little white shine on his top right, tilted 35 degrees. */}
+            <Ellipse
+              cx={72}
+              cy={22}
+              rx={8}
+              ry={4}
+              fill={colors.white}
+              fillOpacity={onOlive ? 0.6 : 0.55}
+              transform="rotate(35 72 22)"
+            />
 
-        {/* ---- Body, rim and shine ---- */}
-        <Path
-          d={BODY}
-          fill={onOlive ? colors.gusOnOlive : colors.oliveLight}
-          stroke={onOlive ? colors.white : undefined}
-          strokeWidth={onOlive ? 2.5 : 0}
-          strokeLinejoin="round"
-        />
-        <Path
-          d={onOlive ? RIM_ON_OLIVE : RIM}
-          stroke={onOlive ? colors.gusRimOnOlive : colors.gusRim}
-          strokeWidth={5}
-          {...round}
-        />
-        {/* The little white shine on his top right, tilted 35 degrees. */}
-        <Ellipse
-          cx={72}
-          cy={22}
-          rx={8}
-          ry={4}
-          fill={colors.white}
-          fillOpacity={onOlive ? 0.6 : 0.55}
-          transform="rotate(35 72 22)"
-        />
-
-        {/* ---- Face: eyes, cheeks and mouth change with the mood ---- */}
-        <Eyes mood={mood} />
-        <Cheeks big={mood === 'cheering'} />
-        <Mouth mood={mood} />
-      </Svg>
+            {/* ---- Face: cheeks and mouth change with the mood (eyes are their own layer) ---- */}
+            <Cheeks big={mood === 'cheering'} />
+            <Mouth mood={mood} />
+          </Svg>
+        </View>
+        <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_EYES }, eyesStyle]}>
+          <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
+            <Eyes mood={mood} />
+          </Svg>
+        </Animated.View>
+      </Animated.View>
     </View>
   );
 }

@@ -196,6 +196,38 @@ export const SQL = {
     WHERE r.deleted_at IS NULL AND r.logged_at >= ? AND r.logged_at < ?
       AND ${LOCAL_DAY_SQL} = ?
     ORDER BY r.logged_at DESC`,
+
+  // ---- Water (Stage 7) ----
+  insertWater: `
+    INSERT INTO water_log (id, logged_at, utc_offset_min, amount_ml, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)`,
+  // Hides that one glass (soft delete). An already-hidden glass isn't touched.
+  softDeleteWater: `
+    UPDATE water_log SET deleted_at = ?, updated_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
+  // Today's live glasses, newest first (− removes the first; "Remove all" all).
+  liveWaterForDay: `
+    SELECT id, amount_ml
+    FROM water_log
+    WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ?
+      AND ${LOCAL_DAY_SQL} = ?
+    ORDER BY logged_at DESC, rowid DESC`,
+  // First-launch intro (FR-26): seen yet? No row = never.
+  introSeen: `SELECT intro_seen_at FROM user_profile WHERE id = 1`,
+  // Mark it seen (creates the one row the first time; keeps the first time).
+  markIntroSeen: `
+    INSERT INTO user_profile (id, intro_seen_at, created_at, updated_at) VALUES (1, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET
+      intro_seen_at = COALESCE(user_profile.intro_seen_at, excluded.intro_seen_at),
+      updated_at = excluded.updated_at`,
+  // Development only (gallery): show the intro again on the next launch.
+  resetIntroSeen: `UPDATE user_profile SET intro_seen_at = NULL, updated_at = ? WHERE id = 1`,
+  // The day's total in ml (0 when nothing was logged): live glasses only.
+  waterTotalForDay: `
+    SELECT COALESCE(SUM(amount_ml), 0) AS total
+    FROM water_log
+    WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ?
+      AND ${LOCAL_DAY_SQL} = ?`,
 } as const;
 
 /** One row of SQL.getStool, exactly as SQLite returns it (0/1 for yes/no). */
@@ -438,6 +470,20 @@ export function refluxInsertParams(
 ): (string | number | null)[] {
   const nowText = now.toISOString();
   return [id, r.loggedAt.toISOString(), utcOffsetMin, r.severity, nowText, nowText];
+}
+
+/**
+ * Values for SQL.insertWater: one glass of `ml`, logged at `loggedAt`.
+ * The offset is the phone's AT loggedAt (see stoolInsertParams).
+ */
+export function waterInsertParams(
+  id: string,
+  ml: number,
+  loggedAt: Date,
+  utcOffsetMin: number = offsetMinutesAt(loggedAt),
+): (string | number | null)[] {
+  const t = loggedAt.toISOString();
+  return [id, t, utcOffsetMin, ml, t, t];
 }
 
 /** Values for SQL.updateReflux: the severity changes, never the time. */

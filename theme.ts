@@ -62,9 +62,8 @@ export const colors = {
   // ---- Gus the bean (from the artwork in assets/svg/gus) --------------------
   // Gus's body is oliveLight, his eyes are white/ink and his stem is
   // oliveShadow, so only the colours below are new.
-  gusRim: '#5B8C2A', // darker edge on his right side, leaf and arms
+  gusRim: '#5B8C2A', // darker green for his leaf and arms
   gusOnOlive: '#8FBF52', // lighter body used on olive backgrounds (splash/intro)
-  gusRimOnOlive: '#6E9E36', // his rim when he's on an olive background
   gusCheek: '#F0A08C', // pink cheeks
   gusTongue: '#D9604F', // tongue when he's cheering
 } as const;
@@ -86,7 +85,8 @@ export const radii = { sm: 14, md: 16, lg: 18, progress: 7 } as const;
 
 // Spacing scale in dp. Design principle: use `sm` for gaps INSIDE a group and
 // `lg` for gaps BETWEEN groups, so related things visibly belong together.
-export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
+// xxs (2) is for nudging an icon into line with text, not for gaps between things.
+export const spacing = { xxs: 2, xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
 // Font family names. They must exactly match the keys passed to useFonts()
 // in app/_layout.tsx, or the text falls back to the system font.

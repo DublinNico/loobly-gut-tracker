@@ -51,6 +51,13 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 - Food triggers are **not** stored here: they're meal tags (FR-02), and insights link them to heartburn in the 3 hours after a meal (below).
 - Saving, editing (tags replaced), Undo and Delete work like meals: one transaction, soft delete only, time never changes on edit.
 
+## Water (Stage 7)
+
+- `water_log`: **one row per glass** tapped on + Glass of water (250 ml), not a running total; follows the log-table rule. `amount_ml` is stored (CHECK 1–2000) so a custom glass size later needs no migration.
+- The day's total is `SUM(amount_ml)` of live rows on the local day (`waterTotalForDay`), 0 if none.
+- No Undo toast: − soft-deletes today's newest live glass and a long press on the tile ("Remove all water today", after a confirm) every live glass of today, any time, each in one transaction. Glasses aren't listed in Today's timeline; the total is shown on the + Glass of water button.
+- Insights (later): a day counts as "water logged" only if it has at least one live glass; a day with none is unlogged, not "0 ml drunk".
+
 ## Insight counting rules
 
 1. **Deleted rows never count.** The pure insight functions check `deletedAt` themselves, so a caller that forgets to filter can't change a stat.
@@ -108,6 +115,12 @@ A user setting, defaulted from the onboarding gut baseline and changeable in Set
 - Wording: **"X days since your last logged poo."** We only know what was logged.
 - SQL: `SQL.lastLoggedPooDay` (the `MAX` of the local day, not of `logged_at`).
 - Information only; no GP card for this.
+
+## `user_profile` (Stage 2b, migration v7)
+
+- **One row only** (`id = 1`, CHECK), created the first time something is saved. Not a log table: no `logged_at` or `deleted_at` (nothing to undo; the phone is the user).
+- `intro_seen_at`: when the first-launch intro (FR-26) was first seen or skipped; NULL = not yet, so the next launch plays it. Saving it again keeps the first time (`COALESCE`).
+- Onboarding answers will be added as columns here (CLAUDE.md), each in its own migration.
 
 ## `profile_history` (designed now, built with onboarding)
 

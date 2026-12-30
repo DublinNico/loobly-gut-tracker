@@ -133,15 +133,14 @@ afterEach(() => mockState.db!.raw.close());
 
 // ---- Tests -------------------------------------------------------------------
 describe('Log heartburn: an episode (Scenario 1)', () => {
-  it('TC-FR03-01 SAVE stays off until a severity is picked, and the hint says so', async () => {
+  it('TC-FR03-01 SAVE stays off until a severity is picked (no hint line: removed 2026-12-30)', async () => {
     await openLog();
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
-    expect(screen.getByText('Pick 1–5 to save, or tap NO HEARTBURN.')).toBeTruthy();
+    expect(screen.queryByText(/Pick 1–5/)).toBeNull();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Nausea' }));
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
     await fireEvent.press(screen.getByRole('radio', { name: '4, Bad' }));
     expect(screen.getByRole('button', SAVE)).toBeEnabled();
-    expect(screen.queryByText('Pick 1–5 to save, or tap NO HEARTBURN.')).toBeNull();
     expect(screen.getByText('Bad')).toBeTruthy(); // the picked word beside "How bad?"
   });
 
@@ -285,10 +284,14 @@ describe('Red flags (Scenario 3)', () => {
     expect(screen.queryByLabelText('Gus the bean, cheering')).toBeNull();
   });
 
-  it("TC-FR03-03 Today shows the card while one of today's heartburn logs has a red flag", async () => {
+  it('TC-FR03-03 Today: no GP card or GP words; the red-flag heartburn entry shows a hazard triangle (TalkBack hears it)', async () => {
     addToday('r1', 4, ['trouble_swallowing']);
     await render(<TodayScreen />);
-    expect(await screen.findByText(REFLUX_GP_TITLE)).toBeTruthy();
+    expect(await screen.findByText(/Trouble swallowing/)).toBeTruthy();
+    expect(screen.queryByTestId('gp-card')).toBeNull();
+    expect(screen.getByTestId('gp-warning')).toBeTruthy();
+    expect(screen.queryByText(REFLUX_GP_TITLE)).toBeNull();
+    expect(screen.getByLabelText(new RegExp(`^\\d.*\\. ${REFLUX_GP_TITLE}$`))).toBeTruthy();
   });
 });
 
@@ -298,14 +301,14 @@ describe('The chest-pain line (Scenario 4)', () => {
     expect(screen.getByText(CHEST_PAIN)).toBeTruthy();
   });
 
-  it('TC-FR03-04 sits under "When did it start?", above "Anything help?"', async () => {
+  it('TC-FR03-04 sits at the bottom of the form, after the last question, above the pinned footer', async () => {
     await openLog();
     const page = JSON.stringify(screen.toJSON());
     const at = (text: string) => page.indexOf(text);
-    expect(at('When did it start?')).toBeGreaterThan(-1);
-    expect(at("isn't heartburn")).toBeGreaterThan(at('When did it start?'));
-    expect(at("isn't heartburn")).toBeLessThan(at('Anything help?'));
-    expect(at("isn't heartburn")).toBeLessThan(at('NO HEARTBURN')); // no longer in the footer
+    expect(at('Anything help?')).toBeGreaterThan(-1);
+    expect(at("isn't heartburn")).toBeGreaterThan(at('Anything help?')); // after the last question
+    expect(at("isn't heartburn")).toBeLessThan(at('NO HEARTBURN')); // not in the footer
+    expect(screen.getAllByLabelText(CHEST_PAIN)).toHaveLength(1); // once, and TalkBack reads it
   });
 
   it('TC-FR03-04 ...while an edit is still loading', async () => {
@@ -359,14 +362,14 @@ describe('Undo, edit and delete', () => {
     expect(tagsOf('r1')).toEqual([]);
   });
 
-  it('TC-FR12-01 Today: LOG HEARTBURN opens the form; rows read severity and tags, or "No heartburn"', async () => {
+  it('TC-FR12-01 Today: the Heartburn tile opens the form; rows read severity and tags, or "No heartburn"', async () => {
     addToday('r1', 3, ['burning_chest']);
     addToday('r2', 0);
     await render(<TodayScreen />);
     expect(await screen.findByText('Heartburn 3 · Uncomfortable')).toBeTruthy();
     expect(screen.getByText('Burning chest')).toBeTruthy();
     expect(screen.getByText('No heartburn')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'LOG HEARTBURN' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Log heartburn' }));
     expect(router.push).toHaveBeenCalledWith('/log-reflux');
   });
 

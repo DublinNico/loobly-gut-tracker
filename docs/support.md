@@ -1,6 +1,6 @@
 # Loobly support playbook
 
-How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–6, as of 2026-12-29). Planned features are listed under [To write later](#to-write-later).
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–7, as of 2026-12-30). Planned features are listed under [To write later](#to-write-later).
 
 The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
 
@@ -70,14 +70,15 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 1. See [Known risks](#known-risks-no-reports-yet): on a new phone the app may also fail to open.
 
 ### "SAVE is greyed out." / "SAVE MEAL is greyed out."
-- **Likely cause:** on Log stool, no stool type is picked yet (`app/log-stool.tsx`). On Log meal, no meal type is picked yet: Breakfast, Lunch, Dinner or Snack (`app/log-meal.tsx`). Tags and the description alone aren't enough. A grey line just above the button says what's missing.
+- **Likely cause:** on Log stool, no stool type is picked yet (`app/log-stool.tsx`). On Log meal, no meal type is picked yet: Breakfast, Lunch, Dinner or Snack (`app/log-meal.tsx`). Tags and the description alone aren't enough. On those two, a grey line just above the button says what's missing. On Log heartburn, no severity (1–5) is picked yet (`app/log-reflux.tsx`); there's no grey line there.
 - **Fix:**
   1. Log stool: tap the type that matches best, or **TRIED, NOTHING PASSED** if nothing came out.
   2. Log meal: tap the meal type at the top.
+  3. Log heartburn: tap how bad it is (1–5), or **NO HEARTBURN** if there was none.
 - **Tier:** 1
 
 ### "It says Couldn't load this meal / today's meals / your last choices."
-- **Likely cause:** reading from the phone's database failed for a moment (`app/log-meal.tsx`, `app/log-reflux.tsx`, `app/(tabs)/index.tsx`). Today can also say "Couldn't load today's heartburn logs." Nothing is lost: a failed read never deletes anything. On Today, stools and their GP card still show. A heartburn GP card can't show while the heartburn logs fail to load, so tap **Try again**.
+- **Likely cause:** reading from the phone's database failed for a moment (`app/log-meal.tsx`, `app/log-reflux.tsx`, `app/(tabs)/index.tsx`). Today can also say "Couldn't load today's heartburn logs." Nothing is lost: a failed read never deletes anything. On Today, stools still show, with a small red triangle on any with Blood or Black. A heartburn entry's triangle can't show while the heartburn logs fail to load, so tap **Try again**.
 - **Fix:**
   1. Tap **Try again**.
   2. If it keeps failing, close the app fully and reopen it.
@@ -110,14 +111,14 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ### "How do I log heartburn?" / "What's NO HEARTBURN for?"
 - **Likely cause:** Today → **LOG HEARTBURN** opens the form (`app/log-reflux.tsx`). Pick how bad it was (1–5), tick anything that fits, then **SAVE**.
 - **Fix:**
-  1. **SAVE** stays grey until a severity (1–5) is picked; the grey line above the buttons says so.
+  1. **SAVE** stays grey until a severity (1–5) is picked.
   2. **NO HEARTBURN** saves a heartburn-free check for today. Those days help insights compare good days with bad ones. It isn't counted as an episode.
   3. If something was already picked, NO HEARTBURN asks "Save no heartburn instead?" first; **Keep editing** keeps the choices.
   4. Food triggers (spicy, alcohol, a large meal, lying down after eating…) go on **Log meal**, not here.
 - **Tier:** 1
 
 ### "Why did I get a 'Contact your GP soon' card after logging heartburn?"
-- **Likely cause:** **Trouble swallowing** or **Vomiting** was ticked (`lib/reflux.ts` `hasRefluxRedFlag`). The card shows on the form as soon as one is ticked, then on Saved and Today. It's information only; Gus stays calm and no sound plays.
+- **Likely cause:** **Trouble swallowing** or **Vomiting** was ticked (`lib/reflux.ts` `hasRefluxRedFlag`). The card shows on the form as soon as one is ticked, then on Saved. On Today, that entry just shows a small red warning triangle. It's information only; Gus stays calm and no sound plays.
 - **Fix:**
   1. Explain the card appears whenever one of those is ticked. It isn't a diagnosis.
   2. Repeat its advice: contact their GP soon, especially if it keeps happening.
@@ -125,19 +126,43 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   4. If they describe chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: **call 112 or 999**. The heartburn screen always shows that line.
 - **Tier:** 1
 
+### "How do I log water?" / "I tapped + Glass of water by mistake."
+- **Likely cause:** each tap on the **+ Glass of water** tile on Today adds one 250 ml glass straight away (`app/(tabs)/index.tsx`). The total shows on the button. There's no Undo bar: the **−** on the tile fixes a wrong tap at any time today.
+- **Fix:**
+  1. Tapped by mistake? Tap the round **−** on the + Glass of water tile (top right): it removes the newest glass. Tap it again for each glass.
+  2. To start the day's water again, **press and hold** the + Glass of water tile, then tap **Remove all** in the box that asks first. With TalkBack: the tile's actions menu has "Remove all water today". This can't be undone; they can add the glasses again with + Glass of water.
+  3. Glasses don't appear in **Today's log**; only the total does. That's by design.
+  4. The glass size is fixed at 250 ml for now.
+- **Tier:** 1
+
+### "It says Couldn't add water / Couldn't load today's water."
+- **Likely cause:** writing or reading the phone's database failed for a moment. A failed add is taken back off the total, so the total stays correct.
+- **Fix:**
+  1. Tap **+ Glass of water** again, or **Try again** under the message.
+  2. If it keeps failing, free up some space (**Settings → Storage**), then close Loobly fully and reopen it.
+- **Tier:** 1 (Tier 2 if it keeps happening after a restart)
+
 ### "I logged that nothing came out, but there's no type."
 - **Likely cause:** that's by design. **TRIED, NOTHING PASSED** saves no stool type (`passed = 0`). It counts as a log for the day, but not as a bowel movement.
 - **Fix:** nothing to fix. Explain that it's saved.
 - **Tier:** 1
 
 ### "Why did I get a 'Worth a chat with your GP' card?"
-- **Likely cause:** **Blood** or **Black** was ticked (`lib/stool.ts` `hasRedFlag`, `components/GpCard.tsx`). The card is information only. Gus stays calm instead of cheering, and no sound plays.
+- **Likely cause:** **Blood** or **Black** was ticked (`lib/stool.ts` `hasRedFlag`, `components/GpCard.tsx`). The card shows on the Log stool form as soon as either is ticked (new logs and edits), and again on Saved after a new log. On Today that entry just shows a small red triangle. The card is information only. Gus stays calm instead of cheering, and no sound plays.
 - **Fix:**
   1. Explain that the card appears whenever Blood or Black is ticked. It isn't a diagnosis.
   2. Repeat the card's advice: it's worth mentioning to their GP, especially if it happens again.
   3. Don't ask what they saw. Don't reassure or interpret it.
   4. If it was ticked by mistake and they're still on the Saved screen: **Logged by mistake? Undo**, untick it and **SAVE**.
   5. If they describe chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: **call 112 or 999**.
+- **Tier:** 1
+
+### "I saw a green screen with Gus and the Loobly name when I first opened the app."
+- **Likely cause:** the first-launch intro (`app/intro.tsx`, FR-26). It plays once only, then goes to Today. "Seen" is kept in `user_profile.intro_seen_at`.
+- **Fix:**
+  1. Tapping anywhere skips it.
+  2. To see it again: Android Settings > Apps > Loobly (or Expo Go) > Storage > **Clear data**. Warn first: this deletes **all** their logs on the phone.
+  3. With Reduce Motion (Remove animations) on, it's a still screen for 1 second.
 - **Tier:** 1
 
 ### "It asked 'Discard this log?'"
@@ -196,10 +221,11 @@ For a release that makes the app fail to open (failed migration), loses or hides
 
 Add a section for each of these when its stage is built:
 - Editing entries from earlier days (a history screen)
-- 5-second Undo toast on quick logs
+- 5-second Undo toast on cigarettes, vapes and medicine doses (water uses − instead, since Stage 7)
 - Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Hiding tags by diet (onboarding); renaming a favourite
-- Check-in and water
+- Check-in
+- Removing water from an earlier day, and a custom glass size
 - Streaks, XP, daily goals and badges
 - Medicines and dose reminders (never comment on doses)
 - Insights and "days since your last logged poo"

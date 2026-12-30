@@ -10,7 +10,8 @@
 // purpose, because its job is to show every variant side by side.
 // =============================================================================
 
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +21,7 @@ import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { DatabaseStatus } from '@/components/gallery/DatabaseStatus';
+import { resetIntroSeen } from '@/db/db';
 import { GalleryGoal, GallerySection } from '@/components/gallery/GalleryParts';
 import { Mascot, type MascotMood } from '@/components/Mascot';
 import { spacing, typeScale, type ButtonVariant, type Tone } from '@/theme';
@@ -32,10 +34,11 @@ const MOODS: MascotMood[] = ['happy', 'waving', 'cheering', 'thinking'];
 const SYMPTOMS = ['Urgent', 'Straining', 'Pain', 'Felt complete', 'Blood', 'Mucus'];
 
 export default function GalleryScreen() {
+  const db = useSQLiteContext();
   // Which chips are switched on. A Set holds each label at most once and can
   // check "is this one on?" quickly (O(1)). Starts with one chip selected.
   const [selected, setSelected] = useState<Set<string>>(new Set(['Felt complete']));
-  // How many times "+ Water" was tapped, to show a button doing something.
+  // How many times "+ Glass of water" was tapped, to show a button doing something.
   const [glasses, setGlasses] = useState(0);
 
   // Switch one chip on or off. React state must not be changed in place, so
@@ -68,6 +71,12 @@ export default function GalleryScreen() {
             </AppText>
           </View>
         </View>
+
+        {/* ---- Launch intro (FR-26): watch it again without reinstalling ---- */}
+        <GallerySection title="Launch intro">
+          <ChunkyButton label="Play the intro now" variant="outline" onPress={() => router.push('/intro')} />
+          <ChunkyButton label="Show it on next launch" variant="outline" onPress={() => resetIntroSeen(db)} />
+        </GallerySection>
 
         {/* ---- Database (Stage 2 check): ready, version, count, seed button ---- */}
         <GallerySection title="Database">
@@ -123,7 +132,7 @@ export default function GalleryScreen() {
             />
           </View>
           <ChunkyButton
-            label={`+ Water (${glasses} tapped)`}
+            label={`+ Glass of water (${glasses} tapped)`}
             variant="teal"
             icon={{ ios: 'drop', android: 'water_drop', web: 'water_drop' }}
             onPress={() => setGlasses((n) => n + 1)}
@@ -157,10 +166,10 @@ export default function GalleryScreen() {
             <AppText weight="extraBold" style={styles.cardTitle}>
               Daily goals
             </AppText>
-            <GalleryGoal label="Log a stool" value={1} max={1} unit="" color="oliveLight" />
-            <GalleryGoal label="Log 3 meals" value={2} max={3} unit="" color="terracotta" />
-            <GalleryGoal label="Drink 2L water" value={1.2} max={2} unit="L" color="teal" />
-            <GalleryGoal label="Mood check-in" value={0} max={1} unit="" color="berry" />
+            <GalleryGoal label="Log a stool" value={1} max={1} color="oliveLight" />
+            <GalleryGoal label="Log 3 meals" value={2} max={3} color="terracotta" />
+            <GalleryGoal label="Drink 2 L water" value={1.2} max={2} shown="1.2 L / 2 L" color="teal" />
+            <GalleryGoal label="Mood check-in" value={0} max={1} color="berry" />
           </Card>
           <Card onPress={() => {}} accessibilityLabel="Tappable card example">
             <AppText>This card is tappable: it dims while you hold it.</AppText>

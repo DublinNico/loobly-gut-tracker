@@ -4,14 +4,15 @@ import {
   Nunito_900Black,
   useFonts,
 } from '@expo-google-fonts/nunito';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
+import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 
-import { DB_NAME, initDatabase } from '@/db/db';
+import { DB_NAME, initDatabase, introSeen } from '@/db/db';
+import { shouldShowIntro } from '@/lib/launch';
 import { colors } from '@/theme';
 
 export {
@@ -79,17 +80,38 @@ async function openDatabase(db: SQLiteDatabase): Promise<void> {
   }
 }
 
-/** The app itself. It only mounts once fonts and the database are ready. */
+/**
+ * The app itself. It only mounts once fonts and the database are ready.
+ * First launch (FR-26): if the intro hasn't been seen, go to it BEFORE the
+ * splash is hidden, so Today never flashes up first. If that check fails,
+ * go straight to the app (never block it for an intro).
+ */
 function AppShell() {
+  const db = useSQLiteContext();
+  // Navigating before the navigator is ready is ignored on a phone: wait for it.
+  const navReady = !!useRootNavigationState()?.key;
   useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+    if (!navReady) return;
+    let cancelled = false;
+    (async () => {
+      const showIntro = await shouldShowIntro(() => introSeen(db));
+      if (!cancelled && showIntro) router.replace('/intro');
+      await SplashScreen.hideAsync();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [db, navReady]);
 
   return (
     <ThemeProvider value={looblyTheme}>
       <StatusBar style="dark" />
       <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* Fade (not slide) when the intro hands over to Today; (tabs) is only ever
+            shown this way after the intro, so nothing else changes. */}
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'fade' }} />
+        {/* First launch only (FR-26): no header, no swipe back, no slide. */}
+        <Stack.Screen name="intro" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
         {/* Log screens open as MODALS: they slide up over the tabs, and
             closing one (X or Android Back) returns to where you were. */}
         <Stack.Screen name="log-stool" options={{ presentation: 'modal', headerShown: false }} />

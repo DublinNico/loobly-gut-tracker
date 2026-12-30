@@ -34,6 +34,7 @@ import {
   refluxInsertParams,
   refluxUpdateParams,
   type RefluxRow,
+  waterInsertParams,
 } from '@/db/queries';
 import type { NewReflux } from '@/lib/reflux';
 import type { NewMeal } from '@/lib/meal';
@@ -666,3 +667,59 @@ describe('heartburn tables (migration v5)', () => {
     ]);
   });
 });
+
+describe('water table (migration v6)', () => {
+  it('TC-FR05-02 upgrading a v5 database keeps every stool, meal and heartburn log, and adds water_log', () => {
+    const db = new DatabaseSync(':memory:');
+    for (const m of MIGRATIONS.slice(0, 5)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    insertAt(db, 's1', '2026-12-26T08:00:00.000Z', 0);
+    db.prepare(SQL.insertMeal).run(
+      ...mealInsertParams('m1', { loggedAt: NOW, mealType: 'lunch', tags: [], description: 'soup' }, NOW, 0),
+    );
+    db.prepare(SQL.insertReflux).run(...refluxInsertParams('r1', { loggedAt: NOW, severity: 0, tags: [] }, NOW, 0));
+    for (const m of pendingMigrations(5, MIGRATIONS)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    const n = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    expect([n('stool_log'), n('meal_log'), n('reflux_log'), n('water_log')]).toEqual([1, 1, 1, 0]);
+    expect(shape(db)).toEqual(shape(migratedDb()));
+  });
+
+  it('TC-FR05-02 a glass holds 1 to 2000 ml (BVA: 0, 1, 2000, 2001)', () => {
+    const db = migratedDb();
+    for (const bad of [0, 2001]) {
+      expect(() => db.prepare(SQL.insertWater).run(...waterInsertParams(`bad${bad}`, bad, NOW, 0))).toThrow(/CHECK/);
+    }
+    for (const ok of [1, 2000]) db.prepare(SQL.insertWater).run(...waterInsertParams(`ok${ok}`, ok, NOW, 0));
+    expect((db.prepare('SELECT COUNT(*) AS n FROM water_log').get() as { n: number }).n).toBe(2);
+  });
+});
+
+describe('user_profile (migration v7)', () => {
+  it('TC-FR26-01 upgrading a v6 database keeps every log, and adds an empty user_profile', () => {
+    const db = new DatabaseSync(':memory:');
+    for (const m of MIGRATIONS.slice(0, 6)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    insertAt(db, 's1', '2026-12-26T08:00:00.000Z', 0);
+    db.prepare(SQL.insertWater).run(...waterInsertParams('w1', 250, NOW, 0));
+    for (const m of pendingMigrations(6, MIGRATIONS)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    const n = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    expect([n('stool_log'), n('water_log'), n('user_profile')]).toEqual([1, 1, 0]);
+    expect(shape(db)).toEqual(shape(migratedDb()));
+  });
+
+  it('TC-FR26-01 holds one row only (id = 1)', () => {
+    const db = migratedDb();
+    expect(() => db.prepare("INSERT INTO user_profile (id, created_at, updated_at) VALUES (2, 'x', 'x')").run()).toThrow(/CHECK/);
+  });
+});
+

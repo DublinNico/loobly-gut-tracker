@@ -77,6 +77,12 @@ const textPairs: [text: ColorName, background: ColorName][] = [
   ['tealShadow', 'card'],
   ['oliveShadow', 'bg'],
   ['brickText', 'bg'],
+  // Stage 7: the − on the + Glass of water tile (Today's tiles use the button pairs above),
+  // and the stats bar numbers on the page background.
+  ['white', 'tealShadow'],
+  ['terracottaText', 'bg'],
+  ['berryText', 'bg'],
+  ['tealShadow', 'bg'],
 ];
 
 describe('theme text contrast (WCAG AA, >= 4.5:1)', () => {

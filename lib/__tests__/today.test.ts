@@ -6,7 +6,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { localDay } from '@/lib/localDay';
 import { NO_SYMPTOMS, SYMPTOM_LABEL, sameForm } from '@/lib/stool';
-import { dayRange, entryText, timeLabel, todayGreeting } from '@/lib/today';
+import { dailyGoals, dayRange, entryText, timeLabel, todayGreeting } from '@/lib/today';
 
 describe('dayRange (TC-FR12-01)', () => {
   // A date that answers like a phone at a fixed offset (independent of CI's time zone).
@@ -74,6 +74,12 @@ describe('todayGreeting', () => {
   ])('%i entries', (n, text) => {
     expect(todayGreeting(n)).toBe(text);
   });
+
+  it('TC-FR05-01 water alone is still a log: Gus doesn\'t say "nothing logged"', () => {
+    expect(todayGreeting(0, 250)).toBe('Only water so far today. Log a stool, a meal or heartburn when you can.');
+    expect(todayGreeting(0, 0)).toBe("Nothing logged yet today. Log a stool, a meal or heartburn to get started.");
+    expect(todayGreeting(2, 500)).toBe("You've logged 2 entries today. Nice work keeping track.");
+  });
 });
 
 describe('sameForm (edit: "changed anything?")', () => {
@@ -84,3 +90,55 @@ describe('sameForm (edit: "changed anything?")', () => {
     expect(sameForm(base, { ...base, symptoms: { ...NO_SYMPTOMS, blood: true } })).toBe(false);
   });
 });
+
+describe('dailyGoals', () => {
+  it('TC-FR13-01 counts each goal from the logs, with the wireframe\'s wording', () => {
+    const rows = dailyGoals({ stools: 1, meals: 2, waterMl: 1200, checkIns: 0 });
+    expect(rows.map((r) => [r.label, r.shown, r.done])).toEqual([
+      ['Log a stool', '1/1', true],
+      ['Log 3 meals', '2/3', false],
+      ['Drink 2 L water', '1.2 L / 2 L', false],
+      ['Mood check-in', '0/1', false],
+    ]);
+  });
+
+  it('TC-FR13-01 a goal that can\'t be logged yet shows "–", is never done, and is marked not built', () => {
+    const mood = dailyGoals({ stools: 0, meals: 0, waterMl: 0, checkIns: 'notBuilt' })[3];
+    expect(mood).toMatchObject({ label: 'Mood check-in', shown: '–', done: false, notBuilt: true });
+  });
+
+  // BVA at each target: one under, on it, over it.
+  it.each([
+    ['meals', { meals: 2 }, false],
+    ['meals', { meals: 3 }, true],
+    ['meals', { meals: 4 }, true],
+    ['water', { waterMl: 1999 }, false],
+    ['water', { waterMl: 2000 }, true],
+    ['stool', { stools: 0 }, false],
+  ] as const)('TC-FR13-01 %s %j -> done %s', (key, c, done) => {
+    const rows = dailyGoals({ stools: 0, meals: 0, waterMl: 0, checkIns: 0, ...c });
+    expect(rows.find((r) => r.key === key)!.done).toBe(done);
+  });
+
+  it('TC-FR13-01 a count that failed to load shows "–" and is never done', () => {
+    const rows = dailyGoals({ stools: null, meals: null, waterMl: null, checkIns: null });
+    expect(rows.every((r) => r.shown === '–' && !r.done && r.value === null)).toBe(true);
+  });
+
+  it('TC-FR13-01 water at or over the goal still counts (done), in the same short form', () => {
+    const water = (ml: number) => dailyGoals({ stools: 0, meals: 0, waterMl: ml, checkIns: 0 })[2].shown;
+    expect(water(1750)).toBe('1.75 L / 2 L');
+    expect(water(2000)).toBe('2 L / 2 L');
+    expect(water(2250)).toBe('2.25 L / 2 L'); // short: never squashes "Drink 2 L water"
+    expect(water(14000)).toBe('14 L / 2 L');
+  });
+
+  it('TC-FR13-01 water uses the same units as the tile: ml under a litre (one glass is "250 ml", not "0.25")', () => {
+    const water = (ml: number) => dailyGoals({ stools: 0, meals: 0, waterMl: ml, checkIns: 0 })[2].shown;
+    expect(water(0)).toBe('0 ml / 2 L');
+    expect(water(250)).toBe('250 ml / 2 L');
+    expect(water(999)).toBe('999 ml / 2 L');
+    expect(water(1000)).toBe('1 L / 2 L');
+  });
+});
+

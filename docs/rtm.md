@@ -125,14 +125,34 @@ Hiding tags by diet comes with onboarding.
 
 | Scenario | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
-| 1. Pick a severity 1–5 (pick one; Mild, Annoying, Uncomfortable, Bad, Severe) and any tags (what you felt, when it started, what helped), SAVE saves the entry and its tags in one transaction; SAVE off until a severity is picked, with a hint; "Nothing helped" and the other helps exclude each other; a double tap saves once; a failed save rolls back and keeps the form; severity outside 0–5 or the same tag twice is refused (BVA: −1, 0, 5, 6) | TC-FR03-01 | Automated | `lib/__tests__/reflux.test.ts`, `db/__tests__/reflux.test.ts`, `db/__tests__/schema.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
+| 1. Pick a severity 1–5 (pick one; Mild, Annoying, Uncomfortable, Bad, Severe) and any tags (what you felt, when it started, what helped), SAVE saves the entry and its tags in one transaction; SAVE off until a severity is picked (no hint line: removed 2026-12-30); "Nothing helped" and the other helps exclude each other; a double tap saves once; a failed save rolls back and keeps the form; severity outside 0–5 or the same tag twice is refused (BVA: −1, 0, 5, 6) | TC-FR03-01 | Automated | `lib/__tests__/reflux.test.ts`, `db/__tests__/reflux.test.ts`, `db/__tests__/schema.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
 | 2. NO HEARTBURN saves severity 0 with no tags (never stored, even if passed in); with choices picked it asks first ("Save no heartburn instead?"), Keep editing keeps them; 0 counts as a logged day but not an episode; Gus cheers only for this | TC-FR03-02 | Automated | `lib/__tests__/reflux.test.ts`, `db/__tests__/reflux.test.ts`, `db/__tests__/schema.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
-| 3. Trouble swallowing or Vomiting → "Contact your GP soon" card on the form as soon as it's ticked (new and edit; gone when unticked) and on Saved (DT: swallowing × vomiting), calm Gus; the card still shows if reading the entry back fails; Today shows it while today's entry has it | TC-FR03-03 | Automated | `lib/__tests__/reflux.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
-| 4. The chest-pain 112/999 line is always on the screen: under "When did it start?" in the form, and under the message while an edit loads, when it fails and when the entry is gone | TC-FR03-04 | Automated | `lib/__tests__/reflux.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
-| On the phone: log severity 3 with two tags; NO HEARTBURN; Vomiting → GP card, no cheering Gus; Undo, Edit and Delete on Today; SAVE visible without scrolling at 412×892 and 360×780; the chest-pain line under "When did it start?" | TC-FR03-05 | Manual | Phone (Expo Go) | ✅ 2026-12-29 |
+| 3. Trouble swallowing or Vomiting → "Contact your GP soon" card on the form as soon as it's ticked (new and edit; gone when unticked) and on Saved (DT: swallowing × vomiting), calm Gus; the card still shows if reading the entry back fails; Today shows no card, only a hazard triangle on that entry (TalkBack reads the GP sentence) | TC-FR03-03 | Automated | `lib/__tests__/reflux.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
+| 4. The chest-pain 112/999 line is always on the screen: last, at the bottom of the form, in small text (decided 2026-12-30), and under the message while an edit loads, when it fails and when the entry is gone | TC-FR03-04 | Automated | `lib/__tests__/reflux.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
+| On the phone: log severity 3 with two tags; NO HEARTBURN; Vomiting → GP card, no cheering Gus; Undo, Edit and Delete on Today; SAVE visible without scrolling at 412×892 and 360×780; the chest-pain line under "When did it start?" (since moved to the bottom, in small text: recheck on the phone) | TC-FR03-05 | Manual | Phone (Expo Go) | ✅ 2026-12-29 |
 | Migration v5 adds `reflux_log` + `reflux_tag` and keeps every stool, meal and favourite | TC-FR03-06 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
 
 Undo, Edit and Delete for heartburn are covered by TC-FR06-01/03/04 in `tests/integration/log-reflux.test.tsx` and `db/__tests__/reflux.test.ts`; Today's heartburn rows by TC-FR12-01. Food triggers stay on Log meal (FR-02 Scenario 3); Insights links them to heartburn in the 3 hours after a meal.
+
+---
+
+## FR-05 — Log water (#9, in progress)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| 1. + Glass of water adds 250 ml and the total updates straight away: on screen before the save ends, then one row per glass (each tap its own glass); Today shows today's live glasses only (not undone, not yesterday) | TC-FR05-01 | Automated | `db/__tests__/water.test.ts`, `tests/integration/water.test.tsx` | ✅ CI |
+| Migration v6 adds `water_log` and keeps every stool, meal and heartburn log; a glass holds 1–2000 ml (BVA: 0, 1, 2000, 2001) | TC-FR05-02 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
+| The day's total is the SUM of live glasses on the local day (Dublin summer midnight edges; undone glasses never count; 0 when none) | TC-FR05-03 | Automated | `db/__tests__/water.test.ts` | ✅ CI |
+| No Undo toast for water (− replaces it, any time): + and − never show one | TC-FR05-04 | Automated | `tests/integration/water.test.tsx` | ✅ CI |
+| A failed save takes the glass back off and says "Couldn't add water. Please try again."; a failed read says "Couldn't load today's water." with Try again, and + Glass of water still works | TC-FR05-05 | Automated | `tests/integration/water.test.tsx` | ✅ CI |
+| How amounts read: ml under a litre, litres from 1000 (BVA: 999, 1000); tile, TalkBack and confirm-box text | TC-FR05-06 | Automated | `lib/__tests__/water.test.ts` | ✅ CI |
+| Confirm saves (Motion): haptic on the tap; tick and one pulse when the tap counts; Reduce Motion keeps the tick, no pulse | TC-FR05-07 | Automated | `components/__tests__/QuickLogButton.test.tsx` | ✅ CI |
+| Removing water any time: − on the tile takes off today's newest glass (hidden at 0 ml), again and again; a long press on the tile (or TalkBack's "Remove all water today" action) asks first, then takes off every glass of today (never other days); + then − straight away removes that glass; TalkBack hears each change and the new total; a failed removal changes nothing and says so; soft delete only | TC-FR05-09 | Automated | `db/__tests__/water.test.ts`, `tests/integration/water.test.tsx` | ✅ CI |
+| Water is a goal, not a limit: past 4 L, at each whole litre (BVA 3750/4000/4250/5000), + asks "Add another glass?" first ("No, that's all" adds nothing); past 2 L the goal row stays short ("2.25 L / 2 L") and is done; water reads the same everywhere (ml under a litre: "250 ml / 2 L", never "0.25") | TC-FR05-10 | Automated | `lib/__tests__/water.test.ts`, `lib/__tests__/today.test.ts`, `tests/integration/water.test.tsx` | ✅ CI |
+| Never a made-up total: if today's total isn't known (failed read) + saves first, then reads it; after midnight the total is re-read for the new day; a read that started before a tap is thrown away and read again, after that glass has saved; a failed read forgets the total, and the next save reads the real one; a removal never runs while a glass is saving, and a read never starts while one is; fast − taps are queued, none dropped; − shows the real total after removing (a reload mid-removal can't count a glass twice); the tick only follows a save that worked (TC-FR05-01) | TC-FR05-11 | Automated | `tests/integration/water.test.tsx` | ✅ CI |
+| On the phone: three taps = 750 ml with tick and buzz each time; − → 500 ml; long press → Remove all asks, then 0 ml; no Undo bar; Today shows the wireframe's coloured tiles; total right after leaving Today and coming back; fits at 360×780 and with a big font | TC-FR05-08 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
+
+The "Drink 2 L water" goal bar shows in Daily goals (TC-FR13-01). Glasses aren't listed in Today's timeline (the total is on the tile and in the stats bar); − and the long press replace an Undo toast.
 
 ---
 
@@ -147,7 +167,7 @@ Undo, Edit and Delete for heartburn are covered by TC-FR06-01/03/04 in `tests/in
 | Delete from the Today timeline: "Delete this entry?" → Keep it changes nothing; Delete soft-deletes (row kept) and the entry leaves the list | TC-FR06-04 | Automated | `tests/integration/today.test.tsx` | ✅ CI |
 | 2. On the phone: log, edit to Type 6, delete; the Database card count follows | TC-FR06-05 | Manual | Phone (Today, then Gallery) | ✅ 2026-12-26 |
 
-Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-second Undo toast comes with the first quick log (+ Water).
+Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-second Undo toast comes with the first quick log (+ Glass of water).
 
 ## FR-17 — Red-flag GP cards (#21, in progress)
 
@@ -156,7 +176,7 @@ Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-s
 | 1. Blood or black stool → "Worth a chat with your GP" card on Saved, calm heading (DT: blood × black); the card still shows if reading the entry back fails (Log stool passes the red flag along), and Gus never cheers while the result is unknown | TC-FR17-01 | Automated | `lib/__tests__/stool.test.ts`, `components/__tests__/GpCard.test.tsx`, `tests/integration/log-stool.test.tsx` | ✅ CI |
 | 1. On the phone: tick Blood, save, card shows, no cheering Gus, no sound | TC-FR17-02 | Manual | Phone | ✅ 2026-12-24 |
 
-Today also shows the GP card while any of today's entries has blood or black (so it still shows after an edit adds one): covered by TC-FR17-01 in `tests/integration/today.test.tsx`; `tests/integration/log-meal.test.tsx` checks the card still shows when today's meals fail to load.
+Today shows no GP card and no GP words (decided 2026-12-30: it repeated on every visit); a flagged entry in Today's log shows a brick hazard triangle, and TalkBack reads the GP sentence as part of that entry. The card shows on Saved after logging, and live on the Log stool form (as soon as Blood or Black is ticked, so an edit sees it too) and on the heartburn form; TC-FR17-01 in `tests/integration/today.test.tsx` and TC-FR03-03 in `tests/integration/log-reflux.test.tsx` check Today has none. FR-17 Scenario 2 (diarrhoea 3 days in a row → card on Today) is still to build and will need its own place on Today.
 
 Scenarios 2 (diarrhoea 3 days) and 3 (heartburn 3+ weeks) come with Today's and Insights' pattern checks.
 
@@ -166,13 +186,32 @@ Scenarios 2 (diarrhoea 3 days) and 3 (heartburn 3+ weeks) come with Today's and 
 
 | Scenario | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
-| 1. Today opens first and shows Gus with a full sentence from today's count, LOG A STOOL, and today's live entries on the LOCAL day, newest first (EP: none / some / undone / other days / other time zone; BVA: midnight); a failed read offers Try again | TC-FR12-01 | Automated | `tests/integration/today.test.tsx`, `lib/__tests__/today.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
+| 1. Today opens first and shows Gus with a full sentence from today's count, the Stool tile, and today's live entries on the LOCAL day, newest first (EP: none / some / undone / other days / other time zone; BVA: midnight); a failed read offers Try again; coming back from the background reloads it (e.g. the next morning), and it fades in once only after everything has loaded | TC-FR12-01 | Automated | `tests/integration/today.test.tsx`, `lib/__tests__/today.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
 | 2. Log something, come back: the list and sentence are updated (reload on focus) | TC-FR12-02 | Manual | Phone | ✅ 2026-12-26 |
 | Layout: tab bar stays pinned, list scrolls, no overflow at 412×892 and 360×780; Accessibility Scanner clean; TalkBack reads each row and its Edit/Delete as one sentence | TC-FR12-03 | Manual | Phone (Accessibility Scanner, TalkBack) | ✅ 2026-12-26 (layout); Scanner and TalkBack need a development build |
+| Idle Gus (docs/animations.md 3): on every focus he drops in (60 up, ease in, squash 1.14 × 0.84, small rebound), then bobs (2.6s), his sprout sways ±6° (2.2s, starts 100ms after he lands) and he blinks every 4s; leaving Today stops everything, coming back replays the drop | TC-FR12-04 | Automated | `components/__tests__/Mascot.test.tsx` | ✅ CI |
+| Reduce Motion: Gus stays fully still (no drop, bob, sway or blink); Gus elsewhere (Saved, gallery) doesn't move; the one Reduce Motion hook asks the phone again when a screen opens and follows changes live | TC-FR12-05 | Automated | `components/__tests__/Mascot.test.tsx`, `hooks/__tests__/useReduceMotion.test.ts` | ✅ CI |
+| On the phone: Gus drops in each time you open Today, bobs, sways and blinks, with no jank and taps never blocked; still with Remove animations on | TC-FR12-06 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
 
 Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13 and FR-05.
 
+| Today layout | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| Today follows the wireframe: stats bar (streak and XP are placeholders showing "–"; water is real), Gus in a speech bubble, Daily goals (stool incl. "nothing passed", 3 meals, 2 L water, mood) counted only from the user's logs, with "–" when a count failed to load (BVA at each target); placeholder Mood tile and Cigarette / Vape / Drink chips are dimmed, not tappable, and read "not built yet" | TC-FR13-01 | Automated | `lib/__tests__/today.test.ts`, `tests/integration/today.test.tsx`, `tests/integration/log-meal.test.tsx` | ✅ CI |
+
 ---
+
+## FR-26 — Launch screens: Gus and the Loobly name (#33, in progress)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| "Intro seen" is remembered in `user_profile` (migration v7, one row, id = 1); a new install hasn't seen it; marking twice keeps the first time; upgrading from v6 keeps every log | TC-FR26-01 | Automated | `db/__tests__/profile.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
+| 1. First launch: screen 1 (Gus drops in from 160 up, squash, light buzz at 440ms, waves twice), screen 2 (Gus shrinks up, "Loobly" pops in, "Get to know your gut"), then a 0.4s hand-over (content fades out, olive fades to the page colour, Today fades in), then Today (onboarding later), and never again | TC-FR26-02 | Automated | `tests/integration/intro.test.tsx` (incl. screen 2's Gus starting at screen 1's size and spot), `components/__tests__/Mascot.test.tsx` | ✅ CI |
+| 3. A tap anywhere skips on, once only; if saving "seen" fails it still goes on; it always ends on Today (top of the page), also from the dev gallery and after React re-runs the screen | TC-FR26-03 | Automated | `tests/integration/intro.test.tsx` | ✅ CI |
+| 4. Reduce Motion: screen 2 still for 1s, then the fade-only hand-over (BVA: 1399 / 1400 ms); turned on mid-intro it goes still, and a still screen stays still if it's turned off | TC-FR26-04 | Automated | `tests/integration/intro.test.tsx` | ✅ CI |
+| Launch check: not seen shows the intro, seen goes straight to the app, a failed check goes straight to the app | TC-FR26-05 | Automated | `lib/__tests__/launch.test.ts` | ✅ CI |
+| On the phone: fresh install (or cleared app data) shows the intro once; the next launch goes straight to Today; no sound | TC-FR26-07 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
+| 2 and 5. Native splash (Gus on olive) and no white flash: needs `app.json` splash settings and a development build (Expo Go shows its own splash) | TC-FR26-06 | Manual | Development build | ⏳ later (first development build) |
 
 ## Not yet traced
 

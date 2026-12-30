@@ -5,6 +5,7 @@ import { localDay, MAX_UTC_OFFSET_MIN, MIN_UTC_OFFSET_MIN, offsetMinutesAt } fro
 import { MEAL_TYPE_LABEL, mealTagLabel, type MealTag, type MealType } from '@/lib/meal';
 import { refluxTagLabel, severityText, type RefluxTag, type Severity } from '@/lib/reflux';
 import { SYMPTOM_LABEL, type BristolType, type StoolSymptoms } from '@/lib/stool';
+import { formatWater } from '@/lib/water';
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -77,9 +78,70 @@ export function refluxEntryText(entry: { severity: Severity; tags: readonly Refl
   };
 }
 
-/** Gus's line on Today: a full sentence from the user's own logs only. */
-export function todayGreeting(count: number): string {
+/**
+ * Gus's line on Today: a full sentence from the user's own logs only.
+ * `count` = timeline entries (stools, meals, heartburn); `waterMl` = today's
+ * water, which isn't in the timeline but still means something was logged.
+ */
+export function todayGreeting(count: number, waterMl = 0): string {
+  if (count === 0 && waterMl > 0) return 'Only water so far today. Log a stool, a meal or heartburn when you can.';
   if (count === 0) return "Nothing logged yet today. Log a stool, a meal or heartburn to get started.";
   if (count === 1) return "You've logged 1 entry today. Nice work keeping track.";
   return `You've logged ${count} entries today. Nice work keeping track.`;
+}
+
+// ---- Daily goals (Today's "Daily goals" card) ---------------------------------
+// The wireframe's four goals. Targets are fixed for now (FR-13 personalises
+// them from onboarding later). Numbers come only from the user's own logs.
+
+/** One goal row, ready to draw. `value` null = couldn't be read (shows "–"). */
+export type GoalRow = {
+  key: 'stool' | 'meals' | 'water' | 'mood';
+  label: string;
+  value: number | null;
+  max: number;
+  /** What the row shows on the right, e.g. "2/3" or "1.2 L / 2 L". */
+  shown: string;
+  done: boolean;
+  /** The goal can't be logged yet (a PLACEHOLDER): "–", and TalkBack says "not built yet". */
+  notBuilt?: boolean;
+};
+
+export const MEALS_GOAL = 3;
+export const WATER_GOAL_ML = 2000;
+
+/**
+ * Today's goals from what was counted. Pass null for anything that failed to
+ * load: its row shows "–" and never counts as done. Stool counts any stool
+ * log, "Tried, nothing passed" included (CLAUDE.md). Mood: check-ins arrive in
+ * Stage 7b; until then pass 'notBuilt' ("–", never a made-up 0). O(1).
+ */
+export function dailyGoals(counts: {
+  stools: number | null;
+  meals: number | null;
+  waterMl: number | null;
+  checkIns: number | null | 'notBuilt';
+}): GoalRow[] {
+  const row = (key: GoalRow['key'], label: string, value: number | null, max: number, shown: (v: number) => string): GoalRow => ({
+    key,
+    label,
+    value,
+    max,
+    shown: value === null ? '–' : shown(value),
+    done: value !== null && value >= max,
+  });
+  return [
+    row('stool', 'Log a stool', counts.stools, 1, (v) => `${v}/1`),
+    row('meals', `Log ${MEALS_GOAL} meals`, counts.meals, MEALS_GOAL, (v) => `${v}/${MEALS_GOAL}`),
+    // Same units as the + Glass of water tile (formatWater): "250 ml / 2 L".
+    // Over the goal still counts (a goal, not a limit): "2.25 L / 2 L", done,
+    // like "2/1" for stools. The tick and full bar say it's done; no extra
+    // words, so the row's text stays short enough not to squash the label.
+    row('water', `Drink ${formatWater(WATER_GOAL_ML)} water`, counts.waterMl, WATER_GOAL_ML, (v) =>
+      `${formatWater(v)} / ${formatWater(WATER_GOAL_ML)}`,
+    ),
+    counts.checkIns === 'notBuilt'
+      ? { ...row('mood', 'Mood check-in', null, 1, String), notBuilt: true }
+      : row('mood', 'Mood check-in', counts.checkIns, 1, (v) => `${v}/1`),
+  ];
 }
