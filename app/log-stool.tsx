@@ -45,7 +45,7 @@ import {
   type StoolForm,
   type StoolSymptoms,
 } from '@/lib/stool';
-import { colors, spacing, touchTarget, type Tone } from '@/theme';
+import { colors, spacing, touchTarget, typeScale, type Tone } from '@/theme';
 
 /** The symptom chips, in screen order. Blood and Black use the warning tone. */
 const SYMPTOM_CHIPS: readonly { key: keyof StoolSymptoms; label: string; tone: Tone }[] = [
@@ -337,8 +337,8 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
   close: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
-  title: { fontSize: 24 },
-  subtitle: { fontSize: 17 },
+  title: { ...typeScale.title },
+  subtitle: { ...typeScale.body },
   group: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   footer: {

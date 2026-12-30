@@ -12,7 +12,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { ProgressBar } from '@/components/ProgressBar';
-import { spacing, type ColorName } from '@/theme';
+import { spacing, typeScale, type ColorName } from '@/theme';
 
 /** A titled group. Big gap between sections, small gap inside one. */
 export function GallerySection({ title, children }: { title: string; children: ReactNode }) {
@@ -57,7 +57,7 @@ export function GalleryGoal({ label, value, max, unit, color }: GalleryGoalProps
 
 const styles = StyleSheet.create({
   section: { gap: spacing.sm },
-  sectionTitle: { fontSize: 20 },
+  sectionTitle: { ...typeScale.title },
   goal: { gap: spacing.xs },
   goalTop: { flexDirection: 'row', justifyContent: 'space-between' },
 });

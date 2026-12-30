@@ -43,6 +43,14 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 - Remove = soft delete (`deleted_at`). The list shows live favourites, `ORDER BY last_used_at DESC, created_at DESC`, at most 3.
 - **Recent meals** (no table: read from `meal_log` + `meal_tag`, `SQL.listRecentMeals`): the newest live meal of each different meal with a description. Same meal = same description (trimmed, any case), same type and same tags (sorted). Meals already a favourite (same name and type) are left out. At most 3, newest first. Logging one again copies it into a new meal, like a favourite.
 
+## Heartburn / reflux (Stage 6)
+
+- `reflux_log`: one row per entry; follows the log-table rule. `severity` 0–5 (CHECK): 1–5 is an episode (Mild, Annoying, Uncomfortable, Bad, Severe); **0 = "No heartburn"**, which logs the day as checked (so symptom-free days count in insights) but is never counted as an episode.
+- `reflux_tag`: one row per tag (`reflux_id`, `tag`, primary key on both), like `meal_tag`. Three groups share it: what you felt, when it started, what helped (`REFLUX_TAGS`, `lib/reflux.ts`). No CHECK on `tag`; unknown tags are skipped when read. "No heartburn" never has tags (`insertReflux` / `updateReflux` skip them).
+- Red flags (a GP card, never a diagnosis): `trouble_swallowing` or `vomiting`.
+- Food triggers are **not** stored here: they're meal tags (FR-02), and insights link them to heartburn in the 3 hours after a meal (below).
+- Saving, editing (tags replaced), Undo and Delete work like meals: one transaction, soft delete only, time never changes on edit.
+
 ## Insight counting rules
 
 1. **Deleted rows never count.** The pure insight functions check `deletedAt` themselves, so a caller that forgets to filter can't change a stat.
@@ -59,16 +67,18 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 - *Reflux-logged day* = a local day with at least one live heartburn entry, **including "No heartburn" (severity 0)**.
 - A meal is a **hit** if an episode (severity 1–5) falls in its window.
 - A meal is a **no-hit** only if every local day its window touches is reflux-logged (a 22:00 meal's window runs into tomorrow). Otherwise it's left out.
-- Sketch, once `meal` and `reflux` exist:
+- Sketch (tables `meal_log` and `reflux_log`):
 
 ```sql
 -- logged days
 SELECT DISTINCT date(logged_at, COALESCE(utc_offset_min, 0) || ' minutes') AS day
-FROM reflux WHERE deleted_at IS NULL;          -- severity 0 included
+FROM reflux_log WHERE deleted_at IS NULL;      -- severity 0 included
 -- episodes
-SELECT logged_at FROM reflux WHERE deleted_at IS NULL AND severity >= 1 ORDER BY logged_at;
--- meals
-SELECT id, logged_at, utc_offset_min, tags FROM meal WHERE deleted_at IS NULL;
+SELECT logged_at FROM reflux_log WHERE deleted_at IS NULL AND severity >= 1 ORDER BY logged_at;
+-- meals, each with its tags as one text ('dairy,spicy')
+SELECT m.id, m.logged_at, m.utc_offset_min,
+       (SELECT group_concat(tag) FROM meal_tag WHERE meal_id = m.id) AS tags
+FROM meal_log m WHERE m.deleted_at IS NULL;
 ```
 
 The joining and counting is done in `heartburnTriggerStats`, not in SQL, so the rules above stay in one tested place.

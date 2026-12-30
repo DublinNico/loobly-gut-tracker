@@ -39,6 +39,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 2. Give it only: the stage's goal and acceptance criteria, CLAUDE.md, and the uncommitted changes (new files included). Don't give it your reasoning or say the code works.
 3. It runs two separate checks: does the code do what the stage asked, and does it follow CLAUDE.md?
 4. It also looks for missing tests, needless code and anything that breaks existing screens, and checks the privacy, undo and safety-card rules wherever they apply.
+   It reads beyond the diff: the code that uses anything the change renamed, removed or changed the behaviour of (callers, screens, queries, tests), so a break in an untouched file is caught too.
 5. It tries to disprove each problem it finds and reports only those that hold up, each with file, line, severity and a concrete example of what goes wrong.
 6. Show me the findings and explain each in plain words, so I learn from it. Don't fix anything until I say "go".
 7. After fixes, rerun the tests and have the reviewer check only what changed.
@@ -70,6 +71,13 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 - Brick #B83A2E (tint #FBE3E0, text on tint #8A2318) — warnings (blood)
 - Mustard #E9B44C (shadow #B8862A, tint #FBF0D6, text on tint #6E4F0C; text on mustard = ink) — heartburn/reflux, badges, stars
 - Font: Nunito 700–900. Radius 14–18. Buttons: solid colour + 5px darker bottom border, press = shift down 3px.
+- Type scale (size/line height in dp, set once in `theme.ts`; never use other sizes):
+  - display 36/40: big numbers, Saved screen
+  - title 24/31: screen and card titles
+  - body 16/26: default text, buttons, inputs
+  - small 13/20: captions, timestamps, chips
+  - tiny 12/16: tab bar labels only
+  - Respect the phone's font size setting: never turn off font scaling, and let text wrap rather than cut off.
 - Touch targets ≥ 44px. Text contrast ≥ 4.5:1.
 - Reference phone: Samsung Galaxy A27 (6.7", 1080×2340, ~412×892 dp). Wireframes are drawn at 412×892. On every screen, the content area scrolls and the action buttons (SAVE, DONE, footers, tab bar) stay pinned and visible; test layouts at this size and at a small phone (360×780).
 
@@ -104,12 +112,14 @@ Applies from Stage 6; existing screens are updated when we next work on them.
 - **Frequency of use:** the more often an action is used, the less it animates. + Water, + Cigarette, + Vape, chips and tab changes: 150ms or less, no Gus. Saved screen: short, and never blocks the next tap. Big Gus moments are for streak milestones, badges and the daily goal only.
 - **Respond fast:** every tap gives visible feedback within 100ms, and every log shows its result within 400ms. Quick logs update the screen straight away, then write to SQLite; if the write fails, roll back and show an error. Full logs write first (it's fast) and show the result as soon as it's saved. No spinners for local data.
 - **Reduce Motion:** replace pulses, bounces and scaling with a simple fade or no animation. Haptics still follow their own toggle.
+- **Interruptible:** a tap during any animation responds immediately. Never lock the screen until an animation ends.
+- **Gus:** squash and stretch on landing, a small crouch before a jump, and his sprout settles ~100ms after his body. Ease in and out, never linear.
 
 ## Rules
 
 - Data stays on device. No analytics. The only network calls allowed are Google Play Billing/RevenueCat and the opt-in AI proxy (stats only, never raw logs).
 - Medicines: the user enters their own medicines and schedules (daily, weekly, every N days, as needed). The app tracks doses (taken / skipped), reminds on the user's schedule, and for injections records and suggests rotating the site. Never suggest, change or comment on doses; always say to follow the doctor or pharmacist. Medicines tab colour: berry.
-- Undo everywhere: every log (stool, meal, heartburn, check-in, water, medicine dose) shows an "Undo" toast for 5 seconds, and the Saved screen has "Logged by mistake? Undo". Undo = soft delete (set deleted_at), never a hard delete, and all counts, streaks, XP and insights ignore deleted rows. Past entries can be edited or deleted from the Today timeline. As-needed medicines have a − button next to "+ Log dose".
+- Undo everywhere: quick logs (water, cigarette, vape, medicine dose) show an "Undo" toast for 5 seconds; full logs (stool, meal, heartburn, check-in) open the Saved screen, which has "Logged by mistake? Undo". Undo = soft delete (set deleted_at), never a hard delete, and all counts, streaks, XP and insights ignore deleted rows. Past entries can be edited or deleted from the Today timeline. As-needed medicines have a − button next to "+ Log dose".
 - Reminders: user-controlled per type (medicines, stool, meals, heartburn, check-in, water), each with on/off, frequency and time; quiet hours 10pm–7am apply to everything except medicines. Ask for notification permission only when the user first turns a reminder on.
 - Launch: **every launch** shows only the native splash (expo-splash-screen: Gus on olive #4E7A22, white outline), held only while fonts and the DB load, then straight to Today. **First launch only** (no `onboarded` flag): a two-screen intro before onboarding: 1) olive background, Gus drops in with a squash-and-stretch bounce and waves (~1s); 2) Gus shrinks up and the white "Loobly" wordmark (Nunito 900) pops in with "Get to know your gut" (~1s), then onboarding. Tap anywhere skips. Reduce Motion: show screen 2 static for 1s. Gus on olive uses a lighter body (#8FBF52) with a white outline so he stands out. No sound.
 - Onboarding: welcome + 9 one-question-per-screen steps (age, about you, habits, gut baseline, symptoms, diet, health, goal, reminders + privacy). Every step skippable; answers saved to `user_profile` and editable in Settings. App is 16+: "Under 16" blocks continuing (GDPR digital age of consent in Ireland). Use answers to personalise: hide irrelevant food tags, order Home buttons and goals by main goal, schedule the reminder, set AI opt-in.
@@ -121,6 +131,20 @@ Applies from Stage 6; existing screens are updated when we next work on them.
 - Red flags (blood, black stool, diarrhoea 3+ days, trouble swallowing, vomiting with reflux) → show a gentle "see your GP" card. Never diagnose.
 - The heartburn screen always shows: "Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn. Call 112 or 999."
 - Heartburn severity 1–5: Mild, Annoying, Uncomfortable, Bad, Severe. A "No heartburn" button saves severity 0 so symptom-free days count in insights (exclude severity 0 when counting episodes). Reflux triggers to tag: spicy, fried/fatty, alcohol, caffeine, chocolate, citrus/tomato, fizzy drinks, mint, large meals, lying down within 3h of eating.
+
+## Website review (loobly.ie)
+
+Before the loobly.ie coming-soon page goes live (and before any later change to it goes live), review it. I'm in Ireland, so use GDPR and the Irish ePrivacy Regulations. Don't change any files during the review.
+
+1. List every cookie, script, font, embed and third party that loads, and what data each one gets.
+2. Tell me if I need a cookie banner. If so, what could I remove so I don't?
+3. Check the waitlist form: email only, clear wording on what people are signing up for, nothing pre-ticked, link to the privacy notice.
+4. Draft a privacy notice: who I am, what I collect, why, legal basis, who processes it, how long I keep it, people's rights, how to unsubscribe, and the right to complain to the Data Protection Commission.
+5. Check alt text, contrast, keyboard use, labels and button names.
+6. Flag any health claim, or any claim I can't back up.
+7. List every image and font with its source and licence.
+
+Give me a list of problems, worst first, and what I need to decide.
 
 ## Public repo
 

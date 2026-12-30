@@ -34,10 +34,10 @@ export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPi
   return (
     <View style={styles.row}>
       <View style={styles.text}>
-        <AppText weight="black" numberOfLines={2}>
+        <AppText weight="black">
           {meal.name}
         </AppText>
-        <AppText color="muted" numberOfLines={1}>
+        <AppText color="muted">
           {favouriteDetail(meal.mealType, meal.tags)}
         </AppText>
         <Pressable

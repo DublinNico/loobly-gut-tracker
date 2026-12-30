@@ -1,9 +1,10 @@
 // =============================================================================
-// app/saved.tsx: the Saved screen, shown after every stool or meal log
+// app/saved.tsx: the Saved screen, shown after every stool, meal or heartburn log
 // -----------------------------------------------------------------------------
 // Layout (Loobly Wireframes, Saved artboard, Stage 3 version):
 //   Gus (cheering, or calm after a red flag) · heading · Gus's message
-//   GP card (only for blood or black stool, FR-17)
+//   GP card (blood or black stool, FR-17; trouble swallowing or vomiting
+//   with heartburn, FR-03 Scenario 3)
 //   pinned: CONTINUE (olive) + "Logged by mistake? Undo"
 // Not yet: streak and XP cards, badge progress, confetti and the cheer
 // animation. They arrive with streaks and XP, so no made-up numbers now.
@@ -12,10 +13,11 @@
 //   id=<the entry just saved>. With no usable id, or an id that isn't a live
 //     entry (unknown, or already undone), there's nothing to show or undo, so
 //     the screen sends you back to the tabs (review fix B, PR #42 review).
-//   redFlag=1  Log stool sets this when Blood or Black was ticked, so the GP
-//     card shows even if reading the entry back fails (PR #42 review).
-//   kind=meal  Log meal sets this (Stage 5); without it the entry is a stool.
-//     Undo then reopens Log meal instead of Log stool.
+//   redFlag=1  Log stool sets this when Blood or Black was ticked (and Log
+//     heartburn for Trouble swallowing or Vomiting), so the GP card shows
+//     even if reading the entry back fails (PR #42 review).
+//   kind=meal | reflux  Log meal / Log heartburn set this; without it the
+//     entry is a stool. Undo then reopens that log screen.
 // =============================================================================
 
 import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
@@ -29,12 +31,13 @@ import { AppText } from '@/components/AppText';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { GpCard } from '@/components/GpCard';
 import { Mascot } from '@/components/Mascot';
-import { getLiveMeal, getLiveStool, softDeleteMeal, softDeleteStool } from '@/db/db';
-import type { SavedMeal, SavedStool } from '@/db/queries';
+import { getLiveMeal, getLiveReflux, getLiveStool, softDeleteMeal, softDeleteReflux, softDeleteStool } from '@/db/db';
+import type { SavedMeal, SavedReflux, SavedStool } from '@/db/queries';
 import { mealSavedCopy } from '@/lib/meal';
 import { oneParam } from '@/lib/params';
+import { hasRefluxRedFlag, REFLUX_GP_MESSAGE, REFLUX_GP_TITLE, refluxSavedCopy } from '@/lib/reflux';
 import { hasRedFlag, savedCopy } from '@/lib/stool';
-import { colors, spacing, touchTarget } from '@/theme';
+import { colors, spacing, touchTarget, typeScale } from '@/theme';
 
 export default function SavedScreen() {
   const params = useLocalSearchParams<{ id?: string | string[]; redFlag?: string | string[]; kind?: string | string[] }>();
@@ -42,7 +45,8 @@ export default function SavedScreen() {
   // No usable id (e.g. /saved opened directly on web): go to the tabs.
   // Redirect is a component that navigates as soon as it renders.
   if (!id) return <Redirect href="/" />;
-  const kind: EntryKind = oneParam(params.kind) === 'meal' ? 'meal' : 'stool';
+  const kindParam = oneParam(params.kind);
+  const kind: EntryKind = kindParam === 'meal' || kindParam === 'reflux' ? kindParam : 'stool';
   return <SavedContent id={id} kind={kind} redFlagFromLog={oneParam(params.redFlag) === '1'} />;
 }
 
@@ -51,12 +55,16 @@ export default function SavedScreen() {
  * means we DON'T KNOW the symptoms, which is not the same as "no red flag".
  * (A union type: `load.entry` only exists when status is 'loaded'.)
  */
-type EntryKind = 'stool' | 'meal';
+type EntryKind = 'stool' | 'meal' | 'reflux';
+
+/** Where Undo sends you back to, per kind. */
+const LOG_SCREEN: Record<EntryKind, '/log-stool' | '/log-meal' | '/log-reflux'> = { stool: '/log-stool', meal: '/log-meal', reflux: '/log-reflux' };
 
 type LoadState =
   | { status: 'loading' }
   | { status: 'loaded'; entry: SavedStool }
   | { status: 'loadedMeal'; meal: SavedMeal }
+  | { status: 'loadedReflux'; reflux: SavedReflux }
   | { status: 'missing' } // unknown id, or already undone
   | { status: 'failed' };
 
@@ -86,7 +94,9 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
     const read: Promise<LoadState> =
       kind === 'meal'
         ? getLiveMeal(db, id).then((meal) => (meal ? { status: 'loadedMeal', meal } : { status: 'missing' }))
-        : getLiveStool(db, id).then((entry) => (entry ? { status: 'loaded', entry } : { status: 'missing' }));
+        : kind === 'reflux'
+          ? getLiveReflux(db, id).then((reflux) => (reflux ? { status: 'loadedReflux', reflux } : { status: 'missing' }))
+          : getLiveStool(db, id).then((entry) => (entry ? { status: 'loaded', entry } : { status: 'missing' }));
     read
       .then((state) => {
         if (!cancelled) setLoad(state);
@@ -117,11 +127,11 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
     setError(null);
     try {
       // Sets deleted_at; the row is kept.
-      await (kind === 'meal' ? softDeleteMeal(db, id) : softDeleteStool(db, id));
+      await (kind === 'meal' ? softDeleteMeal(db, id) : kind === 'reflux' ? softDeleteReflux(db, id) : softDeleteStool(db, id));
       // Let this screen go now, so the hand-over to the form isn't blocked.
       setHandedOff(true);
       disablePrevention();
-      router.replace({ pathname: kind === 'meal' ? '/log-meal' : '/log-stool', params: { undoneId: id } });
+      router.replace({ pathname: LOG_SCREEN[kind], params: { undoneId: id } });
     } catch {
       undoingRef.current = false;
       setUndoing(false);
@@ -133,16 +143,23 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
   if (load.status === 'missing') return <Redirect href="/" />;
 
   const entry = load.status === 'loaded' ? load.entry : null;
-  // The card shows if EITHER source says red flag, so a failed read can't hide it.
-  const redFlag = redFlagFromLog || (entry !== null && hasRedFlag(entry.symptoms));
   const meal = load.status === 'loadedMeal' ? load.meal : null;
+  const reflux = load.status === 'loadedReflux' ? load.reflux : null;
+  // The card shows if EITHER source says red flag, so a failed read can't hide it.
+  const redFlag =
+    redFlagFromLog ||
+    (entry !== null && hasRedFlag(entry.symptoms)) ||
+    (reflux !== null && reflux.severity > 0 && hasRefluxRedFlag(reflux.tags));
   const copy = meal
     ? mealSavedCopy(meal.mealType)
-    : entry
-      ? savedCopy(entry, redFlag)
-      : { heading: redFlag ? 'Logged.' : 'Saved.', message: '' };
-  // Gus only cheers when we KNOW there's no red flag (entry read, none ticked).
-  const cheer = (entry !== null || meal !== null) && !redFlag;
+    : reflux
+      ? refluxSavedCopy(reflux.severity, redFlag)
+      : entry
+        ? savedCopy(entry, redFlag)
+        : { heading: redFlag ? 'Logged.' : 'Saved.', message: '' };
+  // Gus only cheers when we KNOW there's no red flag (entry read, none ticked),
+  // and never for a heartburn episode: only for "No heartburn".
+  const cheer = (entry !== null || meal !== null || (reflux !== null && reflux.severity === 0)) && !redFlag;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -164,7 +181,7 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
             </AppText>
           ) : null}
         </View>
-        {redFlag ? <GpCard /> : null}
+        {redFlag ? kind === 'reflux' ? <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} /> : <GpCard /> : null}
       </ScrollView>
 
       {/* Pinned footer: one solid primary (CONTINUE), Undo as a quiet link. */}
@@ -196,10 +213,10 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.xl, gap: spacing.lg },
   words: { alignItems: 'center', gap: spacing.xs },
-  heading: { fontSize: 32, textAlign: 'center' },
-  message: { fontSize: 17, textAlign: 'center' },
+  heading: { ...typeScale.display, textAlign: 'center' },
+  message: { ...typeScale.body, textAlign: 'center' },
   footer: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.xs },
   undo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: touchTarget },
-  undoText: { fontSize: 15 },
+  undoText: { ...typeScale.body },
   center: { textAlign: 'center' },
 });

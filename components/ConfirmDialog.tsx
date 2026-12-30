@@ -25,7 +25,7 @@ import { Modal, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { ChunkyButton } from '@/components/ChunkyButton';
-import { colors, radii, scrim, spacing } from '@/theme';
+import { colors, radii, scrim, spacing, typeScale } from '@/theme';
 
 type ConfirmDialogProps = {
   /** Shown when true. The parent owns this (a controlled component). */
@@ -101,8 +101,8 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
-  title: { fontSize: 20 },
-  message: { fontSize: 16, lineHeight: 22 },
+  title: { ...typeScale.title },
+  message: { ...typeScale.body },
   // spacing.lg between the text group and the button group (design principle).
   buttons: { gap: spacing.sm, marginTop: spacing.md },
 });

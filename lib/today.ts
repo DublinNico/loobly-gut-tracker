@@ -3,6 +3,7 @@
 import { bristolInfo, ZONE_LABEL } from '@/lib/bristol';
 import { localDay, MAX_UTC_OFFSET_MIN, MIN_UTC_OFFSET_MIN, offsetMinutesAt } from '@/lib/localDay';
 import { MEAL_TYPE_LABEL, mealTagLabel, type MealTag, type MealType } from '@/lib/meal';
+import { refluxTagLabel, severityText, type RefluxTag, type Severity } from '@/lib/reflux';
 import { SYMPTOM_LABEL, type BristolType, type StoolSymptoms } from '@/lib/stool';
 
 const MS_PER_MINUTE = 60_000;
@@ -67,9 +68,18 @@ export function mealEntryText(meal: { mealType: MealType; tags: readonly MealTag
   return { title: MEAL_TYPE_LABEL[meal.mealType], detail: parts.length > 0 ? parts.join(' · ') : null };
 }
 
+/** The words for one heartburn entry: "Heartburn 3 · Uncomfortable" or "No heartburn"; tags as the detail. O(k). */
+export function refluxEntryText(entry: { severity: Severity; tags: readonly RefluxTag[] }): EntryText {
+  if (entry.severity === 0) return { title: 'No heartburn', detail: null };
+  return {
+    title: `Heartburn ${severityText(entry.severity)}`,
+    detail: entry.tags.length > 0 ? entry.tags.map(refluxTagLabel).join(', ') : null,
+  };
+}
+
 /** Gus's line on Today: a full sentence from the user's own logs only. */
 export function todayGreeting(count: number): string {
-  if (count === 0) return "Nothing logged yet today. Log a stool or a meal to get started.";
+  if (count === 0) return "Nothing logged yet today. Log a stool, a meal or heartburn to get started.";
   if (count === 1) return "You've logged 1 entry today. Nice work keeping track.";
   return `You've logged ${count} entries today. Nice work keeping track.`;
 }

@@ -99,6 +99,27 @@ export const fonts = {
 // 'bold' | 'extraBold' | 'black' — used by AppText's `weight` prop.
 export type FontWeight = keyof typeof fonts;
 
+// The type scale (CLAUDE.md): the ONLY text sizes in the app, each with its
+// line height, in dp. Use AppText's `variant` prop, or spread one into a
+// style (`...typeScale.body`) where AppText can't be used (TextInput, the tab
+// bar). A test fails if any screen or component writes its own fontSize.
+//   display  big numbers, the Saved screen heading
+//   title    screen and card titles
+//   body     default text, buttons, inputs (also section headings, in black)
+//   small    captions, timestamps, chips
+//   tiny     tab bar labels only
+// Font scaling stays on: these grow with the phone's font size setting.
+export const typeScale = {
+  display: { fontSize: 36, lineHeight: 40 },
+  title: { fontSize: 24, lineHeight: 31 },
+  body: { fontSize: 16, lineHeight: 26 },
+  small: { fontSize: 13, lineHeight: 20 },
+  tiny: { fontSize: 12, lineHeight: 16 },
+} as const;
+
+// 'display' | 'title' | 'body' | 'small' | 'tiny' — AppText's `variant` prop.
+export type TypeVariant = keyof typeof typeScale;
+
 // Minimum size (dp) of anything tappable, for accessibility (CLAUDE.md: ≥ 44).
 export const touchTarget = 44;
 

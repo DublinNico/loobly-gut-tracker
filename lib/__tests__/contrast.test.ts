@@ -70,6 +70,7 @@ const textPairs: [text: ColorName, background: ColorName][] = [
   ['berryText', 'berryTint'],
   ['brickText', 'brickTint'],
   ['mustardText', 'mustardTint'],
+  ['mustardText', 'bg'], // the severity word beside "How bad?" on Log heartburn
   // Stage 3 (PR #42 review): zone labels on unselected Bristol rows (white),
   // the Saved heading, and red error text on the page background.
   ['terracottaText', 'card'],

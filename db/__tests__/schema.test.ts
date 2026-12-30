@@ -30,7 +30,12 @@ import {
   mealInsertParams,
   mealUpdateParams,
   type MealRow,
+  refluxFromRow,
+  refluxInsertParams,
+  refluxUpdateParams,
+  type RefluxRow,
 } from '@/db/queries';
+import type { NewReflux } from '@/lib/reflux';
 import type { NewMeal } from '@/lib/meal';
 import { localDay } from '@/lib/localDay';
 import { pendingMigrations } from '@/lib/migrate';
@@ -545,5 +550,119 @@ describe('meal tables (migration v3)', () => {
   it('TC-EN05-09 meal_log follows the log-table rule (checked by the convention test too)', () => {
     const cols = (migratedDb().prepare('PRAGMA table_info(meal_log)').all() as { name: string }[]).map((c) => c.name);
     expect(cols).toEqual(expect.arrayContaining(['id', 'logged_at', 'utc_offset_min', 'created_at', 'updated_at', 'deleted_at']));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Stage 6: heartburn / reflux (FR-03)
+// ---------------------------------------------------------------------------
+
+describe('heartburn tables (migration v5)', () => {
+  const episode = (over: Partial<NewReflux> = {}): NewReflux => ({
+    loggedAt: new Date('2026-12-26T21:00:00.000Z'),
+    severity: 3,
+    tags: ['burning_chest', 'antacid'],
+    ...over,
+  });
+  /** Saves an entry and its tags the way db.ts does (in one transaction). */
+  function addReflux(db: DatabaseSync, id: string, r: NewReflux = episode(), offset = 0) {
+    db.exec('BEGIN');
+    db.prepare(SQL.insertReflux).run(...refluxInsertParams(id, r, NOW, offset));
+    for (const t of r.tags) db.prepare(SQL.insertRefluxTag).run(id, t);
+    db.exec('COMMIT');
+  }
+  const read = (db: DatabaseSync, sql: string, id: string) => {
+    const row = db.prepare(sql).get(id) as RefluxRow | undefined;
+    return row ? refluxFromRow(row) : undefined;
+  };
+
+  it('TC-FR03-06 upgrading a v4 database keeps every stool, meal and favourite, and adds the heartburn tables', () => {
+    const db = new DatabaseSync(':memory:');
+    for (const m of MIGRATIONS.slice(0, 4)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    insertAt(db, 's1', '2026-12-26T08:00:00.000Z', 0);
+    db.prepare(SQL.insertMeal).run(
+      ...mealInsertParams('m1', { loggedAt: NOW, mealType: 'lunch', tags: [], description: 'soup' }, NOW, 0),
+    );
+    const t = NOW.toISOString();
+    db.prepare(SQL.insertFavourite).run('f1', 'Toast', 'breakfast', t, t, t);
+    for (const m of pendingMigrations(4, MIGRATIONS)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    const n = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    expect([n('stool_log'), n('meal_log'), n('meal_favourite'), n('reflux_log')]).toEqual([1, 1, 1, 0]);
+    expect(shape(db)).toEqual(shape(migratedDb()));
+  });
+
+  it('TC-FR03-01 severity must be a whole step from 0 to 5 (BVA: -1, 0, 5, 6); no tag twice', () => {
+    const db = migratedDb();
+    for (const bad of [-1, 6]) {
+      const params = refluxInsertParams(`bad${bad}`, episode(), NOW, 0);
+      params[3] = bad;
+      expect(() => db.prepare(SQL.insertReflux).run(...params)).toThrow(/CHECK/);
+    }
+    addReflux(db, 'zero', episode({ severity: 0, tags: [] }));
+    addReflux(db, 'five', episode({ severity: 5, tags: ['vomiting'] }));
+    expect(() => db.prepare(SQL.insertRefluxTag).run('five', 'vomiting')).toThrow(/UNIQUE|PRIMARY/);
+  });
+
+  it('TC-FR03-01 an entry and its tags round-trip (tags in screen order)', () => {
+    const db = migratedDb();
+    addReflux(db, 'r1', episode({ tags: ['antacid', 'burning_chest', 'stressed'] }), 60);
+    expect(read(db, SQL.getLiveReflux, 'r1')).toEqual({
+      id: 'r1',
+      loggedAt: '2026-12-26T21:00:00.000Z',
+      offsetMin: 60,
+      severity: 3,
+      tags: ['burning_chest', 'stressed', 'antacid'],
+      deleted: false,
+    });
+  });
+
+  // Checks only that the SCHEMA supports the rule (the SQL is in the test).
+  // No app code counts episodes yet: Insights' episode counter will get its
+  // own test of this rule when it's built (stage review).
+  it('TC-FR03-02 the schema lets 0 count as a logged day but not an episode (SQL in this test)', () => {
+    const db = migratedDb();
+    addReflux(db, 'none', episode({ severity: 0, tags: [] }));
+    addReflux(db, 'ep', episode({ severity: 2 }));
+    const days = db.prepare(`SELECT COUNT(DISTINCT ${LOCAL_DAY_SQL}) AS n FROM reflux_log WHERE deleted_at IS NULL`).get() as { n: number };
+    const episodes = db.prepare('SELECT COUNT(*) AS n FROM reflux_log WHERE deleted_at IS NULL AND severity >= 1').get() as { n: number };
+    expect([days.n, episodes.n]).toEqual([1, 1]);
+  });
+
+  it('TC-FR06-03 editing changes severity and tags, never the time; an undone entry is never updated', () => {
+    const db = migratedDb();
+    addReflux(db, 'r1');
+    const changed = episode({ severity: 1, tags: ['burping'], loggedAt: new Date('2030-01-01') });
+    expect(Number(db.prepare(SQL.updateReflux).run(...refluxUpdateParams('r1', changed, NOW)).changes)).toBe(1);
+    expect(read(db, SQL.getLiveReflux, 'r1')).toMatchObject({ loggedAt: '2026-12-26T21:00:00.000Z', severity: 1 });
+    db.prepare(SQL.softDeleteReflux).run(NOW.toISOString(), NOW.toISOString(), 'r1');
+    expect(Number(db.prepare(SQL.updateReflux).run(...refluxUpdateParams('r1', episode({ severity: 5 }), NOW)).changes)).toBe(0);
+    expect(read(db, SQL.getLiveReflux, 'r1')).toBeUndefined();
+    expect(read(db, SQL.getReflux, 'r1')).toMatchObject({ severity: 1, deleted: true });
+  });
+
+  it("TC-FR12-01 today's heartburn logs: live, on the LOCAL day, newest first, 0 included", () => {
+    const db = migratedDb();
+    addReflux(db, 'evening', episode({ loggedAt: new Date('2026-12-26T21:00:00.000Z') }));
+    addReflux(db, 'morning', episode({ loggedAt: new Date('2026-12-26T08:00:00.000Z'), severity: 0, tags: [] }));
+    addReflux(db, 'yesterday', episode({ loggedAt: new Date('2026-12-25T20:00:00.000Z') }));
+    addReflux(db, 'nz-late', episode({ loggedAt: new Date('2026-12-26T11:30:00.000Z') }), 780); // 00:30 on the 27th
+    addReflux(db, 'gone', episode({ loggedAt: new Date('2026-12-26T12:00:00.000Z') }));
+    db.prepare(SQL.softDeleteReflux).run(NOW.toISOString(), NOW.toISOString(), 'gone');
+    const rows = db
+      .prepare(SQL.listRefluxForDay)
+      .all('2026-12-25T10:00:00.000Z', '2026-12-27T12:00:00.000Z', '2026-12-26') as RefluxRow[];
+    expect(rows.map((r) => r.id)).toEqual(['evening', 'morning']);
+  });
+
+  it('an unknown tag from a newer app version is skipped, not shown', () => {
+    expect(refluxFromRow({ id: 'x', logged_at: 't', utc_offset_min: 0, severity: 2, deleted_at: null, tags: 'burping,future_tag' }).tags).toEqual([
+      'burping',
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 # Loobly support playbook
 
-How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–5b, as of 2026-12-29). Planned features are listed under [To write later](#to-write-later).
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–6, as of 2026-12-29). Planned features are listed under [To write later](#to-write-later).
 
 The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
 
@@ -77,7 +77,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 1
 
 ### "It says Couldn't load this meal / today's meals / your last choices."
-- **Likely cause:** reading from the phone's database failed for a moment (`app/log-meal.tsx`, `app/(tabs)/index.tsx`). The meal is not lost: a failed read never deletes anything. On Today, stools (and any GP card) still show.
+- **Likely cause:** reading from the phone's database failed for a moment (`app/log-meal.tsx`, `app/log-reflux.tsx`, `app/(tabs)/index.tsx`). Today can also say "Couldn't load today's heartburn logs." Nothing is lost: a failed read never deletes anything. On Today, stools and their GP card still show. A heartburn GP card can't show while the heartburn logs fail to load, so tap **Try again**.
 - **Fix:**
   1. Tap **Try again**.
   2. If it keeps failing, close the app fully and reopen it.
@@ -106,6 +106,24 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   3. Close Loobly fully, open it and try again.
   4. If it keeps happening, send us your phone model, Android version and Loobly version.
 - **Tier:** 1 the first time. 2 if it keeps happening.
+
+### "How do I log heartburn?" / "What's NO HEARTBURN for?"
+- **Likely cause:** Today → **LOG HEARTBURN** opens the form (`app/log-reflux.tsx`). Pick how bad it was (1–5), tick anything that fits, then **SAVE**.
+- **Fix:**
+  1. **SAVE** stays grey until a severity (1–5) is picked; the grey line above the buttons says so.
+  2. **NO HEARTBURN** saves a heartburn-free check for today. Those days help insights compare good days with bad ones. It isn't counted as an episode.
+  3. If something was already picked, NO HEARTBURN asks "Save no heartburn instead?" first; **Keep editing** keeps the choices.
+  4. Food triggers (spicy, alcohol, a large meal, lying down after eating…) go on **Log meal**, not here.
+- **Tier:** 1
+
+### "Why did I get a 'Contact your GP soon' card after logging heartburn?"
+- **Likely cause:** **Trouble swallowing** or **Vomiting** was ticked (`lib/reflux.ts` `hasRefluxRedFlag`). The card shows on the form as soon as one is ticked, then on Saved and Today. It's information only; Gus stays calm and no sound plays.
+- **Fix:**
+  1. Explain the card appears whenever one of those is ticked. It isn't a diagnosis.
+  2. Repeat its advice: contact their GP soon, especially if it keeps happening.
+  3. Don't ask what happened. Don't reassure or interpret it.
+  4. If they describe chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: **call 112 or 999**. The heartburn screen always shows that line.
+- **Tier:** 1
 
 ### "I logged that nothing came out, but there's no type."
 - **Likely cause:** that's by design. **TRIED, NOTHING PASSED** saves no stool type (`passed = 0`). It counts as a log for the day, but not as a bowel movement.
@@ -181,7 +199,6 @@ Add a section for each of these when its stage is built:
 - 5-second Undo toast on quick logs
 - Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Hiding tags by diet (onboarding); renaming a favourite
-- Heartburn, "No heartburn" and the chest-pain warning
 - Check-in and water
 - Streaks, XP, daily goals and badges
 - Medicines and dose reminders (never comment on doses)

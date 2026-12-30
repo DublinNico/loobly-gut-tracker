@@ -121,6 +121,21 @@ Hiding tags by diet comes with onboarding.
 
 ---
 
+## FR-03 — Log heartburn or reflux (or none) (#7, done)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| 1. Pick a severity 1–5 (pick one; Mild, Annoying, Uncomfortable, Bad, Severe) and any tags (what you felt, when it started, what helped), SAVE saves the entry and its tags in one transaction; SAVE off until a severity is picked, with a hint; "Nothing helped" and the other helps exclude each other; a double tap saves once; a failed save rolls back and keeps the form; severity outside 0–5 or the same tag twice is refused (BVA: −1, 0, 5, 6) | TC-FR03-01 | Automated | `lib/__tests__/reflux.test.ts`, `db/__tests__/reflux.test.ts`, `db/__tests__/schema.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
+| 2. NO HEARTBURN saves severity 0 with no tags (never stored, even if passed in); with choices picked it asks first ("Save no heartburn instead?"), Keep editing keeps them; 0 counts as a logged day but not an episode; Gus cheers only for this | TC-FR03-02 | Automated | `lib/__tests__/reflux.test.ts`, `db/__tests__/reflux.test.ts`, `db/__tests__/schema.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
+| 3. Trouble swallowing or Vomiting → "Contact your GP soon" card on the form as soon as it's ticked (new and edit; gone when unticked) and on Saved (DT: swallowing × vomiting), calm Gus; the card still shows if reading the entry back fails; Today shows it while today's entry has it | TC-FR03-03 | Automated | `lib/__tests__/reflux.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
+| 4. The chest-pain 112/999 line is always on the screen: under "When did it start?" in the form, and under the message while an edit loads, when it fails and when the entry is gone | TC-FR03-04 | Automated | `lib/__tests__/reflux.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
+| On the phone: log severity 3 with two tags; NO HEARTBURN; Vomiting → GP card, no cheering Gus; Undo, Edit and Delete on Today; SAVE visible without scrolling at 412×892 and 360×780; the chest-pain line under "When did it start?" | TC-FR03-05 | Manual | Phone (Expo Go) | ✅ 2026-12-29 |
+| Migration v5 adds `reflux_log` + `reflux_tag` and keeps every stool, meal and favourite | TC-FR03-06 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
+
+Undo, Edit and Delete for heartburn are covered by TC-FR06-01/03/04 in `tests/integration/log-reflux.test.tsx` and `db/__tests__/reflux.test.ts`; Today's heartburn rows by TC-FR12-01. Food triggers stay on Log meal (FR-02 Scenario 3); Insights links them to heartburn in the 3 hours after a meal.
+
+---
+
 ## FR-06 — Undo and edit entries (#10, in progress)
 
 | Scenario | Test case | Type | Where / how | Result |
@@ -163,4 +178,4 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 
 Other tests that support the components but don't map to an acceptance scenario on their own (e.g. Card, Chip, Mascot, ProgressBar rendering and accessibility, `progressFraction` clamping) run in CI without an ID. Give them one when a story's scenario depends on them.
 
-Next up: **Stage 6: heartburn** (FR-03).
+Next up: **Stage 7: check-in and water** (to confirm in its briefing).

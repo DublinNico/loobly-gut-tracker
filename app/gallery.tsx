@@ -22,7 +22,7 @@ import { ChunkyButton } from '@/components/ChunkyButton';
 import { DatabaseStatus } from '@/components/gallery/DatabaseStatus';
 import { GalleryGoal, GallerySection } from '@/components/gallery/GalleryParts';
 import { Mascot, type MascotMood } from '@/components/Mascot';
-import { spacing, type ButtonVariant, type Tone } from '@/theme';
+import { spacing, typeScale, type ButtonVariant, type Tone } from '@/theme';
 
 // Data for the gallery. Keeping it in arrays means the JSX below can loop
 // over them with .map() instead of repeating the same lines.
@@ -188,10 +188,10 @@ const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl },
   hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroText: { flex: 1, gap: spacing.xs },
-  title: { fontSize: 26 },
+  title: { ...typeScale.title },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  cardTitle: { fontSize: 18 },
+  cardTitle: { ...typeScale.body },
   gusItem: { alignItems: 'center', gap: spacing.xs },
 });

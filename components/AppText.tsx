@@ -1,13 +1,18 @@
 import { Text, type TextProps } from 'react-native';
 
-import { colors, fonts, type ColorName, type FontWeight } from '@/theme';
+import { colors, fonts, typeScale, type ColorName, type FontWeight, type TypeVariant } from '@/theme';
 
 type AppTextProps = TextProps & {
   weight?: FontWeight;
   color?: ColorName;
+  /** A step of the type scale (size + line height). Defaults to 'body'. */
+  variant?: TypeVariant;
 };
 
-/** Text that always uses Nunito and a theme colour. Use instead of <Text>. */
-export function AppText({ weight = 'bold', color = 'ink', style, ...rest }: AppTextProps) {
-  return <Text style={[{ fontFamily: fonts[weight], color: colors[color] }, style]} {...rest} />;
+/**
+ * Text that always uses Nunito, a theme colour and a type-scale size. Use
+ * instead of <Text>. Font scaling is left on (the phone's font size setting).
+ */
+export function AppText({ weight = 'bold', color = 'ink', variant = 'body', style, ...rest }: AppTextProps) {
+  return <Text style={[{ fontFamily: fonts[weight], color: colors[color], ...typeScale[variant] }, style]} {...rest} />;
 }

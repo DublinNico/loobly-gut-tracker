@@ -94,6 +94,7 @@ function AppShell() {
             closing one (X or Android Back) returns to where you were. */}
         <Stack.Screen name="log-stool" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="log-meal" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="log-reflux" options={{ presentation: 'modal', headerShown: false }} />
         {/* gestureEnabled: false = no swipe-down to dismiss on iOS, so the
             user leaves Saved on purpose (CONTINUE or Undo). */}
         <Stack.Screen name="saved" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />

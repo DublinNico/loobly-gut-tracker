@@ -1,0 +1,406 @@
+// =============================================================================
+// app/log-reflux.tsx: the Log heartburn modal (Stage 6, FR-03 #7)
+// -----------------------------------------------------------------------------
+// Layout (Loobly Wireframes, LogReflux artboard):
+//   top     X (close, saves nothing)
+//   middle  "Heartburn or reflux?" · How bad? (1-5, pick one) ·
+//           What did you feel? · When did it start? · the chest-pain line ·
+//           Anything help?                                            <- scrolls
+//   footer  hint or error · NO HEARTBURN · SAVE                       <- pinned
+//
+// The chest-pain line is always part of the screen (CLAUDE.md, FR-03
+// Scenario 4): under "When did it start?" in the form, and under the message
+// while an edit loads, fails or is gone. It used to be pinned in the footer,
+// but there it dominated the screen (your call, 2026-12-30).
+//
+// Ticking Trouble swallowing or Vomiting shows the "Contact your GP soon"
+// card right away, under "What did you feel?" (FR-03 Scenario 3), so the
+// advice never depends on reaching Saved: an edit goes straight back to Today.
+// Saved and Today show it too.
+//
+// NO HEARTBURN saves severity 0 with no tags (FR-03 Scenario 2). If you've
+// already picked something, it asks first, so your choices are never thrown
+// away without a word.
+//
+// Route params, same as Log meal:
+//   undoneId=<id>  Opened by Undo on Saved: pre-fill with that undone entry.
+//   editId=<id>    Opened by Edit on Today: load that live entry; SAVE (or
+//                  NO HEARTBURN) updates it (same time) and goes back to Today.
+//
+// Leaving with unsaved choices asks "Discard this log?" (leaveDecision in
+// lib/stool.ts). Full log (CLAUDE.md Motion): it writes first (it's fast),
+// then opens Saved. No spinner.
+// =============================================================================
+
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+
+import { AppText } from '@/components/AppText';
+import { ChestPainNotice } from '@/components/ChestPainNotice';
+import { Chip } from '@/components/Chip';
+import { ChunkyButton } from '@/components/ChunkyButton';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { GpCard } from '@/components/GpCard';
+import { SeverityOption } from '@/components/SeverityOption';
+import { getLiveReflux, getReflux, insertReflux, updateReflux } from '@/db/db';
+import { oneParam } from '@/lib/params';
+import {
+  EMPTY_REFLUX_FORM,
+  EPISODE_SEVERITIES,
+  hasRefluxRedFlag,
+  hasUnsavedRefluxChoices,
+  noHeartburn,
+  REFLUX_GP_MESSAGE,
+  REFLUX_GP_TITLE,
+  refluxFormOf,
+  refluxTagsInGroup,
+  sameRefluxForm,
+  SEVERITY_LABEL,
+  toggleRefluxTag,
+  toNewReflux,
+  type NewReflux,
+  type RefluxForm,
+  type RefluxTagGroup,
+} from '@/lib/reflux';
+import { leaveDecision } from '@/lib/stool';
+import { colors, spacing, touchTarget, typeScale } from '@/theme';
+
+/** The three tag headings, in screen order (wireframe). */
+const TAG_SECTIONS: readonly { group: RefluxTagGroup; title: string }[] = [
+  { group: 'feel', title: 'What did you feel?' },
+  { group: 'start', title: 'When did it start?' },
+  { group: 'help', title: 'Anything help?' },
+];
+
+export default function LogRefluxScreen() {
+  const db = useSQLiteContext();
+  const params = useLocalSearchParams<{ undoneId?: string | string[]; editId?: string | string[] }>();
+  const undoneId = oneParam(params.undoneId);
+  const editId = oneParam(params.editId);
+
+  const [form, setForm] = useState<RefluxForm>(EMPTY_REFLUX_FORM);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false); // instant double-tap guard
+  const touchedRef = useRef(false); // a late pre-fill must not overwrite taps
+  // Edit mode: loading until the entry is read; missing if undone or unknown;
+  // failed if the read itself went wrong (the entry may still exist: Try again).
+  const [edit, setEdit] = useState<
+    { status: 'loading' } | { status: 'ready'; original: RefluxForm } | { status: 'missing' } | { status: 'failed' }
+  >({ status: 'loading' });
+  const [editAttempt, setEditAttempt] = useState(0);
+  const [prefillFailed, setPrefillFailed] = useState(false);
+  const [prefillAttempt, setPrefillAttempt] = useState(0);
+  // NO HEARTBURN tapped with choices on screen: ask before dropping them.
+  const [confirmNone, setConfirmNone] = useState(false);
+
+  // ---- "Discard this log?" guard (same rules as Log stool and Log meal) ----
+  const [pendingLeave, setPendingLeave] = useState<{ repeat: () => void } | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  const [prefilled, setPrefilled] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const unsavedChoices = editId
+    ? edit.status === 'ready' && !sameRefluxForm(form, edit.original)
+    : hasUnsavedRefluxChoices(form);
+  const decision = leaveDecision({ unsavedChoices, prefilled, saving, saved, discarding });
+  const disablePrevention = usePreventRemove(decision !== 'leave', ({ repeat }) => {
+    if (decision === 'wait' || savingRef.current) return; // saving: ignore
+    setPendingLeave({ repeat });
+  });
+
+  function discard() {
+    const leave = pendingLeave;
+    setPendingLeave(null);
+    setDiscarding(true);
+    leave?.repeat();
+  }
+
+  // Undo pre-fill: copy an UNDONE entry's choices once (never a live one).
+  // "No heartburn" (0) has no choices to bring back, so the form stays empty.
+  useEffect(() => {
+    if (!undoneId) return;
+    let cancelled = false;
+    getReflux(db, undoneId)
+      .then((entry) => {
+        if (cancelled || !entry || !entry.deleted || touchedRef.current || entry.severity === 0) return;
+        setForm(refluxFormOf(entry));
+        setPrefilled(true);
+      })
+      .catch(() => {
+        if (!cancelled && !touchedRef.current) setPrefillFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, undoneId, prefillAttempt]);
+
+  // Edit: load the LIVE entry once (and again after Try again).
+  useEffect(() => {
+    if (!editId) return;
+    let cancelled = false;
+    getLiveReflux(db, editId)
+      .then((entry) => {
+        if (cancelled) return;
+        if (!entry) {
+          setEdit({ status: 'missing' });
+          return;
+        }
+        const original = refluxFormOf(entry);
+        setForm(original);
+        setEdit({ status: 'ready', original });
+      })
+      .catch(() => {
+        if (!cancelled) setEdit({ status: 'failed' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, editId, editAttempt]);
+
+  function retryEdit() {
+    setEdit({ status: 'loading' });
+    setEditAttempt((n) => n + 1);
+  }
+
+  function retryPrefill() {
+    setPrefillFailed(false);
+    setPrefillAttempt((n) => n + 1);
+  }
+
+  /** Every user change goes through here, so a pre-fill knows to stay out. */
+  function changeForm(update: (f: RefluxForm) => RefluxForm) {
+    touchedRef.current = true;
+    setPrefillFailed(false);
+    setForm(update);
+  }
+
+  /**
+   * Saves `entry` (new, or an update in edit mode), then opens Saved (new) or
+   * goes back to Today (edit). One save at a time.
+   */
+  async function saveEntry(entry: NewReflux) {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      if (editId) {
+        if (!(await updateReflux(db, editId, entry))) {
+          // Deleted meanwhile: trying again can't help.
+          savingRef.current = false;
+          setSaving(false);
+          setEdit({ status: 'missing' });
+          return;
+        }
+        setSaved(true);
+        disablePrevention();
+        router.back();
+        return;
+      }
+      const id = await insertReflux(db, entry);
+      setSaved(true);
+      disablePrevention();
+      const redFlag = entry.severity > 0 && hasRefluxRedFlag(entry.tags);
+      router.replace({ pathname: '/saved', params: { id, kind: 'reflux', ...(redFlag ? { redFlag: '1' } : {}) } });
+    } catch {
+      savingRef.current = false;
+      setSaving(false);
+      setError("Couldn't save. Please try again.");
+    }
+  }
+
+  /** NO HEARTBURN: straight away on an empty form, otherwise ask first. */
+  function tapNoHeartburn() {
+    if (savingRef.current) return;
+    if (hasUnsavedRefluxChoices(form)) {
+      setConfirmNone(true);
+      return;
+    }
+    saveEntry(noHeartburn(new Date()));
+  }
+
+  const editBlocked = editId !== null && edit.status !== 'ready';
+  const showForm = editId === null || edit.status === 'ready';
+  const canSave = form.severity !== null && !saving && !editBlocked;
+  const canSaveNone = !saving && !editBlocked;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Close without saving"
+          hitSlop={spacing.sm}
+          style={styles.close}>
+          <Svg width={24} height={24} viewBox="0 0 24 24">
+            <Path d="M6 6l12 12M18 6L6 18" stroke={colors.muted} strokeWidth={3} strokeLinecap="round" />
+          </Svg>
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content}>
+        <AppText weight="black" style={styles.title} accessibilityRole="header">
+          {editId ? 'Change this heartburn log' : 'Heartburn or reflux?'}
+        </AppText>
+        {editId && edit.status === 'loading' ? <AppText color="muted">Loading this entry…</AppText> : null}
+        {editId && edit.status === 'missing' ? (
+          <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
+        ) : null}
+        {editId && edit.status === 'failed' ? (
+          <View style={styles.group}>
+            <AppText color="brickText">Couldn&apos;t load this entry.</AppText>
+            <ChunkyButton label="Try again" variant="outline" onPress={retryEdit} />
+          </View>
+        ) : null}
+        {prefillFailed ? (
+          <View style={styles.group}>
+            <AppText color="brickText">Couldn&apos;t bring back your last choices.</AppText>
+            <ChunkyButton label="Try again" variant="outline" onPress={retryPrefill} />
+          </View>
+        ) : null}
+
+        {showForm ? (
+          <>
+            {/* Group 1: how bad, pick one. The picked word shows on the right. */}
+            <View style={styles.group}>
+              <View style={styles.severityHeading}>
+                <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+                  How bad?
+                </AppText>
+                {form.severity !== null ? (
+                  <AppText weight="black" color="mustardText">
+                    {SEVERITY_LABEL[form.severity]}
+                  </AppText>
+                ) : null}
+              </View>
+              <View accessibilityRole="radiogroup" style={styles.severities}>
+                {EPISODE_SEVERITIES.map((s) => (
+                  <SeverityOption
+                    key={s}
+                    severity={s}
+                    selected={form.severity === s}
+                    lit={form.severity !== null && s <= form.severity}
+                    onSelect={(picked) => changeForm((f) => ({ ...f, severity: picked }))}
+                  />
+                ))}
+              </View>
+            </View>
+
+            {/* Groups 2-4: tick any. One colour (mustard, heartburn) for every chip. */}
+            {TAG_SECTIONS.map((section) => (
+              <View key={section.group} style={styles.group}>
+                <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+                  {section.title}
+                </AppText>
+                <View style={styles.chips}>
+                  {refluxTagsInGroup(section.group).map((t) => (
+                    <Chip
+                      key={t.key}
+                      label={t.label}
+                      tone="mustard"
+                      selected={form.tags.has(t.key)}
+                      onToggle={(on) => changeForm((f) => toggleRefluxTag(f, t.key, on))}
+                    />
+                  ))}
+                </View>
+                {/* The GP card appears as soon as a red flag is ticked, right
+                    under the symptoms. TalkBack announces it (live region). */}
+                {section.group === 'feel' && hasRefluxRedFlag(form.tags) ? (
+                  <View accessibilityLiveRegion="polite">
+                    <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} />
+                  </View>
+                ) : null}
+                {/* The chest-pain line, under "When did it start?". */}
+                {section.group === 'start' ? <ChestPainNotice /> : null}
+              </View>
+            ))}
+          </>
+        ) : (
+          // No form (edit loading, failed or gone): the line still shows.
+          <ChestPainNotice />
+        )}
+      </ScrollView>
+
+      {/* Pinned footer: always on screen. */}
+      <View style={styles.footer}>
+        {error ? (
+          <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.center}>
+            {error}
+          </AppText>
+        ) : null}
+        {showForm && form.severity === null && !error ? (
+          <AppText color="muted" style={styles.center}>
+            Pick 1–5 to save, or tap NO HEARTBURN.
+          </AppText>
+        ) : null}
+        {/* Stacked, not side by side: "NO HEARTBURN" wraps onto two lines
+            in half the width of a 360dp phone. SAVE stays full width at the
+            bottom, like on the other log screens. */}
+        <ChunkyButton
+          label="NO HEARTBURN"
+          variant="outline"
+          onPress={tapNoHeartburn}
+          disabled={!canSaveNone}
+          accessibilityLabel="No heartburn"
+        />
+        <ChunkyButton
+          label="SAVE"
+          size="lg"
+          onPress={() => saveEntry(toNewReflux(form, new Date()))}
+          disabled={!canSave}
+          accessibilityLabel={form.severity === null ? 'Save, pick how bad it was first' : 'Save'}
+        />
+      </View>
+
+      <ConfirmDialog
+        visible={pendingLeave !== null}
+        title="Discard this log?"
+        message="You haven't saved these choices yet. If you leave now, they'll be lost."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard"
+        onCancel={() => setPendingLeave(null)}
+        onConfirm={discard}
+      />
+      <ConfirmDialog
+        visible={confirmNone}
+        title="Save no heartburn instead?"
+        message="The choices you picked on this screen won't be saved."
+        cancelLabel="Keep editing"
+        confirmLabel="No heartburn"
+        onCancel={() => setConfirmNone(false)}
+        onConfirm={() => {
+          setConfirmNone(false);
+          saveEntry(noHeartburn(new Date()));
+        }}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  header: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
+  close: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
+  title: { ...typeScale.title },
+  subtitle: { ...typeScale.body },
+  group: { gap: spacing.sm },
+  severityHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  severities: { flexDirection: 'row', gap: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  footer: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    borderTopWidth: 2,
+    borderTopColor: colors.track,
+    backgroundColor: colors.bg,
+  },
+  center: { textAlign: 'center' },
+});

@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, spacing, typeScale } from '@/theme';
 
 type ScreenPlaceholderProps = {
   title: string;
@@ -35,11 +35,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
-    fontSize: 28,
+    ...typeScale.title,
   },
   message: {
-    fontSize: 16,
-    lineHeight: 22,
+    ...typeScale.body,
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
