@@ -117,7 +117,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 1
 
 ### "Why did I get a 'Contact your GP soon' card after logging heartburn?"
-- **Likely cause:** **Trouble swallowing** or **Vomiting** was ticked (`lib/reflux.ts` `hasRefluxRedFlag`). The card is information only; Gus stays calm and no sound plays.
+- **Likely cause:** **Trouble swallowing** or **Vomiting** was ticked (`lib/reflux.ts` `hasRefluxRedFlag`). The card shows on the form as soon as one is ticked, then on Saved and Today. It's information only; Gus stays calm and no sound plays.
 - **Fix:**
   1. Explain the card appears whenever one of those is ticked. It isn't a diagnosis.
   2. Repeat its advice: contact their GP soon, especially if it keeps happening.

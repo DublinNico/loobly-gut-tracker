@@ -251,6 +251,23 @@ describe('Red flags (Scenario 3)', () => {
     expect(screen.queryByLabelText('Gus the bean, cheering')).toBeNull();
   });
 
+  it('TC-FR03-03 the card shows on the form as soon as a red flag is ticked, and goes when it is unticked', async () => {
+    await openLog();
+    expect(screen.queryByTestId('gp-card')).toBeNull();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Nausea' }));
+    expect(screen.queryByTestId('gp-card')).toBeNull();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Trouble swallowing' }));
+    expect(screen.getByText(REFLUX_GP_TITLE)).toBeTruthy(); // before any severity or SAVE
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Trouble swallowing' }));
+    expect(screen.queryByTestId('gp-card')).toBeNull();
+  });
+
+  it('TC-FR03-03 editing an entry with a red flag shows the card on the form (edit goes back to Today, not Saved)', async () => {
+    addToday('r1', 2, ['vomiting']);
+    await openLog({ editId: 'r1' });
+    expect(await screen.findByText(REFLUX_GP_TITLE)).toBeTruthy();
+  });
+
   it('TC-FR03-03 the card still shows if reading the entry back fails', async () => {
     const params = await logEpisode(['Vomiting']);
     breakReads('FROM reflux_log');

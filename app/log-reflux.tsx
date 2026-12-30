@@ -10,6 +10,11 @@
 // The chest-pain line sits in the pinned footer so it's ALWAYS on screen, in
 // every state and on every phone size (CLAUDE.md, FR-03 Scenario 4).
 //
+// Ticking Trouble swallowing or Vomiting shows the "Contact your GP soon"
+// card right away, under "What did you feel?" (FR-03 Scenario 3), so the
+// advice never depends on reaching Saved: an edit goes straight back to Today.
+// Saved and Today show it too.
+//
 // NO HEARTBURN saves severity 0 with no tags (FR-03 Scenario 2). If you've
 // already picked something, it asks first, so your choices are never thrown
 // away without a word.
@@ -36,6 +41,7 @@ import { ChestPainNotice } from '@/components/ChestPainNotice';
 import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { GpCard } from '@/components/GpCard';
 import { SeverityOption } from '@/components/SeverityOption';
 import { getLiveReflux, getReflux, insertReflux, updateReflux } from '@/db/db';
 import { oneParam } from '@/lib/params';
@@ -45,6 +51,8 @@ import {
   hasRefluxRedFlag,
   hasUnsavedRefluxChoices,
   noHeartburn,
+  REFLUX_GP_MESSAGE,
+  REFLUX_GP_TITLE,
   refluxFormOf,
   refluxTagsInGroup,
   sameRefluxForm,
@@ -297,6 +305,13 @@ export default function LogRefluxScreen() {
                     />
                   ))}
                 </View>
+                {/* The GP card appears as soon as a red flag is ticked, right
+                    under the symptoms. TalkBack announces it (live region). */}
+                {section.group === 'feel' && hasRefluxRedFlag(form.tags) ? (
+                  <View accessibilityLiveRegion="polite">
+                    <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} />
+                  </View>
+                ) : null}
               </View>
             ))}
           </>
