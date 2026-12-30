@@ -1,9 +1,9 @@
 // =============================================================================
 // components/ChestPainNotice.tsx: the chest-pain safety line (FR-03 Scenario 4)
 // -----------------------------------------------------------------------------
-// CLAUDE.md: the heartburn screen ALWAYS shows it. Log heartburn pins it in
-// the footer (above the buttons), so it's on screen on every phone size
-// without scrolling, in every state (new, edit, loading, errors).
+// CLAUDE.md: the heartburn screen ALWAYS shows it. Log heartburn puts it under
+// "When did it start?", or under the message when there's no form (edit
+// loading, failed or gone), so every state has it.
 // A brick warning icon and plain ink text; no sound, no animation, and it
 // can't be dismissed.
 // =============================================================================

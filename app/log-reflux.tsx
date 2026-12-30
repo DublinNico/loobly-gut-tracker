@@ -4,11 +4,14 @@
 // Layout (Loobly Wireframes, LogReflux artboard):
 //   top     X (close, saves nothing)
 //   middle  "Heartburn or reflux?" · How bad? (1-5, pick one) ·
-//           What did you feel? · When did it start? · Anything help?  <- scrolls
-//   footer  hint or error · the chest-pain line · NO HEARTBURN · SAVE  <- pinned
+//           What did you feel? · When did it start? · the chest-pain line ·
+//           Anything help?                                            <- scrolls
+//   footer  hint or error · NO HEARTBURN · SAVE                       <- pinned
 //
-// The chest-pain line sits in the pinned footer so it's ALWAYS on screen, in
-// every state and on every phone size (CLAUDE.md, FR-03 Scenario 4).
+// The chest-pain line is always part of the screen (CLAUDE.md, FR-03
+// Scenario 4): under "When did it start?" in the form, and under the message
+// while an edit loads, fails or is gone. It used to be pinned in the footer,
+// but there it dominated the screen (your call, 2026-12-30).
 //
 // Ticking Trouble swallowing or Vomiting shows the "Contact your GP soon"
 // card right away, under "What did you feel?" (FR-03 Scenario 3), so the
@@ -312,13 +315,18 @@ export default function LogRefluxScreen() {
                     <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} />
                   </View>
                 ) : null}
+                {/* The chest-pain line, under "When did it start?". */}
+                {section.group === 'start' ? <ChestPainNotice /> : null}
               </View>
             ))}
           </>
-        ) : null}
+        ) : (
+          // No form (edit loading, failed or gone): the line still shows.
+          <ChestPainNotice />
+        )}
       </ScrollView>
 
-      {/* Pinned footer: always on screen, with the chest-pain line in it. */}
+      {/* Pinned footer: always on screen. */}
       <View style={styles.footer}>
         {error ? (
           <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.center}>
@@ -330,7 +338,6 @@ export default function LogRefluxScreen() {
             Pick 1–5 to save, or tap NO HEARTBURN.
           </AppText>
         ) : null}
-        <ChestPainNotice />
         {/* Stacked, not side by side: "NO HEARTBURN" wraps onto two lines
             in half the width of a 360dp phone. SAVE stays full width at the
             bottom, like on the other log screens. */}

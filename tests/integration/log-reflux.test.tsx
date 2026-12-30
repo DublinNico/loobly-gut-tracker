@@ -298,6 +298,16 @@ describe('The chest-pain line (Scenario 4)', () => {
     expect(screen.getByText(CHEST_PAIN)).toBeTruthy();
   });
 
+  it('TC-FR03-04 sits under "When did it start?", above "Anything help?"', async () => {
+    await openLog();
+    const page = JSON.stringify(screen.toJSON());
+    const at = (text: string) => page.indexOf(text);
+    expect(at('When did it start?')).toBeGreaterThan(-1);
+    expect(at("isn't heartburn")).toBeGreaterThan(at('When did it start?'));
+    expect(at("isn't heartburn")).toBeLessThan(at('Anything help?'));
+    expect(at("isn't heartburn")).toBeLessThan(at('NO HEARTBURN')); // no longer in the footer
+  });
+
   it('TC-FR03-04 ...while an edit is still loading', async () => {
     breakReads('FROM reflux_log r WHERE r.id = ? AND', 'hang');
     await openLog({ editId: 'x' });
