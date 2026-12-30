@@ -26,7 +26,7 @@ import { Animated, Easing, Pressable, View, type StyleProp, type ViewStyle } fro
 import { AppText } from '@/components/AppText';
 import { chunkyPressStyle } from '@/components/ChunkyButton';
 import { TileIconView, tileStyle, type TileIcon } from '@/components/LogTile';
-import { useReduceMotion } from '@/lib/motion';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { buttonVariants, colors, type ButtonVariant } from '@/theme';
 
 /** The pulse: up to 106% and back, in 300ms (CLAUDE.md Motion). */
@@ -99,6 +99,14 @@ export function QuickLogButton({
     // reduceMotion is read, not watched: flipping the setting mustn't replay the pulse.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [confirmKey, scale]);
+
+  // Reduce Motion turned on mid-pulse: stop the pulse and settle at full size
+  // (a separate effect, so flipping the setting never replays the pulse).
+  useEffect(() => {
+    if (!reduceMotion) return;
+    scale.stopAnimation();
+    scale.setValue(1);
+  }, [reduceMotion, scale]);
 
   function press() {
     // Haptics have their own on/off toggle (Settings, later); a phone without

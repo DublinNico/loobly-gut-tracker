@@ -108,7 +108,7 @@ export function DailyGoals({ rows }: { rows: GoalRow[] }) {
               </AppText>
             </View>
             <ProgressBar
-              value={r.value ?? 0}
+              value={r.value}
               max={r.max}
               color={GOAL_COLOR[r.key]}
               accessibilityLabel={`${r.label}, ${r.notBuilt ? 'not built yet' : r.value === null ? "couldn't load" : r.shown}${r.done ? ', done' : ''}`}

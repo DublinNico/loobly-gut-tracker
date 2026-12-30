@@ -7,20 +7,24 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import IntroScreen, { EXIT_MS, nameGusStartY, SCREEN_1_MS, SCREEN_2_MS, STILL_MS } from '@/app/intro';
+import IntroScreen, { EXIT_MS, SCREEN_1_MS, SCREEN_2_MS, STILL_MS } from '@/app/intro';
+import { nameGusStartY } from '@/components/IntroNameScreen';
 import { introSeen } from '@/db/db';
+import { takeScrollTodayToTop } from '@/lib/todayScroll';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
 const mockState: { db: TestDb | null } = { db: null };
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockState.db!.asExpo }));
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => false) },
+  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), canGoBack: jest.fn(() => false) },
 }));
 jest.mock('@/db/key', () => ({ DB_KEY_PATTERN: /^[0-9a-f]{64}$/, getOrCreateDbKey: jest.fn() }));
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: 'light' } }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { router } = require('expo-router') as { router: { replace: jest.Mock; back: jest.Mock; canGoBack: jest.Mock } };
+const { router } = require('expo-router') as {
+  router: { replace: jest.Mock; back: jest.Mock; dismissTo: jest.Mock; canGoBack: jest.Mock };
+};
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Reanimated = require('react-native-reanimated') as { useReducedMotion: jest.Mock };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -95,12 +99,14 @@ describe('First-launch intro', () => {
     expect(router.replace).toHaveBeenCalledWith('/(tabs)');
   });
 
-  it('TC-FR26-03 opened from the dev gallery: goes back to it (no second Today behind it)', async () => {
+  it('TC-FR26-03 played from the dev gallery: ends on the Today underneath (gallery closed, no second Today)', async () => {
     router.canGoBack.mockReturnValue(true);
     await render(<IntroScreen />);
     await fireEvent.press(intro());
     await wait(EXIT_MS);
-    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(router.dismissTo).toHaveBeenCalledWith('/(tabs)');
+    expect(takeScrollTodayToTop()).toBe(true); // Today opens at the top, not where the gallery button was
+    expect(router.back).not.toHaveBeenCalled(); // not back to the gallery
     expect(router.replace).not.toHaveBeenCalled();
     router.canGoBack.mockReturnValue(false);
   });
@@ -128,6 +134,23 @@ describe('First-launch intro', () => {
     expect(nameGusStartY(300)).toBeCloseTo(88); // 150 − 62
     expect(nameGusStartY(273)).toBeCloseTo(74.5); // the default font size
     expect(nameGusStartY(124)).toBeCloseTo(0); // a column that's only Gus: already in the middle
+  });
+
+  it('TC-FR26-04 Reduce Motion turned on mid-intro: the still name screen shows (name and tagline), then on', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { AccessibilityInfo } = require('react-native') as typeof import('react-native');
+    const handlers: ((on: boolean) => void)[] = [];
+    const spy = jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.push(handler as (on: boolean) => void);
+      return { remove: jest.fn() } as unknown as ReturnType<typeof AccessibilityInfo.addEventListener>;
+    });
+    await render(<IntroScreen />);
+    await wait(0);
+    expect(screen.queryByText('Get to know your gut')).toBeNull(); // screen 1
+    await act(async () => handlers.forEach((h) => h(true))); // the user turns on Remove animations
+    expect(screen.getByText('Get to know your gut')).toBeTruthy();
+    expect(screen.getByLabelText('Loobly')).toBeTruthy();
+    spy.mockRestore();
   });
 });
 

@@ -111,7 +111,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ### "How do I log heartburn?" / "What's NO HEARTBURN for?"
 - **Likely cause:** Today → **LOG HEARTBURN** opens the form (`app/log-reflux.tsx`). Pick how bad it was (1–5), tick anything that fits, then **SAVE**.
 - **Fix:**
-  1. **SAVE** stays grey until a severity (1–5) is picked; the grey line above the buttons says so.
+  1. **SAVE** stays grey until a severity (1–5) is picked.
   2. **NO HEARTBURN** saves a heartburn-free check for today. Those days help insights compare good days with bad ones. It isn't counted as an episode.
   3. If something was already picked, NO HEARTBURN asks "Save no heartburn instead?" first; **Keep editing** keeps the choices.
   4. Food triggers (spicy, alcohol, a large meal, lying down after eating…) go on **Log meal**, not here.

@@ -59,6 +59,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 - `components/` ChunkyButton, Chip, ProgressBar, Mascot, Card
 - `db/` schema.sql, db.ts (all queries live here)
 - `lib/` pure logic (streak, xp, insights, entitlement) + tests
+- `hooks/` React hooks that hold state or talk to the database or the phone (e.g. useTodayWater, useReduceMotion) + tests; the logic they use stays pure in `lib/`
 - `theme.ts` colours, radii, spacing, fonts
 
 ## Design tokens — "Bean pantry" palette

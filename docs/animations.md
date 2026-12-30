@@ -4,7 +4,7 @@ The spec for every animation in the app. Build them with **react-native-reanimat
 
 ## How to build them
 
-- **One mascot component:** `components/Mascot.tsx`, `<Mascot mood="happy | waving | cheering | thinking" onOlive? animation="idle | drop | intro | cheer | none" size={number} />`. Moods only swap the eyes, mouth and arms; the body is shared.
+- **One mascot component:** `components/Mascot.tsx`, `<Mascot mood="happy | waving | cheering | thinking | onOlive" animation="idle | intro | none" playKey={number} size={number} />`. `onOlive` is a mood (lighter body, white outline, waving arms). An animation plays only while `playKey` is not 0; a new `playKey` replays it. Moods only swap the eyes, mouth and arms; the body is shared. (Still to build: `drop` and `cheer`.)
 - **Animated parts:** wrap each moving part in its own `<G>` made animatable with `Animated.createAnimatedComponent(G)`. Parts: `shadow`, `gus` (everything except the shadow), `armL`, `armR`, `sprout`, `eyes`, `pupils`.
 - **Pivots:** to rotate or scale a part around a point (x, y), transform it as `translate(x, y)` → rotate/scale → `translate(-x, -y)`. Pivots below are in the Gus SVG's own coordinates.
 - **Hooks:** `useSharedValue`, `useAnimatedProps`, `withTiming`, `withSequence`, `withRepeat`, `withDelay`, `Easing.bezier`.
@@ -38,7 +38,7 @@ The spec for every animation in the app. Build them with **react-native-reanimat
 
 ## 1. Launch intro: Gus drops in and waves (first launch only)
 
-Screen: olive background, `<Mascot mood="waving" onOlive animation="intro" />`.
+Screen: olive background, `<Mascot mood="onOlive" animation="intro" playKey={1} />` (`app/intro.tsx`).
 
 | Time | Part | Change | Easing |
 |---|---|---|---|

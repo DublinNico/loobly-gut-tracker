@@ -16,4 +16,12 @@ describe('ProgressBar', () => {
     await render(<ProgressBar value={5} max={4} color="teal" accessibilityLabel="Water" />);
     expect(screen.getByRole('progressbar', { name: 'Water' })).toHaveAccessibilityValue({ now: 100 });
   });
+
+  it('TC-FR13-01 not known (null): no number for TalkBack at all; a known 0 still says 0%', async () => {
+    await render(<ProgressBar value={null} max={1} color="berry" accessibilityLabel="Mood check-in, not built yet" />);
+    expect(screen.getByRole('progressbar', { name: 'Mood check-in, not built yet' }).props.accessibilityValue).toBeUndefined();
+    await render(<ProgressBar value={0} max={3} color="terracotta" accessibilityLabel="Meals" />);
+    expect(screen.getByRole('progressbar', { name: 'Meals' })).toHaveAccessibilityValue({ now: 0 });
+  });
 });
+

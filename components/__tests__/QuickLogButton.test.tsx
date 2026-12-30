@@ -13,7 +13,7 @@ jest.mock('expo-haptics', () => ({
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Haptics = require('expo-haptics') as { impactAsync: jest.Mock };
 
-// Reduce Motion comes from lib/motion.ts, which starts from Reanimated's reading (mocked in tests/setup).
+// Reduce Motion comes from hooks/useReduceMotion.ts, which starts from Reanimated's reading (mocked in tests/setup).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Reanimated = require('react-native-reanimated') as { useReducedMotion: jest.Mock };
 let reduceMotion = false;

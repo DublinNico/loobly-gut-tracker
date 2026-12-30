@@ -27,14 +27,14 @@
 //
 // Water (Stage 7): the + Water tile, its − (newest glass) and a long press
 // for "Remove all water today" (asks first). No Undo toast: − fixes a wrong
-// tap any time. Logic in lib/useTodayWater.ts, drawing in
+// tap any time. Logic in hooks/useTodayWater.ts, drawing in
 // components/WaterControls.tsx. Glasses aren't listed in the timeline (8 rows
 // of "Water" would bury the rest).
 // =============================================================================
 
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -49,7 +49,8 @@ import { TimelineItem } from '@/components/TimelineItem';
 import { WaterControls } from '@/components/WaterControls';
 import { listDayEntries, softDeleteMeal, softDeleteReflux, softDeleteStool, type DayEntry } from '@/db/db';
 import { dailyGoals, dayRange, todayGreeting } from '@/lib/today';
-import { useTodayWater } from '@/lib/useTodayWater';
+import { takeScrollTodayToTop } from '@/lib/todayScroll';
+import { useTodayWater } from '@/hooks/useTodayWater';
 import { colors, spacing, typeScale } from '@/theme';
 
 // Layout numbers from the wireframe (Main.png).
@@ -81,7 +82,7 @@ export default function TodayScreen() {
   // Instant guard against a double tap (state only updates on the next render).
   const deletingRef = useRef(false);
 
-  // ---- Water (Stage 7): + Water, − and Remove all (lib/useTodayWater.ts) ----
+  // ---- Water (Stage 7): + Water, − and Remove all (hooks/useTodayWater.ts) ----
   const water = useTodayWater(db);
   const loadWater = water.load;
 
@@ -102,8 +103,12 @@ export default function TodayScreen() {
   const gusCount = useRef(0);
 
   // Every time Today comes into view: after a log, an edit or an Undo.
+  // Today keeps its scroll position, except straight after the intro, which
+  // always lands on the top (lib/todayScroll.ts).
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useFocusEffect(
     useCallback(() => {
+      if (takeScrollTodayToTop()) scrollRef.current?.scrollTo({ y: 0, animated: false });
       load();
       setGusKey(++gusCount.current);
       return () => setGusKey(0);
@@ -179,7 +184,7 @@ export default function TodayScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Animated.View style={[styles.fill, fadeIn]}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
           {/* Group 1: streak, XP and water today. */}
           <StatsBar waterMl={waterMl} />
 

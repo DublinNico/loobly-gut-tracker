@@ -1,9 +1,9 @@
-// lib/motion.ts: the one Reduce Motion hook (CLAUDE.md Motion).
+// hooks/useReduceMotion.ts: the one Reduce Motion hook (CLAUDE.md Motion).
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
-import { useReduceMotion } from '@/lib/motion';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Reanimated = require('react-native-reanimated') as { useReducedMotion: jest.Mock };

@@ -85,7 +85,8 @@ export const radii = { sm: 14, md: 16, lg: 18, progress: 7 } as const;
 
 // Spacing scale in dp. Design principle: use `sm` for gaps INSIDE a group and
 // `lg` for gaps BETWEEN groups, so related things visibly belong together.
-export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
+// xxs (2) is for nudging an icon into line with text, not for gaps between things.
+export const spacing = { xxs: 2, xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
 // Font family names. They must exactly match the keys passed to useFonts()
 // in app/_layout.tsx, or the text falls back to the system font.

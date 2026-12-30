@@ -1,5 +1,5 @@
 // =============================================================================
-// lib/motion.ts: the phone's Reduce Motion setting, as a React hook
+// hooks/useReduceMotion.ts: the phone's Reduce Motion setting, as a React hook
 // -----------------------------------------------------------------------------
 // CLAUDE.md Motion: with Reduce Motion on, pulses, bounces and scaling are
 // replaced by a simple fade or no animation. Every animated part of the app

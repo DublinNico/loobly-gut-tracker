@@ -13,8 +13,8 @@ import { progressFraction } from '@/lib/progress';
 import { colors, radii, type ColorName } from '@/theme';
 
 type ProgressBarProps = {
-  /** How much is done, e.g. 1.2 (litres) or 2 (meals). */
-  value: number;
+  /** How much is done, e.g. 1.2 (litres) or 2 (meals). null = not known (an empty bar, and no number for TalkBack). */
+  value: number | null;
   /** The goal, e.g. 2 (litres) or 3 (meals). */
   max: number;
   /** Fill colour, e.g. 'teal' for water. The empty part is always `track`. */
@@ -25,7 +25,7 @@ type ProgressBarProps = {
 
 export function ProgressBar({ value, max, color, accessibilityLabel }: ProgressBarProps) {
   // 0…1, safe for bad data (see lib/progress.ts).
-  const fraction = progressFraction(value, max);
+  const fraction = value === null ? 0 : progressFraction(value, max);
 
   return (
     <View
@@ -37,7 +37,8 @@ export function ProgressBar({ value, max, color, accessibilityLabel }: ProgressB
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       // Screen readers need whole numbers, so we report it as a percentage.
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}>
+      // Not known: no number at all (never a made-up 0%); the label says why.
+      accessibilityValue={value === null ? undefined : { min: 0, max: 100, now: Math.round(fraction * 100) }}>
       {/* The fill: its width is the fraction as a percentage, e.g. '60%'. */}
       <View style={[styles.fill, { width: `${fraction * 100}%`, backgroundColor: colors[color] }]} />
     </View>

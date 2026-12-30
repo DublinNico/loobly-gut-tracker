@@ -33,5 +33,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   // Small size (your choice, 2026-12-30), but ink, not muted, so it stays easy to read.
   text: { flex: 1, ...typeScale.small },
-  icon: { marginTop: 2 }, // lines the icon up with the first line of small text
+  icon: { marginTop: spacing.xxs }, // lines the icon up with the first line of small text
 });

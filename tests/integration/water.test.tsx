@@ -10,7 +10,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import { AccessibilityInfo } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/index';
-import { useTodayWater } from '@/lib/useTodayWater';
+import { useTodayWater } from '@/hooks/useTodayWater';
 import { SQL, waterInsertParams } from '@/db/queries';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
@@ -105,6 +105,12 @@ async function openToday() {
 }
 
 beforeEach(() => {
+  // A fixed local midday, so glasses added "hours ago" never cross midnight
+  // (only the clock is fake; timers stay real). The midnight test sets its own.
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'hrtime', 'performance'],
+  });
+  jest.setSystemTime(new Date(2026, 5, 15, 12, 0));
   mockState.db = createTestDb();
   jest.clearAllMocks();
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
@@ -370,6 +376,61 @@ describe('The + Water tick', () => {
     failing.restore();
     await act(() => result.current.add());
     expect(result.current.confirmKey).toBe(1);
+  });
+});
+
+describe('useTodayWater: saves, reads and removals together', () => {
+  it('TC-FR05-11 a reload while a glass is still saving waits for it (the glass never vanishes)', async () => {
+    const { result } = await renderHook(() => useTodayWater(mockState.db!.asExpo));
+    await act(() => result.current.load());
+    const writes = controlWrites('INSERT INTO water_log', 'hold');
+    let adding!: Promise<void>;
+    await act(async () => {
+      adding = result.current.add();
+    });
+    expect(result.current.ml).toBe(250);
+    let reload!: Promise<void>;
+    await act(async () => {
+      reload = result.current.load(); // e.g. Today comes back into view
+    });
+    writes.restore();
+    await writes.release();
+    await act(() => Promise.all([adding, reload]));
+    expect(result.current.ml).toBe(250); // not 0
+  });
+
+  it('TC-FR05-11 a failed read forgets the old total, so the next + reads the real one instead of adding to it', async () => {
+    addGlass('a', 1);
+    const { result } = await renderHook(() => useTodayWater(mockState.db!.asExpo));
+    await act(() => result.current.load());
+    expect(result.current.ml).toBe(250);
+    const reads = breakReads('FROM water_log');
+    await act(() => result.current.load());
+    expect(result.current.ml).toBeNull();
+    reads.restore();
+    await act(() => result.current.add());
+    expect(result.current.ml).toBe(500); // read from the database, not guessed
+  });
+
+  it('TC-FR05-11 + during a removal waits for it to finish before saving (never inside its transaction)', async () => {
+    addGlass('a', 1);
+    const { result } = await renderHook(() => useTodayWater(mockState.db!.asExpo));
+    await act(() => result.current.load());
+    const remove = controlWrites('UPDATE water_log SET deleted_at', 'hold');
+    let removing!: Promise<void>;
+    await act(async () => {
+      removing = result.current.removeLast();
+    });
+    let adding!: Promise<void>;
+    await act(async () => {
+      adding = result.current.add();
+    });
+    expect(rows()).toHaveLength(1); // the new glass waits for the removal
+    remove.restore();
+    await remove.release();
+    await act(() => Promise.all([removing, adding]));
+    expect(live()).toHaveLength(1); // 'a' removed, the new glass saved
+    expect(live()[0].id).not.toBe('a');
   });
 });
 

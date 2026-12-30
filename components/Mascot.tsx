@@ -43,7 +43,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 
-import { useReduceMotion } from '@/lib/motion';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme';
 
 export type MascotMood = 'happy' | 'waving' | 'cheering' | 'thinking' | 'onOlive';

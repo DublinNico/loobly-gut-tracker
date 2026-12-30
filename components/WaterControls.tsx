@@ -13,7 +13,7 @@
 // - Past 4 L, at each whole litre (4 L, 5 L…), + asks first: catches a run of
 //   taps by mistake. Not a limit: "Add a glass" adds it.
 // - No Undo toast: a wrong tap on + is fixed with −. The logic lives in
-//   lib/useTodayWater.ts; this file only draws.
+//   hooks/useTodayWater.ts; this file only draws.
 // =============================================================================
 
 import * as Haptics from 'expo-haptics';

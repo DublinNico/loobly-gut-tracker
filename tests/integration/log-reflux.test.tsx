@@ -308,7 +308,7 @@ describe('The chest-pain line (Scenario 4)', () => {
     expect(at('Anything help?')).toBeGreaterThan(-1);
     expect(at("isn't heartburn")).toBeGreaterThan(at('Anything help?')); // after the last question
     expect(at("isn't heartburn")).toBeLessThan(at('NO HEARTBURN')); // not in the footer
-    expect(screen.getAllByTestId('chest-pain-notice')).toHaveLength(1);
+    expect(screen.getAllByLabelText(CHEST_PAIN)).toHaveLength(1); // once, and TalkBack reads it
   });
 
   it('TC-FR03-04 ...while an edit is still loading', async () => {

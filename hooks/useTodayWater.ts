@@ -1,5 +1,5 @@
 // =============================================================================
-// lib/useTodayWater.ts: everything + Water does on Today, as one hook
+// hooks/useTodayWater.ts: everything + Water does on Today, as one hook
 // -----------------------------------------------------------------------------
 // Today's water total, + Water, − and "Remove all" (Stage 7, FR-05). The
 // Today screen only draws what this returns.
@@ -46,6 +46,8 @@ export function useTodayWater(db: SQLiteDatabase) {
   const pendingRef = useRef(new Set<Promise<string>>());
   // − and "Remove all" run one after another, never dropped (fast taps all count).
   const queueRef = useRef<Promise<void>>(Promise.resolve());
+  // The removal running right now (its transaction is open), or null. + waits for it.
+  const removingRef = useRef<Promise<void> | null>(null);
 
   /** Sets the total shown, and remembers which day it's for. */
   const show = useCallback((total: number | null, day: string | null) => {
@@ -60,6 +62,9 @@ export function useTodayWater(db: SQLiteDatabase) {
    * buttons working (the total is then "not known", never 0).
    */
   const load = useCallback(async () => {
+    // A glass still saving isn't in the database yet: wait for it, or the read
+    // would show the total without it.
+    await Promise.allSettled([...pendingRef.current]);
     for (;;) {
       const seen = editsRef.current;
       const range = dayRange(new Date());
@@ -69,6 +74,7 @@ export function useTodayWater(db: SQLiteDatabase) {
         show(total, range.day);
         setLoadFailed(false);
       } catch {
+        show(null, null); // forget the old total: never add to a stale number
         setLoadFailed(true);
       }
       return;
@@ -101,13 +107,20 @@ export function useTodayWater(db: SQLiteDatabase) {
       const total = change(GLASS_ML);
       AccessibilityInfo.announceForAccessibility(waterChangeText('added', GLASS_ML, total));
     }
-    const glass = insertWater(db);
+    // A removal's transaction may be open on the same connection: let it end
+    // first, so this glass can't be rolled back with it. The screen already
+    // shows the glass; only the save waits.
+    const glass = (removingRef.current ?? Promise.resolve()).then(() => insertWater(db));
     pendingRef.current.add(glass);
     try {
       await glass;
       // The tick and pulse say "saved", so they wait for the save (a few ms).
       setConfirmKey((n) => n + 1);
-      if (!known) await load();
+      // Not known before, or forgotten while saving (a failed read): read the real total.
+      if (!known || shownRef.current === null) {
+        pendingRef.current.delete(glass);
+        await load();
+      }
     } catch {
       if (known) change(-GLASS_ML);
       setError(WATER_ADD_FAILED);
@@ -122,7 +135,17 @@ export function useTodayWater(db: SQLiteDatabase) {
     try {
       await Promise.allSettled([...pendingRef.current]);
       const range = dayRange(new Date());
-      const removed = which === 'all' ? await removeAllWater(db, range) : await removeLastWater(db, range);
+      const removing = which === 'all' ? removeAllWater(db, range) : removeLastWater(db, range);
+      removingRef.current = removing.then(
+        () => undefined,
+        () => undefined,
+      );
+      let removed;
+      try {
+        removed = await removing;
+      } finally {
+        removingRef.current = null;
+      }
       editsRef.current += 1;
       // Read the real total instead of subtracting: an expo-sqlite transaction
       // isn't exclusive, so a reload that ran mid-removal may already have

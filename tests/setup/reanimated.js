@@ -32,7 +32,7 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-// lib/motion.ts also asks React Native when a screen opens. In tests it gives
+// hooks/useReduceMotion.ts also asks React Native when a screen opens. In tests it gives
 // the same answer as Reanimated's (mocked) reading above, so a test sets
 // Reduce Motion in one place only.
 const { AccessibilityInfo } = require('react-native');
