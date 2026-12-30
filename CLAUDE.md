@@ -39,6 +39,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 2. Give it only: the stage's goal and acceptance criteria, CLAUDE.md, and the uncommitted changes (new files included). Don't give it your reasoning or say the code works.
 3. It runs two separate checks: does the code do what the stage asked, and does it follow CLAUDE.md?
 4. It also looks for missing tests, needless code and anything that breaks existing screens, and checks the privacy, undo and safety-card rules wherever they apply.
+   It reads beyond the diff: the code that uses anything the change renamed, removed or changed the behaviour of (callers, screens, queries, tests), so a break in an untouched file is caught too.
 5. It tries to disprove each problem it finds and reports only those that hold up, each with file, line, severity and a concrete example of what goes wrong.
 6. Show me the findings and explain each in plain words, so I learn from it. Don't fix anything until I say "go".
 7. After fixes, rerun the tests and have the reviewer check only what changed.
