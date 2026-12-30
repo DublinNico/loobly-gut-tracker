@@ -19,6 +19,17 @@ Read this at the start of every session.
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
 
+## Before release
+
+One list for everything that must be done before the first Play Store build. Tick items off here; stage sections below only add new ones.
+
+- [ ] `app.json`: add `["expo-sqlite", { "useSQLCipher": true }]`. Without it a release build has no encryption and refuses to start ("This build has no database encryption…", `db/db.ts`). Security check, 2026-12-30.
+- [ ] `app.json`: set `android.allowBackup` to false, so Android never restores the database to a new phone without its key (`docs/support.md`, Known risks).
+- [ ] CLAUDE.md: add a per-user rate limit to the AI proxy rule (stats only, never raw logs, plus a cap on requests per user per day). Security check, 2026-12-30.
+- [ ] Support email set up, and added to `docs/support.md`.
+- [ ] Dependabot alerts cleared.
+- [ ] Accessibility Scanner and TalkBack checked on a development build.
+
 ## Stage 6 — Log heartburn or no heartburn (done 2026-12-29, FR-03 #7)
 
 - `app/log-reflux.tsx`: "Heartburn or reflux?", how bad (1–5 flames, pick one; the word shows beside "How bad?"), then *What did you feel?*, *When did it start?*, *Anything help?* chips (mustard). Pinned footer: hint, the chest-pain 112/999 line, NO HEARTBURN (outline), SAVE (solid).
