@@ -112,7 +112,7 @@ Confetti colours: terracotta #E07A4F, teal #5E9AA8, brick #B83A2E, berry #A24C70
 
 **Reduce Motion:** still.
 
-## 7. Quick-log confirm: tick pulse (+ Water, + Cigarette, + Vape)
+## 7. Quick-log confirm: tick pulse (+ Glass of water, + Cigarette, + Vape)
 
 | Time | Change | Easing |
 |---|---|---|

@@ -6,7 +6,7 @@
 //   [ (+)        ] [ (fork)     ] [ (flame)     ]
 //   [ Stool      ] [ Meal       ] [ Heartburn   ]
 //   [ (smile)              ] [ (drop)            ]   <- Mood (Stage 7b),
-//   [ Mood                 ] [ + Water   750 ml  ]      + Water (QuickLogButton)
+//   [ Mood                 ] [ + Glass of water   750 ml  ]      + Glass of water (QuickLogButton)
 //
 // - Solid in the log type's own colour (olive light = stool, terracotta = meal,
 //   mustard = heartburn, berry = mood, teal = water): the colour says what the
@@ -90,7 +90,7 @@ export function LogTile({ label, icon, variant, accessibilityLabel, onPress, sty
   );
 }
 
-/** The tile's face: shared with the + Water tile (QuickLogButton). */
+/** The tile's face: shared with the + Glass of water tile (QuickLogButton). */
 export function tileStyle(variant: ButtonVariant): ViewStyle {
   const v = buttonVariants[variant];
   return {

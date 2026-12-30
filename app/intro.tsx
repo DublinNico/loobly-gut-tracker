@@ -47,8 +47,11 @@ const out = Easing.out(Easing.cubic);
 export default function IntroScreen() {
   const db = useSQLiteContext();
   const reduceMotion = useReduceMotion();
-  // Reduce Motion starts (and stays) on screen 2.
+  // Reduce Motion starts (and stays) on screen 2. Turned on mid-intro, it moves
+  // to screen 2 for good (set during render, not in an effect): turning it off
+  // again never replays screen 1, and screen 2 stays still (IntroNameScreen).
   const [screen, setScreen] = useState<1 | 2>(reduceMotion ? 2 : 1);
+  if (reduceMotion && screen === 1) setScreen(2);
   const leftRef = useRef(false);
   const exitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [leaving, setLeaving] = useState(false);
@@ -59,13 +62,13 @@ export default function IntroScreen() {
   const pageFade = useSharedValue(0);
   // Unmounted (e.g. the app closed) while "seen" was saving: don't navigate.
   const unmountedRef = useRef(false);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    unmountedRef.current = false; // mounted again (Fast Refresh, StrictMode run cleanup, then this)
+    return () => {
       unmountedRef.current = true;
       clearTimeout(exitTimer.current);
-    },
-    [],
-  );
+    };
+  }, []);
   // Run the exit animation once leaving starts.
   useEffect(() => {
     if (!leaving) return;
@@ -123,7 +126,7 @@ export default function IntroScreen() {
       <StatusBar style={leaving ? 'dark' : 'light'} />
       <Animated.View style={contentStyle}>
         {/* Reduce Motion (even if turned on mid-intro): screen 2, still. */}
-      {screen === 1 && !reduceMotion ? (
+        {screen === 1 ? (
           <Mascot mood="onOlive" size={INTRO_GUS_SIZE} animation="intro" playKey={1} />
         ) : (
           <NameScreen still={reduceMotion} />

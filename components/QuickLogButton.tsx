@@ -1,12 +1,12 @@
 // =============================================================================
-// components/QuickLogButton.tsx: a one-tap log tile, e.g. "+ Water"
+// components/QuickLogButton.tsx: a one-tap log tile, e.g. "+ Glass of water"
 // -----------------------------------------------------------------------------
-// Quick logs (+ Water now; more later) save on one tap, with no form.
+// Quick logs (+ Glass of water now; more later) save on one tap, with no form.
 // CLAUDE.md Motion, "Confirm saves": the tile draws a tick and pulses once
 // (~300ms) with a haptic, never just a label swap.
 //
 //   [ (drop)               ]      [ (tick)               ]  <- right after a tap
-//   [ + Water              ]      [ + Water              ]
+//   [ + Glass of water              ]      [ + Glass of water              ]
 //   [ 750 ml today         ]      [ 1 L today            ]
 //
 // - Looks like the other Today tiles (LogTile): solid in its log type's
@@ -36,7 +36,7 @@ const PULSE_SCALE = 1.06;
 export const TICK_MS = 1200;
 
 type QuickLogButtonProps = {
-  /** Text on the tile, e.g. "+ Water". */
+  /** Text on the tile, e.g. "+ Glass of water". */
   label: string;
   /** The log type's colour (default teal, for water). */
   variant?: ButtonVariant;

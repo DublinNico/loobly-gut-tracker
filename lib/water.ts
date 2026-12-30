@@ -1,7 +1,7 @@
 // =============================================================================
-// lib/water.ts: pure logic for + Water (Stage 7, FR-05 #9)
+// lib/water.ts: pure logic for + Glass of water (Stage 7, FR-05 #9)
 // -----------------------------------------------------------------------------
-// One tap on + Water = one glass = one row in water_log (db/db.ts). The day's
+// One tap on + Glass of water = one glass = one row in water_log (db/db.ts). The day's
 // total is the SUM of today's live glasses, so − removes exactly one glass
 // and deleted rows never count. No React, no database here.
 // =============================================================================

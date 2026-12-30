@@ -1,10 +1,10 @@
 // =============================================================================
-// hooks/useTodayWater.ts: everything + Water does on Today, as one hook
+// hooks/useTodayWater.ts: everything + Glass of water does on Today, as one hook
 // -----------------------------------------------------------------------------
-// Today's water total, + Water, − and "Remove all" (Stage 7, FR-05). The
+// Today's water total, + Glass of water, − and "Remove all" (Stage 7, FR-05). The
 // Today screen only draws what this returns.
 //
-// - + Water (CLAUDE.md Motion, "Respond fast"): the total goes up on the tap,
+// - + Glass of water (CLAUDE.md Motion, "Respond fast"): the total goes up on the tap,
 //   THEN the glass is saved; a failed save takes it back off with an error.
 // - − takes off today's newest glass, any time; "Remove all" every glass of
 //   today (the screen asks first). This replaces the Undo toast for water:
@@ -62,10 +62,11 @@ export function useTodayWater(db: SQLiteDatabase) {
    * buttons working (the total is then "not known", never 0).
    */
   const load = useCallback(async () => {
-    // A glass still saving isn't in the database yet: wait for it, or the read
-    // would show the total without it.
-    await Promise.allSettled([...pendingRef.current]);
     for (;;) {
+      // A glass still saving isn't in the database yet: wait until none is
+      // (a + tapped while waiting joins the wait), then note the taps and start
+      // the read in the same step. A tap after that makes us read again.
+      while (pendingRef.current.size > 0) await Promise.allSettled([...pendingRef.current]);
       const seen = editsRef.current;
       const range = dayRange(new Date());
       try {
@@ -95,7 +96,7 @@ export function useTodayWater(db: SQLiteDatabase) {
   }
 
   /**
-   * + Water: one glass. With today's total known, it goes up at once, then
+   * + Glass of water: one glass. With today's total known, it goes up at once, then
    * saves (a failed save takes it back off). Not known (failed read, or a new
    * day): save first, then read the real total. Never guess.
    */
@@ -133,7 +134,9 @@ export function useTodayWater(db: SQLiteDatabase) {
   async function removeNow(which: 'last' | 'all') {
     setError(null);
     try {
-      await Promise.allSettled([...pendingRef.current]);
+      // Wait until no glass is saving (a + tapped while waiting joins the wait),
+      // then start the removal in the same step, so no glass can start inside it.
+      while (pendingRef.current.size > 0) await Promise.allSettled([...pendingRef.current]);
       const range = dayRange(new Date());
       const removing = which === 'all' ? removeAllWater(db, range) : removeLastWater(db, range);
       removingRef.current = removing.then(

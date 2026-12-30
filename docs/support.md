@@ -126,11 +126,11 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   4. If they describe chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: **call 112 or 999**. The heartburn screen always shows that line.
 - **Tier:** 1
 
-### "How do I log water?" / "I tapped + Water by mistake."
-- **Likely cause:** each tap on the **+ Water** tile on Today adds one 250 ml glass straight away (`app/(tabs)/index.tsx`). The total shows on the button. There's no Undo bar: the **−** on the tile fixes a wrong tap at any time today.
+### "How do I log water?" / "I tapped + Glass of water by mistake."
+- **Likely cause:** each tap on the **+ Glass of water** tile on Today adds one 250 ml glass straight away (`app/(tabs)/index.tsx`). The total shows on the button. There's no Undo bar: the **−** on the tile fixes a wrong tap at any time today.
 - **Fix:**
-  1. Tapped by mistake? Tap the round **−** on the + Water tile (top right): it removes the newest glass. Tap it again for each glass.
-  2. To start the day's water again, **press and hold** the + Water tile, then tap **Remove all** in the box that asks first. With TalkBack: the tile's actions menu has "Remove all water today". This can't be undone; they can add the glasses again with + Water.
+  1. Tapped by mistake? Tap the round **−** on the + Glass of water tile (top right): it removes the newest glass. Tap it again for each glass.
+  2. To start the day's water again, **press and hold** the + Glass of water tile, then tap **Remove all** in the box that asks first. With TalkBack: the tile's actions menu has "Remove all water today". This can't be undone; they can add the glasses again with + Glass of water.
   3. Glasses don't appear in **Today's log**; only the total does. That's by design.
   4. The glass size is fixed at 250 ml for now.
 - **Tier:** 1
@@ -138,7 +138,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ### "It says Couldn't add water / Couldn't load today's water."
 - **Likely cause:** writing or reading the phone's database failed for a moment. A failed add is taken back off the total, so the total stays correct.
 - **Fix:**
-  1. Tap **+ Water** again, or **Try again** under the message.
+  1. Tap **+ Glass of water** again, or **Try again** under the message.
   2. If it keeps failing, free up some space (**Settings → Storage**), then close Loobly fully and reopen it.
 - **Tier:** 1 (Tier 2 if it keeps happening after a restart)
 

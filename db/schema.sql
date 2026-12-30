@@ -112,7 +112,7 @@ CREATE TABLE reflux_tag (
 );
 
 -- ---------------------------------------------------------------------------
--- Water (Stage 7, FR-05). One row per glass tapped on + Water; the day's
+-- Water (Stage 7, FR-05). One row per glass tapped on + Glass of water; the day's
 -- total is SUM(amount_ml) of live rows. − and "Remove all" = soft delete.
 -- ---------------------------------------------------------------------------
 CREATE TABLE water_log (

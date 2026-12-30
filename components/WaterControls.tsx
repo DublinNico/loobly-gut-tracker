@@ -1,8 +1,8 @@
 // =============================================================================
-// components/WaterControls.tsx: the + Water tile with its − corner button
+// components/WaterControls.tsx: the + Glass of water tile with its − corner button
 // -----------------------------------------------------------------------------
 //   [ (drop)            ( − ) ]   <- − : only when there's water today
-//   [ + Water                 ]
+//   [ + Glass of water                 ]
 //   [ 750 ml today            ]
 //
 // - Tap the tile: one glass (250 ml), straight away (QuickLogButton).
@@ -70,7 +70,7 @@ export function WaterControls({
     <View style={[styles.group, style]}>
       <View>
         <QuickLogButton
-          label="+ Water"
+          label="+ Glass of water"
           detail={ml === null ? undefined : waterTodayText(ml)}
           accessibilityLabel={waterButtonLabel(ml)}
           onPress={() => (needsWaterCheck(ml) ? setConfirmMore(true) : onAdd())}
@@ -82,7 +82,7 @@ export function WaterControls({
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              onRemoveLast(); // like + Water: the tap doesn't wait for the save
+              onRemoveLast(); // like + Glass of water: the tap doesn't wait for the save
             }}
             accessibilityRole="button"
             accessibilityLabel={REMOVE_LAST_GLASS}

@@ -1,7 +1,7 @@
 // =============================================================================
 // components/TodayParts.tsx: the parts of the Today screen (wireframe Main.png)
 // -----------------------------------------------------------------------------
-//   StatsBar      (flame) –    (star) – XP    (drop) 1.2L     <- top bar
+//   StatsBar      (flame) –    (star) – XP    (drop) 1.2 L    <- top bar
 //   SpeechBubble  Gus says a full sentence about today
 //   DailyGoals    "Daily goals  2 of 4" with a bar per goal
 //   HabitChips    Cigarette · Vape · Drink                      <- placeholders
@@ -23,9 +23,9 @@ import { colors, radii, spacing, touchTarget, type ColorName } from '@/theme';
 
 // ---- Stats bar ---------------------------------------------------------------
 
-/** Today's water as the stats bar shows it, e.g. 1200 -> "1.2L", 250 -> "250 ml". */
+/** Today's water as the stats bar shows it, the same as the tile: 1200 -> "1.2 L", 250 -> "250 ml". */
 function statsWater(ml: number | null): string {
-  return ml === null ? '–' : formatWater(ml).replace(' L', 'L');
+  return ml === null ? '–' : formatWater(ml);
 }
 
 export function StatsBar({ waterMl }: { waterMl: number | null }) {
@@ -207,7 +207,9 @@ const styles = StyleSheet.create({
   goalsHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap' },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + spacing.xs },
   goalBody: { flex: 1, gap: spacing.xs },
-  goalText: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  // If the name and the number don't fit on one line (big font sizes), the
+  // number moves under the name instead of squashing it.
+  goalText: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.sm },
   goalLabel: { flexShrink: 1 },
   // Like the tiles: a minimum width, and wrap rather than squash.
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + spacing.xs },

@@ -97,7 +97,7 @@ describe('dailyGoals', () => {
     expect(rows.map((r) => [r.label, r.shown, r.done])).toEqual([
       ['Log a stool', '1/1', true],
       ['Log 3 meals', '2/3', false],
-      ['Drink 2L water', '1.2/2L', false],
+      ['Drink 2 L water', '1.2 L / 2 L', false],
       ['Mood check-in', '0/1', false],
     ]);
   });
@@ -125,11 +125,20 @@ describe('dailyGoals', () => {
     expect(rows.every((r) => r.shown === '–' && !r.done && r.value === null)).toBe(true);
   });
 
-  it('TC-FR13-01 water at or over the goal still counts and says the goal is reached', () => {
+  it('TC-FR13-01 water at or over the goal still counts (done), in the same short form', () => {
     const water = (ml: number) => dailyGoals({ stools: 0, meals: 0, waterMl: ml, checkIns: 0 })[2].shown;
-    expect(water(1750)).toBe('1.75/2L');
-    expect(water(2000)).toBe('2L · goal reached');
-    expect(water(14000)).toBe('14L · goal reached');
+    expect(water(1750)).toBe('1.75 L / 2 L');
+    expect(water(2000)).toBe('2 L / 2 L');
+    expect(water(2250)).toBe('2.25 L / 2 L'); // short: never squashes "Drink 2 L water"
+    expect(water(14000)).toBe('14 L / 2 L');
+  });
+
+  it('TC-FR13-01 water uses the same units as the tile: ml under a litre (one glass is "250 ml", not "0.25")', () => {
+    const water = (ml: number) => dailyGoals({ stools: 0, meals: 0, waterMl: ml, checkIns: 0 })[2].shown;
+    expect(water(0)).toBe('0 ml / 2 L');
+    expect(water(250)).toBe('250 ml / 2 L');
+    expect(water(999)).toBe('999 ml / 2 L');
+    expect(water(1000)).toBe('1 L / 2 L');
   });
 });
 

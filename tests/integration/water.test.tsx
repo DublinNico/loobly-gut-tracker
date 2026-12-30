@@ -1,5 +1,5 @@
 // =============================================================================
-// Integration test: + Water on Today (Stage 7, FR-05 #9)
+// Integration test: + Glass of water on Today (Stage 7, FR-05 #9)
 // -----------------------------------------------------------------------------
 // The real Today screen and real SQL on an in-memory SQLite. Navigation, the
 // database hook, ids and haptics are faked; writes to water_log can be held
@@ -36,7 +36,7 @@ type Row = { id: string; amount_ml: number; deleted_at: string | null };
 const rows = () => mockState.db!.raw.prepare('SELECT id, amount_ml, deleted_at FROM water_log ORDER BY rowid').all() as Row[];
 const live = () => rows().filter((r) => r.deleted_at === null);
 
-/** A glass straight into the database, `hoursAgo` before now (as + Water would have saved it). */
+/** A glass straight into the database, `hoursAgo` before now (as + Glass of water would have saved it). */
 function addGlass(id: string, hoursAgo = 0) {
   const at = new Date(Date.now() - hoursAgo * 3_600_000);
   mockState.db!.raw.prepare(SQL.insertWater).run(...waterInsertParams(id, 250, at));
@@ -124,7 +124,7 @@ const announced = () => jest.mocked(AccessibilityInfo.announceForAccessibility).
 const minus = () => screen.getByRole('button', { name: 'Remove the last glass of water' });
 
 // ---- Tests -------------------------------------------------------------------
-describe('+ Water (Scenario 1)', () => {
+describe('+ Glass of water (Scenario 1)', () => {
   it("TC-FR05-01 shows today's total from live glasses only (not undone ones, not yesterday's)", async () => {
     addGlass('a');
     addGlass('b');
@@ -134,6 +134,15 @@ describe('+ Water (Scenario 1)', () => {
     await openToday();
     expect(await screen.findByText('500 ml today')).toBeTruthy();
     expect(waterButton().props.accessibilityLabel).toBe('Add a glass of water, 500 ml today');
+  });
+
+  it('TC-FR05-01 water reads the same on the tile, the stats bar and Daily goals (one rule: ml under a litre, then "1.25 L")', async () => {
+    for (const id of ['a', 'b', 'c', 'd', 'e']) addGlass(id); // 1.25 L
+    await openToday();
+    expect(await screen.findByText('1.25 L today')).toBeTruthy(); // the tile
+    expect(screen.getByLabelText('Water today, 1.25 L')).toBeTruthy(); // the stats bar, with the space
+    expect(screen.getByText('1.25 L')).toBeTruthy();
+    expect(screen.getByLabelText('Drink 2 L water, 1.25 L / 2 L')).toBeTruthy(); // Daily goals
   });
 
   it('TC-FR05-01 a tap adds 250 ml on screen BEFORE the save finishes, then saves one glass', async () => {
@@ -169,7 +178,7 @@ describe('+ Water (Scenario 1)', () => {
     expect(rows()).toHaveLength(0);
   });
 
-  it("TC-FR05-05 if today's water can't be read, it says so with Try again, and + Water still works", async () => {
+  it("TC-FR05-05 if today's water can't be read, it says so with Try again, and + Glass of water still works", async () => {
     addGlass('a');
     breakReads('FROM water_log');
     await openToday();
@@ -365,7 +374,7 @@ describe('Removing water any time (− and Remove all)', () => {
   });
 });
 
-describe('The + Water tick', () => {
+describe('The + Glass of water tick', () => {
   it('TC-FR05-01 the tick (confirmKey) only follows a save that worked', async () => {
     const { result } = await renderHook(() => useTodayWater(mockState.db!.asExpo));
     await act(() => result.current.load());
@@ -431,6 +440,119 @@ describe('useTodayWater: saves, reads and removals together', () => {
     await act(() => Promise.all([removing, adding]));
     expect(live()).toHaveLength(1); // 'a' removed, the new glass saved
     expect(live()[0].id).not.toBe('a');
+  });
+
+  it('TC-FR05-11 + tapped while a reload is reading: the re-read waits for the glass (it never vanishes)', async () => {
+    const { result } = await renderHook(() => useTodayWater(mockState.db!.asExpo));
+    await act(() => result.current.load());
+    const reads = controlReads('FROM water_log', 'hold');
+    const writes = controlWrites('INSERT INTO water_log', 'hold');
+    let reload!: Promise<void>;
+    let adding!: Promise<void>;
+    await act(async () => {
+      reload = result.current.load(); // Today comes into view: reading...
+    });
+    await act(async () => {
+      adding = result.current.add(); // ...and + is tapped during the read
+    });
+    expect(result.current.ml).toBe(250);
+    reads.restore();
+    await reads.release(); // the first read (0) is out of date: read again
+    writes.restore();
+    await writes.release();
+    await act(() => Promise.all([reload, adding]));
+    expect(result.current.ml).toBe(250); // not 0
+  });
+
+  it('TC-FR05-11 a read fails while a glass is saving: after the save, the real total is read', async () => {
+    addGlass('a', 1);
+    const { result } = await renderHook(() => useTodayWater(mockState.db!.asExpo));
+    await act(() => result.current.load());
+    const reads = breakReads('FROM water_log');
+    const writes = controlWrites('INSERT INTO water_log', 'hold');
+    let loading!: Promise<void>;
+    let adding!: Promise<void>;
+    await act(async () => {
+      loading = result.current.load();
+      adding = result.current.add();
+    });
+    await act(() => loading);
+    expect(result.current.ml).toBeNull(); // the failed read forgot the total
+    reads.restore();
+    writes.restore();
+    await writes.release();
+    await act(() => adding);
+    expect(result.current.ml).toBe(500); // read from the database, not guessed
+  });
+
+  it('TC-FR05-11 + tapped while − waits for an earlier glass: the removal waits for it too (never runs while a glass saves)', async () => {
+    addGlass('a', 1);
+    const { result } = await renderHook(() => useTodayWater(mockState.db!.asExpo));
+    await act(() => result.current.load());
+    const db = mockState.db!.asExpo as unknown as { runAsync: (sql: string, params?: unknown[]) => Promise<unknown> };
+    const real = db.runAsync.bind(db);
+    const held: (() => void)[] = [];
+    const log: string[] = [];
+    db.runAsync = (sql, params) => {
+      if (sql.includes('UPDATE water_log SET deleted_at')) log.push('removal');
+      if (!sql.includes('INSERT INTO water_log')) return real(sql, params);
+      return new Promise((resolve, reject) =>
+        held.push(() =>
+          real(sql, params).then((r) => {
+            log.push('glass saved');
+            resolve(r);
+          }, reject),
+        ),
+      );
+    };
+    let g1!: Promise<void>;
+    let removing!: Promise<void>;
+    let g2!: Promise<void>;
+    await act(async () => {
+      g1 = result.current.add();
+    });
+    await act(async () => {
+      removing = result.current.removeLast(); // waits for the first glass
+    });
+    await act(async () => {
+      g2 = result.current.add(); // tapped while the removal waits
+    });
+    await act(async () => held.shift()!()); // the first glass saves
+    expect(log).toEqual(['glass saved']); // the removal hasn't started: the second glass is still saving
+    await act(async () => held.shift()!());
+    db.runAsync = real;
+    await act(() => Promise.all([g1, removing, g2]));
+    expect(log).toEqual(['glass saved', 'glass saved', 'removal']);
+    expect(live()).toHaveLength(2); // 3 glasses, one removed
+  });
+
+  it('TC-FR05-11 + tapped while a reload waits for an earlier glass: the reload waits for both', async () => {
+    const { result } = await renderHook(() => useTodayWater(mockState.db!.asExpo));
+    await act(() => result.current.load());
+    const db = mockState.db!.asExpo as unknown as { runAsync: (sql: string, params?: unknown[]) => Promise<unknown> };
+    const real = db.runAsync.bind(db);
+    const held: (() => void)[] = [];
+    db.runAsync = (sql, params) =>
+      sql.includes('INSERT INTO water_log')
+        ? new Promise((resolve, reject) => held.push(() => real(sql, params).then(resolve, reject)))
+        : real(sql, params);
+    let a!: Promise<void>;
+    let reload!: Promise<void>;
+    let b!: Promise<void>;
+    await act(async () => {
+      a = result.current.add(); // glass A saving
+    });
+    await act(async () => {
+      reload = result.current.load(); // waits for A
+    });
+    await act(async () => {
+      b = result.current.add(); // glass B tapped while the reload waits
+    });
+    await act(async () => held.shift()!()); // only A saves
+    await act(async () => held.shift()!()); // then B
+    db.runAsync = real;
+    await act(() => Promise.all([a, reload, b]));
+    expect(result.current.ml).toBe(500); // both glasses, never 250
   });
 });
 

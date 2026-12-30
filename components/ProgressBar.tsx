@@ -1,7 +1,7 @@
 // =============================================================================
 // components/ProgressBar.tsx — a coloured bar showing progress towards a goal
 // -----------------------------------------------------------------------------
-// Example: "Drink 2L water" at 1.2 litres -> a teal bar 60% full.
+// Example: "Drink 2 L water" at 1.2 litres -> a teal bar 60% full.
 //
 // The maths (how full?) lives in lib/progress.ts so it can be unit tested
 // without rendering anything. This file only draws the result.

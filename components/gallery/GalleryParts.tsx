@@ -27,30 +27,29 @@ export function GallerySection({ title, children }: { title: string; children: R
 }
 
 type GalleryGoalProps = {
-  /** e.g. "Drink 2L water" */
+  /** e.g. "Drink 2 L water" */
   label: string;
   /** How much is done, e.g. 1.2 */
   value: number;
   /** The goal, e.g. 2 */
   max: number;
-  /** Shown after the numbers, e.g. "L" -> "1.2/2L". Empty string for none. */
-  unit: string;
+  /** What the row shows on the right; default "value/max", e.g. "2/3". Water passes "1.2 L / 2 L" (as Today). */
+  shown?: string;
   /** Bar colour. */
   color: ColorName;
 };
 
 /** One goal row: label + "value/max" on top, progress bar underneath. */
-export function GalleryGoal({ label, value, max, unit, color }: GalleryGoalProps) {
+export function GalleryGoal({ label, value, max, shown = `${value}/${max}`, color }: GalleryGoalProps) {
   return (
     <View style={styles.goal}>
       <View style={styles.goalTop}>
         <AppText weight="extraBold">{label}</AppText>
         <AppText weight="extraBold" color="muted">
-          {value}/{max}
-          {unit}
+          {shown}
         </AppText>
       </View>
-      <ProgressBar value={value} max={max} color={color} accessibilityLabel={`${label}, ${value} of ${max}${unit}`} />
+      <ProgressBar value={value} max={max} color={color} accessibilityLabel={`${label}, ${shown}`} />
     </View>
   );
 }
@@ -59,5 +58,6 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   sectionTitle: { ...typeScale.title },
   goal: { gap: spacing.xs },
-  goalTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  // Like Today's goal rows: at big font sizes the numbers move under the label instead of squashing it.
+  goalTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.sm },
 });

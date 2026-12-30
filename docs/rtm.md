@@ -140,19 +140,19 @@ Undo, Edit and Delete for heartburn are covered by TC-FR06-01/03/04 in `tests/in
 
 | Scenario | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
-| 1. + Water adds 250 ml and the total updates straight away: on screen before the save ends, then one row per glass (each tap its own glass); Today shows today's live glasses only (not undone, not yesterday) | TC-FR05-01 | Automated | `db/__tests__/water.test.ts`, `tests/integration/water.test.tsx` | ✅ CI |
+| 1. + Glass of water adds 250 ml and the total updates straight away: on screen before the save ends, then one row per glass (each tap its own glass); Today shows today's live glasses only (not undone, not yesterday) | TC-FR05-01 | Automated | `db/__tests__/water.test.ts`, `tests/integration/water.test.tsx` | ✅ CI |
 | Migration v6 adds `water_log` and keeps every stool, meal and heartburn log; a glass holds 1–2000 ml (BVA: 0, 1, 2000, 2001) | TC-FR05-02 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
 | The day's total is the SUM of live glasses on the local day (Dublin summer midnight edges; undone glasses never count; 0 when none) | TC-FR05-03 | Automated | `db/__tests__/water.test.ts` | ✅ CI |
 | No Undo toast for water (− replaces it, any time): + and − never show one | TC-FR05-04 | Automated | `tests/integration/water.test.tsx` | ✅ CI |
-| A failed save takes the glass back off and says "Couldn't add water. Please try again."; a failed read says "Couldn't load today's water." with Try again, and + Water still works | TC-FR05-05 | Automated | `tests/integration/water.test.tsx` | ✅ CI |
+| A failed save takes the glass back off and says "Couldn't add water. Please try again."; a failed read says "Couldn't load today's water." with Try again, and + Glass of water still works | TC-FR05-05 | Automated | `tests/integration/water.test.tsx` | ✅ CI |
 | How amounts read: ml under a litre, litres from 1000 (BVA: 999, 1000); tile, TalkBack and confirm-box text | TC-FR05-06 | Automated | `lib/__tests__/water.test.ts` | ✅ CI |
 | Confirm saves (Motion): haptic on the tap; tick and one pulse when the tap counts; Reduce Motion keeps the tick, no pulse | TC-FR05-07 | Automated | `components/__tests__/QuickLogButton.test.tsx` | ✅ CI |
 | Removing water any time: − on the tile takes off today's newest glass (hidden at 0 ml), again and again; a long press on the tile (or TalkBack's "Remove all water today" action) asks first, then takes off every glass of today (never other days); + then − straight away removes that glass; TalkBack hears each change and the new total; a failed removal changes nothing and says so; soft delete only | TC-FR05-09 | Automated | `db/__tests__/water.test.ts`, `tests/integration/water.test.tsx` | ✅ CI |
-| Water is a goal, not a limit: past 4 L, at each whole litre (BVA 3750/4000/4250/5000), + asks "Add another glass?" first ("No, that's all" adds nothing); the goal row says "2.5L · goal reached" | TC-FR05-10 | Automated | `lib/__tests__/water.test.ts`, `lib/__tests__/today.test.ts`, `tests/integration/water.test.tsx` | ✅ CI |
-| Never a made-up total: if today's total isn't known (failed read) + saves first, then reads it; after midnight the total is re-read for the new day; a read that started before a tap is thrown away and read again; fast − taps are queued, none dropped; − shows the real total after removing (a reload mid-removal can't count a glass twice); the tick only follows a save that worked (TC-FR05-01) | TC-FR05-11 | Automated | `tests/integration/water.test.tsx` | ✅ CI |
+| Water is a goal, not a limit: past 4 L, at each whole litre (BVA 3750/4000/4250/5000), + asks "Add another glass?" first ("No, that's all" adds nothing); past 2 L the goal row stays short ("2.25 L / 2 L") and is done; water reads the same everywhere (ml under a litre: "250 ml / 2 L", never "0.25") | TC-FR05-10 | Automated | `lib/__tests__/water.test.ts`, `lib/__tests__/today.test.ts`, `tests/integration/water.test.tsx` | ✅ CI |
+| Never a made-up total: if today's total isn't known (failed read) + saves first, then reads it; after midnight the total is re-read for the new day; a read that started before a tap is thrown away and read again, after that glass has saved; a failed read forgets the total, and the next save reads the real one; a removal never runs while a glass is saving, and a read never starts while one is; fast − taps are queued, none dropped; − shows the real total after removing (a reload mid-removal can't count a glass twice); the tick only follows a save that worked (TC-FR05-01) | TC-FR05-11 | Automated | `tests/integration/water.test.tsx` | ✅ CI |
 | On the phone: three taps = 750 ml with tick and buzz each time; − → 500 ml; long press → Remove all asks, then 0 ml; no Undo bar; Today shows the wireframe's coloured tiles; total right after leaving Today and coming back; fits at 360×780 and with a big font | TC-FR05-08 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
 
-The "Drink 2L water" goal bar shows in Daily goals (TC-FR13-01). Glasses aren't listed in Today's timeline (the total is on the tile and in the stats bar); − and the long press replace an Undo toast.
+The "Drink 2 L water" goal bar shows in Daily goals (TC-FR13-01). Glasses aren't listed in Today's timeline (the total is on the tile and in the stats bar); − and the long press replace an Undo toast.
 
 ---
 
@@ -167,7 +167,7 @@ The "Drink 2L water" goal bar shows in Daily goals (TC-FR13-01). Glasses aren't 
 | Delete from the Today timeline: "Delete this entry?" → Keep it changes nothing; Delete soft-deletes (row kept) and the entry leaves the list | TC-FR06-04 | Automated | `tests/integration/today.test.tsx` | ✅ CI |
 | 2. On the phone: log, edit to Type 6, delete; the Database card count follows | TC-FR06-05 | Manual | Phone (Today, then Gallery) | ✅ 2026-12-26 |
 
-Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-second Undo toast comes with the first quick log (+ Water).
+Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-second Undo toast comes with the first quick log (+ Glass of water).
 
 ## FR-17 — Red-flag GP cards (#21, in progress)
 
@@ -197,7 +197,7 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 
 | Today layout | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
-| Today follows the wireframe: stats bar (streak and XP are placeholders showing "–"; water is real), Gus in a speech bubble, Daily goals (stool incl. "nothing passed", 3 meals, 2L water, mood) counted only from the user's logs, with "–" when a count failed to load (BVA at each target); placeholder Mood tile and Cigarette / Vape / Drink chips are dimmed, not tappable, and read "not built yet" | TC-FR13-01 | Automated | `lib/__tests__/today.test.ts`, `tests/integration/today.test.tsx`, `tests/integration/log-meal.test.tsx` | ✅ CI |
+| Today follows the wireframe: stats bar (streak and XP are placeholders showing "–"; water is real), Gus in a speech bubble, Daily goals (stool incl. "nothing passed", 3 meals, 2 L water, mood) counted only from the user's logs, with "–" when a count failed to load (BVA at each target); placeholder Mood tile and Cigarette / Vape / Drink chips are dimmed, not tappable, and read "not built yet" | TC-FR13-01 | Automated | `lib/__tests__/today.test.ts`, `tests/integration/today.test.tsx`, `tests/integration/log-meal.test.tsx` | ✅ CI |
 
 ---
 
@@ -207,8 +207,8 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 |---|---|---|---|---|
 | "Intro seen" is remembered in `user_profile` (migration v7, one row, id = 1); a new install hasn't seen it; marking twice keeps the first time; upgrading from v6 keeps every log | TC-FR26-01 | Automated | `db/__tests__/profile.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
 | 1. First launch: screen 1 (Gus drops in from 160 up, squash, light buzz at 440ms, waves twice), screen 2 (Gus shrinks up, "Loobly" pops in, "Get to know your gut"), then a 0.4s hand-over (content fades out, olive fades to the page colour, Today fades in), then Today (onboarding later), and never again | TC-FR26-02 | Automated | `tests/integration/intro.test.tsx` (incl. screen 2's Gus starting at screen 1's size and spot), `components/__tests__/Mascot.test.tsx` | ✅ CI |
-| 3. A tap anywhere skips on, once only; if saving "seen" fails it still goes on | TC-FR26-03 | Automated | `tests/integration/intro.test.tsx` | ✅ CI |
-| 4. Reduce Motion: screen 2 still for 1s, then the fade-only hand-over (BVA: 1399 / 1400 ms) | TC-FR26-04 | Automated | `tests/integration/intro.test.tsx` | ✅ CI |
+| 3. A tap anywhere skips on, once only; if saving "seen" fails it still goes on; it always ends on Today (top of the page), also from the dev gallery and after React re-runs the screen | TC-FR26-03 | Automated | `tests/integration/intro.test.tsx` | ✅ CI |
+| 4. Reduce Motion: screen 2 still for 1s, then the fade-only hand-over (BVA: 1399 / 1400 ms); turned on mid-intro it goes still, and a still screen stays still if it's turned off | TC-FR26-04 | Automated | `tests/integration/intro.test.tsx` | ✅ CI |
 | Launch check: not seen shows the intro, seen goes straight to the app, a failed check goes straight to the app | TC-FR26-05 | Automated | `lib/__tests__/launch.test.ts` | ✅ CI |
 | On the phone: fresh install (or cleared app data) shows the intro once; the next launch goes straight to Today; no sound | TC-FR26-07 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
 | 2 and 5. Native splash (Gus on olive) and no white flash: needs `app.json` splash settings and a development build (Expo Go shows its own splash) | TC-FR26-06 | Manual | Development build | ⏳ later (first development build) |

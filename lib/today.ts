@@ -5,6 +5,7 @@ import { localDay, MAX_UTC_OFFSET_MIN, MIN_UTC_OFFSET_MIN, offsetMinutesAt } fro
 import { MEAL_TYPE_LABEL, mealTagLabel, type MealTag, type MealType } from '@/lib/meal';
 import { refluxTagLabel, severityText, type RefluxTag, type Severity } from '@/lib/reflux';
 import { SYMPTOM_LABEL, type BristolType, type StoolSymptoms } from '@/lib/stool';
+import { formatWater } from '@/lib/water';
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -99,7 +100,7 @@ export type GoalRow = {
   label: string;
   value: number | null;
   max: number;
-  /** What the row shows on the right, e.g. "2/3" or "1.2/2L". */
+  /** What the row shows on the right, e.g. "2/3" or "1.2 L / 2 L". */
   shown: string;
   done: boolean;
   /** The goal can't be logged yet (a PLACEHOLDER): "–", and TalkBack says "not built yet". */
@@ -108,11 +109,6 @@ export type GoalRow = {
 
 export const MEALS_GOAL = 3;
 export const WATER_GOAL_ML = 2000;
-
-/** Litres with up to 2 decimals and no trailing zeros, e.g. 1200 -> "1.2". */
-function litres(ml: number): string {
-  return String(Number((ml / 1000).toFixed(2)));
-}
 
 /**
  * Today's goals from what was counted. Pass null for anything that failed to
@@ -137,9 +133,12 @@ export function dailyGoals(counts: {
   return [
     row('stool', 'Log a stool', counts.stools, 1, (v) => `${v}/1`),
     row('meals', `Log ${MEALS_GOAL} meals`, counts.meals, MEALS_GOAL, (v) => `${v}/${MEALS_GOAL}`),
-    // Over the goal still counts (a goal, not a limit): "2.5L · goal reached".
-    row('water', `Drink ${litres(WATER_GOAL_ML)}L water`, counts.waterMl, WATER_GOAL_ML, (v) =>
-      v >= WATER_GOAL_ML ? `${litres(v)}L · goal reached` : `${litres(v)}/${litres(WATER_GOAL_ML)}L`,
+    // Same units as the + Glass of water tile (formatWater): "250 ml / 2 L".
+    // Over the goal still counts (a goal, not a limit): "2.25 L / 2 L", done,
+    // like "2/1" for stools. The tick and full bar say it's done; no extra
+    // words, so the row's text stays short enough not to squash the label.
+    row('water', `Drink ${formatWater(WATER_GOAL_ML)} water`, counts.waterMl, WATER_GOAL_ML, (v) =>
+      `${formatWater(v)} / ${formatWater(WATER_GOAL_ML)}`,
     ),
     counts.checkIns === 'notBuilt'
       ? { ...row('mood', 'Mood check-in', null, 1, String), notBuilt: true }

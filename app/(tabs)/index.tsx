@@ -4,11 +4,11 @@
 // -----------------------------------------------------------------------------
 // Layout, top to bottom, as in the wireframe (Main.png). All inside the
 // ScrollView; the tab bar stays pinned:
-//   (flame) –   (star) – XP   (drop) 1.2L    <- stats bar
+//   (flame) –   (star) – XP   (drop) 1.2 L   <- stats bar
 //   Gus  [ a full sentence about today ]     <- speech bubble
-//   Daily goals  2 of 4                      <- stool, 3 meals, 2L water, mood
+//   Daily goals  2 of 4                      <- stool, 3 meals, 2 L water, mood
 //   [ Stool ] [ Meal ] [ Heartburn ]         <- coloured log tiles
-//   [ Mood        ] [ + Water   (−) ]        <- + Water: one tap = 250 ml
+//   [ Mood        ] [ + Glass of water   (−) ]        <- + Glass of water: one tap = 250 ml
 //   [ Cigarette ] [ Vape ] [ Drink ]         <- habit chips
 //   Today's log                              <- timeline: Edit / Delete
 //
@@ -25,7 +25,7 @@
 // (useFocusEffect), so an entry logged, edited or undone elsewhere shows
 // straight away.
 //
-// Water (Stage 7): the + Water tile, its − (newest glass) and a long press
+// Water (Stage 7): the + Glass of water tile, its − (newest glass) and a long press
 // for "Remove all water today" (asks first). No Undo toast: − fixes a wrong
 // tap any time. Logic in hooks/useTodayWater.ts, drawing in
 // components/WaterControls.tsx. Glasses aren't listed in the timeline (8 rows
@@ -82,7 +82,7 @@ export default function TodayScreen() {
   // Instant guard against a double tap (state only updates on the next render).
   const deletingRef = useRef(false);
 
-  // ---- Water (Stage 7): + Water, − and Remove all (hooks/useTodayWater.ts) ----
+  // ---- Water (Stage 7): + Glass of water, − and Remove all (hooks/useTodayWater.ts) ----
   const water = useTodayWater(db);
   const loadWater = water.load;
 

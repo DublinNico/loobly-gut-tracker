@@ -52,8 +52,24 @@ export function NameScreen({ still }: { still: boolean }) {
   const tagY = useSharedValue(still ? 0 : 8);
   const tagFade = useSharedValue(still ? 1 : 0);
 
+  // Been still at any point (opened still, or Reduce Motion turned on since):
+  // it stays still, even if the setting goes off again. Set during render
+  // (not in an effect), so the effect below already sees it.
+  const [wentStill, setWentStill] = useState(still);
+  if (still && !wentStill) setWentStill(true);
   useEffect(() => {
-    if (still || startY === null) return;
+    if (still) {
+      // Reduce Motion on (from the start, or turned on now): everything in its
+      // place at once. Setting a value also stops any animation running.
+      gusY.value = 0;
+      gusScale.value = 1;
+      nameScale.value = 1;
+      nameFade.value = 1;
+      tagY.value = 0;
+      tagFade.value = 1;
+      return;
+    }
+    if (wentStill || startY === null) return;
     gusY.value = startY;
     gusY.value = withTiming(0, { duration: 600, easing: pop });
     gusScale.value = withTiming(1, { duration: 600, easing: pop });
@@ -61,7 +77,7 @@ export function NameScreen({ still }: { still: boolean }) {
     nameFade.value = withDelay(250, withTiming(1, { duration: 550, easing: out }));
     tagY.value = withDelay(600, withTiming(0, { duration: 400, easing: out }));
     tagFade.value = withDelay(600, withTiming(1, { duration: 400, easing: out }));
-  }, [still, startY, gusY, gusScale, nameScale, nameFade, tagY, tagFade]);
+  }, [still, wentStill, startY, gusY, gusScale, nameScale, nameFade, tagY, tagFade]);
 
   const gusStyle = useAnimatedStyle(() => ({ transform: [{ translateY: gusY.value }, { scale: gusScale.value }] }));
   const nameStyle = useAnimatedStyle(() => ({ opacity: nameFade.value, transform: [{ scale: nameScale.value }] }));

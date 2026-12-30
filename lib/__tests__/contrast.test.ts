@@ -77,7 +77,7 @@ const textPairs: [text: ColorName, background: ColorName][] = [
   ['tealShadow', 'card'],
   ['oliveShadow', 'bg'],
   ['brickText', 'bg'],
-  // Stage 7: the − on the + Water tile (Today's tiles use the button pairs above),
+  // Stage 7: the − on the + Glass of water tile (Today's tiles use the button pairs above),
   // and the stats bar numbers on the page background.
   ['white', 'tealShadow'],
   ['terracottaText', 'bg'],
