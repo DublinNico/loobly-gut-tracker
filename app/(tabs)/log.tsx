@@ -1,8 +1,8 @@
 // =============================================================================
 // app/(tabs)/log.tsx: the Log tab
 // -----------------------------------------------------------------------------
-// One button per log type that exists. Heartburn, check-in and drinks join
-// here in their own stages (no disabled "coming soon" clutter).
+// One button per log type that exists. Drinks join here in
+// their own stage (no disabled "coming soon" clutter).
 // LOG A STOOL is the one solid button; the others are outline (CLAUDE.md).
 // =============================================================================
 
@@ -26,6 +26,8 @@ export default function LogScreen() {
         {/* push opens the modal registered in app/_layout.tsx. */}
         <ChunkyButton label="Log a stool" size="lg" onPress={() => router.push('/log-stool')} />
         <ChunkyButton label="Log a meal" variant="outline" size="lg" onPress={() => router.push('/log-meal')} />
+        <ChunkyButton label="Log heartburn" variant="outline" size="lg" onPress={() => router.push('/log-reflux')} />
+        <ChunkyButton label="Mood check-in" variant="outline" size="lg" onPress={() => router.push('/check-in')} />
       </ScrollView>
     </SafeAreaView>
   );

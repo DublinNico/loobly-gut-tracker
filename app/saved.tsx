@@ -1,5 +1,5 @@
 // =============================================================================
-// app/saved.tsx: the Saved screen, shown after every stool, meal or heartburn log
+// app/saved.tsx: the Saved screen, shown after every new log or check-in
 // -----------------------------------------------------------------------------
 // Layout (Loobly Wireframes, Saved artboard, Stage 3 version):
 //   Gus (cheering, or calm after a red flag) · heading · Gus's message
@@ -16,7 +16,7 @@
 //   redFlag=1  Log stool sets this when Blood or Black was ticked (and Log
 //     heartburn for Trouble swallowing or Vomiting), so the GP card shows
 //     even if reading the entry back fails (PR #42 review).
-//   kind=meal | reflux  Log meal / Log heartburn set this; without it the
+//   kind=meal | reflux | checkin  The other log screens set this; without it the
 //     entry is a stool. Undo then reopens that log screen.
 // =============================================================================
 
@@ -33,8 +33,18 @@ import { ChunkyButton } from '@/components/ChunkyButton';
 import { Confetti } from '@/components/Confetti';
 import { GpCard } from '@/components/GpCard';
 import { Mascot } from '@/components/Mascot';
-import { getLiveMeal, getLiveReflux, getLiveStool, softDeleteMeal, softDeleteReflux, softDeleteStool } from '@/db/db';
-import type { SavedMeal, SavedReflux, SavedStool } from '@/db/queries';
+import {
+  getLiveCheckIn,
+  getLiveMeal,
+  getLiveReflux,
+  getLiveStool,
+  softDeleteCheckIn,
+  softDeleteMeal,
+  softDeleteReflux,
+  softDeleteStool,
+} from '@/db/db';
+import type { SavedCheckIn, SavedMeal, SavedReflux, SavedStool } from '@/db/queries';
+import { checkInSavedCopy, cheersFor } from '@/lib/checkIn';
 import { mealSavedCopy } from '@/lib/meal';
 import { oneParam } from '@/lib/params';
 import { hasRefluxRedFlag, REFLUX_GP_MESSAGE, REFLUX_GP_TITLE, refluxSavedCopy } from '@/lib/reflux';
@@ -48,7 +58,7 @@ export default function SavedScreen() {
   // Redirect is a component that navigates as soon as it renders.
   if (!id) return <Redirect href="/" />;
   const kindParam = oneParam(params.kind);
-  const kind: EntryKind = kindParam === 'meal' || kindParam === 'reflux' ? kindParam : 'stool';
+  const kind: EntryKind = kindParam === 'meal' || kindParam === 'reflux' || kindParam === 'checkin' ? kindParam : 'stool';
   return <SavedContent id={id} kind={kind} redFlagFromLog={oneParam(params.redFlag) === '1'} />;
 }
 
@@ -57,16 +67,30 @@ export default function SavedScreen() {
  * means we DON'T KNOW the symptoms, which is not the same as "no red flag".
  * (A union type: `load.entry` only exists when status is 'loaded'.)
  */
-type EntryKind = 'stool' | 'meal' | 'reflux';
+type EntryKind = 'stool' | 'meal' | 'reflux' | 'checkin';
 
 /** Where Undo sends you back to, per kind. */
-const LOG_SCREEN: Record<EntryKind, '/log-stool' | '/log-meal' | '/log-reflux'> = { stool: '/log-stool', meal: '/log-meal', reflux: '/log-reflux' };
+const LOG_SCREEN = {
+  stool: '/log-stool',
+  meal: '/log-meal',
+  reflux: '/log-reflux',
+  checkin: '/check-in',
+} as const satisfies Record<EntryKind, string>;
+
+/** How Undo hides an entry, per kind (soft delete). */
+const SOFT_DELETE = {
+  stool: softDeleteStool,
+  meal: softDeleteMeal,
+  reflux: softDeleteReflux,
+  checkin: softDeleteCheckIn,
+} as const satisfies Record<EntryKind, unknown>;
 
 type LoadState =
   | { status: 'loading' }
   | { status: 'loaded'; entry: SavedStool }
   | { status: 'loadedMeal'; meal: SavedMeal }
   | { status: 'loadedReflux'; reflux: SavedReflux }
+  | { status: 'loadedCheckIn'; checkIn: SavedCheckIn }
   | { status: 'missing' } // unknown id, or already undone
   | { status: 'failed' };
 
@@ -98,7 +122,11 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
         ? getLiveMeal(db, id).then((meal) => (meal ? { status: 'loadedMeal', meal } : { status: 'missing' }))
         : kind === 'reflux'
           ? getLiveReflux(db, id).then((reflux) => (reflux ? { status: 'loadedReflux', reflux } : { status: 'missing' }))
-          : getLiveStool(db, id).then((entry) => (entry ? { status: 'loaded', entry } : { status: 'missing' }));
+          : kind === 'checkin'
+            ? getLiveCheckIn(db, id).then((checkIn) =>
+                checkIn ? { status: 'loadedCheckIn', checkIn } : { status: 'missing' },
+              )
+            : getLiveStool(db, id).then((entry) => (entry ? { status: 'loaded', entry } : { status: 'missing' }));
     read
       .then((state) => {
         if (!cancelled) setLoad(state);
@@ -129,7 +157,7 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
     setError(null);
     try {
       // Sets deleted_at; the row is kept.
-      await (kind === 'meal' ? softDeleteMeal(db, id) : kind === 'reflux' ? softDeleteReflux(db, id) : softDeleteStool(db, id));
+      await SOFT_DELETE[kind](db, id);
       // Let this screen go now, so the hand-over to the form isn't blocked.
       setHandedOff(true);
       disablePrevention();
@@ -144,6 +172,7 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
   const entry = load.status === 'loaded' ? load.entry : null;
   const meal = load.status === 'loadedMeal' ? load.meal : null;
   const reflux = load.status === 'loadedReflux' ? load.reflux : null;
+  const checkIn = load.status === 'loadedCheckIn' ? load.checkIn : null;
   // The card shows if EITHER source says red flag, so a failed read can't hide it.
   const redFlag =
     redFlagFromLog ||
@@ -153,12 +182,20 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
     ? mealSavedCopy(meal.mealType)
     : reflux
       ? refluxSavedCopy(reflux.severity, redFlag)
-      : entry
-        ? savedCopy(entry, redFlag)
-        : { heading: redFlag ? 'Logged.' : 'Saved.', message: '' };
+      : checkIn
+        ? checkInSavedCopy(checkIn.mood)
+        : entry
+          ? savedCopy(entry, redFlag)
+          : { heading: redFlag ? 'Logged.' : 'Saved.', message: '' };
   // Gus only cheers when we KNOW there's no red flag (entry read, none ticked),
   // and never for a heartburn episode: only for "No heartburn".
-  const cheer = (entry !== null || meal !== null || (reflux !== null && reflux.severity === 0)) && !redFlag;
+  // After a check-in he cheers for Okay or better, and stays calm on a bad day.
+  const cheer =
+    (entry !== null ||
+      meal !== null ||
+      (reflux !== null && reflux.severity === 0) ||
+      (checkIn !== null && cheersFor(checkIn.mood))) &&
+    !redFlag;
   // The cheer's success buzz, once (docs/animations.md 5). Also with Reduce
   // Motion: haptics have their own setting. Never with a red flag.
   useEffect(() => {

@@ -1,5 +1,6 @@
 // Pure logic for the Today screen (Stage 4): which entries belong to "today",
 // and how a timeline row reads. No React, no database.
+import { MOOD_LABEL, sleepText, type CheckInForm, type Mood } from '@/lib/checkIn';
 import { bristolInfo, ZONE_LABEL } from '@/lib/bristol';
 import { localDay, MAX_UTC_OFFSET_MIN, MIN_UTC_OFFSET_MIN, offsetMinutesAt } from '@/lib/localDay';
 import { MEAL_TYPE_LABEL, mealTagShortLabel, type MealTag, type MealType } from '@/lib/meal';
@@ -78,14 +79,25 @@ export function refluxEntryText(entry: { severity: Severity; tags: readonly Refl
   };
 }
 
+/** The words for a check-in: "Mood: Good"; only the answered questions as the detail. O(1). */
+export function checkInEntryText(entry: CheckInForm & { mood: Mood }): EntryText {
+  const parts: string[] = [];
+  if (entry.stress !== null) parts.push(`Stress ${entry.stress} of 5`);
+  if (entry.sleepHours !== null) parts.push(`Slept ${sleepText(entry.sleepHours)}`);
+  if (entry.movement !== null) {
+    parts.push({ none: 'No walk or workout', walk: 'Walk', workout: 'Workout' }[entry.movement]);
+  }
+  return { title: `Mood: ${MOOD_LABEL[entry.mood]}`, detail: parts.length > 0 ? parts.join(' · ') : null };
+}
+
 /**
  * Gus's line on Today: a full sentence from the user's own logs only.
- * `count` = timeline entries (stools, meals, heartburn); `waterMl` = today's
+ * `count` = timeline entries (stools, meals, heartburn, check-in); `waterMl` = today's
  * water, which isn't in the timeline but still means something was logged.
  */
 export function todayGreeting(count: number, waterMl = 0): string {
-  if (count === 0 && waterMl > 0) return 'Only water so far today. Log a stool, a meal or heartburn when you can.';
-  if (count === 0) return "Nothing logged yet today. Log a stool, a meal or heartburn to get started.";
+  if (count === 0 && waterMl > 0) return 'Only water so far today. Log a stool, a meal, heartburn or your mood when you can.';
+  if (count === 0) return "Nothing logged yet today. Log a stool, a meal, heartburn or your mood to get started.";
   if (count === 1) return "You've logged 1 entry today. Nice work keeping track.";
   return `You've logged ${count} entries today. Nice work keeping track.`;
 }
@@ -103,8 +115,6 @@ export type GoalRow = {
   /** What the row shows on the right, e.g. "2/3" or "1.2 L / 2 L". */
   shown: string;
   done: boolean;
-  /** The goal can't be logged yet (a PLACEHOLDER): "–", and TalkBack says "not built yet". */
-  notBuilt?: boolean;
 };
 
 export const MEALS_GOAL = 3;
@@ -114,14 +124,13 @@ export const WATER_GOAL_ML = DEFAULT_WATER_GOAL_ML;
 /**
  * Today's goals from what was counted. Pass null for anything that failed to
  * load: its row shows "–" and never counts as done. Stool counts any stool
- * log, "Tried, nothing passed" included (CLAUDE.md). Mood: check-ins arrive in
- * Stage 7b; until then pass 'notBuilt' ("–", never a made-up 0). O(1).
+ * log, "Tried, nothing passed" included (CLAUDE.md). O(1).
  */
 export function dailyGoals(counts: {
   stools: number | null;
   meals: number | null;
   waterMl: number | null;
-  checkIns: number | null | 'notBuilt';
+  checkIns: number | null;
   /** The user's water goal in ml; the default 2 L when not given; null = couldn't be read. */
   waterGoalMl?: number | null;
 }): GoalRow[] {
@@ -148,8 +157,6 @@ export function dailyGoals(counts: {
           `${formatWater(v)} / ${formatWater(waterGoal)}`,
         )
       : row('water', 'Drink water', null, waterGoal, String),
-    counts.checkIns === 'notBuilt'
-      ? { ...row('mood', 'Mood check-in', null, 1, String), notBuilt: true }
-      : row('mood', 'Mood check-in', counts.checkIns, 1, (v) => `${v}/1`),
+    row('mood', 'Mood check-in', counts.checkIns, 1, (v) => `${v}/1`),
   ];
 }

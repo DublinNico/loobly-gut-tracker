@@ -120,7 +120,7 @@ export function DailyGoals({ rows, onPressWater }: { rows: GoalRow[]; onPressWat
                 value={r.value}
                 max={r.max}
                 color={GOAL_COLOR[r.key]}
-                accessibilityLabel={`${r.label}, ${r.notBuilt ? 'not built yet' : r.value === null ? "couldn't load" : r.shown}${r.done ? ', done' : ''}`}
+                accessibilityLabel={`${r.label}, ${r.value === null ? "couldn't load" : r.shown}${r.done ? ', done' : ''}`}
               />
               {/* Says plainly that the goal can be set (the whole row is the button). */}
               {editable ? (

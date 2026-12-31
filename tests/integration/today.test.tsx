@@ -96,7 +96,7 @@ afterEach(() => mockState.db!.raw.close());
 describe('Today', () => {
   it('TC-FR12-01 an empty day: Gus says so in a full sentence, and the Stool tile opens the form', async () => {
     await openToday();
-    expect(await screen.findByText("Nothing logged yet today. Log a stool, a meal or heartburn to get started.")).toBeTruthy();
+    expect(await screen.findByText("Nothing logged yet today. Log a stool, a meal, heartburn or your mood to get started.")).toBeTruthy();
     expect(screen.getByText('Your entries for today will show here.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Log a stool' }));
     expect(router.push).toHaveBeenCalledWith('/log-stool');
@@ -143,8 +143,7 @@ describe('Today', () => {
     expect(screen.getByRole('button', { name: 'Drink 2 L water, 0 ml / 2 L' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Add a glass of water/ })).toBeTruthy();
     expect(screen.getByText('+ Glass of water')).toBeTruthy(); // the tile says what a tap adds
-    // "–", never a made-up 0 (the Mood tile is a placeholder too, so look inside the goals card).
-    expect(within(screen.getByTestId('daily-goals')).getByLabelText('Mood check-in, not built yet')).toBeTruthy();
+    expect(within(screen.getByTestId('daily-goals')).getByLabelText('Mood check-in, 0/1')).toBeTruthy();
     expect(screen.getByLabelText('Water today, 0 ml')).toBeTruthy();
   });
 
@@ -153,11 +152,11 @@ describe('Today', () => {
     await screen.findByTestId('daily-goals');
     expect(screen.getByLabelText('Streak, not built yet')).toBeTruthy();
     expect(screen.getByLabelText('XP, not built yet')).toBeTruthy();
-    for (const name of ['Mood check-in, not built yet', 'Cigarette, not built yet', 'Vape, not built yet', 'Drink, not built yet']) {
+    for (const name of ['Cigarette, not built yet', 'Vape, not built yet', 'Drink, not built yet']) {
       const el = screen.getByRole('button', { name });
       expect(el.props.accessibilityState.disabled).toBe(true);
     }
-    await fireEvent.press(screen.getByRole('button', { name: 'Mood check-in, not built yet' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cigarette, not built yet' }));
     expect(router.push).not.toHaveBeenCalled();
   });
 
@@ -186,7 +185,7 @@ describe('Today', () => {
     await waitFor(() => expect(screen.queryByText(/Type 4:/)).toBeNull());
     expect(rows()).toHaveLength(1);
     expect(rows()[0].deleted_at).not.toBeNull();
-    expect(screen.getByText("Nothing logged yet today. Log a stool, a meal or heartburn to get started.")).toBeTruthy();
+    expect(screen.getByText("Nothing logged yet today. Log a stool, a meal, heartburn or your mood to get started.")).toBeTruthy();
   });
 
   it('TC-FR12-01 back from the background (e.g. the next morning): Today reloads, without fading in again', async () => {

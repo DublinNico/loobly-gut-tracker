@@ -81,6 +81,15 @@ async function openDatabase(db: SQLiteDatabase): Promise<void> {
 }
 
 /**
+ * Which open copy of a log screen a push may reuse: the same entry's edit form,
+ * or the new form. Never one for the other: a reused screen keeps its answers,
+ * so a new log would open filled with the entry that was being edited.
+ */
+function oneCopyPerEntry(name: string, params: { editId?: unknown }): string {
+  return `${name}:${String(params.editId ?? 'new')}`;
+}
+
+/**
  * The app itself. It only mounts once fonts and the database are ready.
  * First launch (FR-26): if the intro hasn't been seen, go to it BEFORE the
  * splash is hidden, so Today never flashes up first. If that check fails,
@@ -113,10 +122,17 @@ function AppShell() {
         {/* First launch only (FR-26): no header, no swipe back, no slide. */}
         <Stack.Screen name="intro" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
         {/* Log screens open as MODALS: they slide up over the tabs, and
-            closing one (X or Android Back) returns to where you were. */}
-        <Stack.Screen name="log-stool" options={{ presentation: 'modal', headerShown: false }} />
-        <Stack.Screen name="log-meal" options={{ presentation: 'modal', headerShown: false }} />
-        <Stack.Screen name="log-reflux" options={{ presentation: 'modal', headerShown: false }} />
+            closing one (X or Android Back) returns to where you were.
+            dangerouslySingular (Expo Router's name for it) = no second copy:
+            a fast double tap reuses the open screen. Otherwise a second,
+            out-of-date copy would wait underneath, and saving that one could
+            blank today's check-in or log something twice.
+            Check-in: one copy in all (its tile and Edit open the same entry).
+            The others: one new form, and one edit form per entry. */}
+        <Stack.Screen name="log-stool" dangerouslySingular={oneCopyPerEntry} options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="log-meal" dangerouslySingular={oneCopyPerEntry} options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="log-reflux" dangerouslySingular={oneCopyPerEntry} options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="check-in" dangerouslySingular options={{ presentation: 'modal', headerShown: false }} />
         {/* gestureEnabled: false = no swipe-down to dismiss on iOS, so the
             user leaves Saved on purpose (CONTINUE or Undo). */}
         <Stack.Screen name="saved" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />

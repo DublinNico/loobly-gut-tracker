@@ -6,7 +6,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { localDay } from '@/lib/localDay';
 import { NO_SYMPTOMS, SYMPTOM_LABEL, sameForm } from '@/lib/stool';
-import { dailyGoals, dayRange, entryText, timeLabel, todayGreeting } from '@/lib/today';
+import { checkInEntryText, dailyGoals, dayRange, entryText, timeLabel, todayGreeting } from '@/lib/today';
 
 describe('dayRange (TC-FR12-01)', () => {
   // A date that answers like a phone at a fixed offset (independent of CI's time zone).
@@ -68,7 +68,7 @@ describe('entryText (TC-FR06-03)', () => {
 
 describe('todayGreeting', () => {
   it.each([
-    [0, "Nothing logged yet today. Log a stool, a meal or heartburn to get started."],
+    [0, "Nothing logged yet today. Log a stool, a meal, heartburn or your mood to get started."],
     [1, "You've logged 1 entry today. Nice work keeping track."],
     [3, "You've logged 3 entries today. Nice work keeping track."],
   ])('%i entries', (n, text) => {
@@ -76,8 +76,8 @@ describe('todayGreeting', () => {
   });
 
   it('TC-FR05-01 water alone is still a log: Gus doesn\'t say "nothing logged"', () => {
-    expect(todayGreeting(0, 250)).toBe('Only water so far today. Log a stool, a meal or heartburn when you can.');
-    expect(todayGreeting(0, 0)).toBe("Nothing logged yet today. Log a stool, a meal or heartburn to get started.");
+    expect(todayGreeting(0, 250)).toBe('Only water so far today. Log a stool, a meal, heartburn or your mood when you can.');
+    expect(todayGreeting(0, 0)).toBe("Nothing logged yet today. Log a stool, a meal, heartburn or your mood to get started.");
     expect(todayGreeting(2, 500)).toBe("You've logged 2 entries today. Nice work keeping track.");
   });
 });
@@ -88,6 +88,15 @@ describe('sameForm (edit: "changed anything?")', () => {
     expect(sameForm(base, { ...base, symptoms: { ...NO_SYMPTOMS } })).toBe(true);
     expect(sameForm(base, { ...base, bristolType: 5 })).toBe(false);
     expect(sameForm(base, { ...base, symptoms: { ...NO_SYMPTOMS, blood: true } })).toBe(false);
+  });
+});
+
+describe('checkInEntryText', () => {
+  it('TC-FR04-06 lists only the questions that were answered', () => {
+    const skipped = { mood: 1, stress: null, sleepHours: null, movement: null } as const;
+    expect(checkInEntryText(skipped)).toEqual({ title: 'Mood: Awful', detail: null });
+    // 0 hours and "None" are answers, so they show.
+    expect(checkInEntryText({ ...skipped, sleepHours: 0, movement: 'none' }).detail).toBe('Slept 0 h · No walk or workout');
   });
 });
 
@@ -102,11 +111,6 @@ describe('dailyGoals', () => {
     ]);
   });
 
-  it('TC-FR13-01 a goal that can\'t be logged yet shows "–", is never done, and is marked not built', () => {
-    const mood = dailyGoals({ stools: 0, meals: 0, waterMl: 0, checkIns: 'notBuilt' })[3];
-    expect(mood).toMatchObject({ label: 'Mood check-in', shown: '–', done: false, notBuilt: true });
-  });
-
   // BVA at each target: one under, on it, over it.
   it.each([
     ['meals', { meals: 2 }, false],
@@ -115,6 +119,7 @@ describe('dailyGoals', () => {
     ['water', { waterMl: 1999 }, false],
     ['water', { waterMl: 2000 }, true],
     ['stool', { stools: 0 }, false],
+    ['mood', { checkIns: 1 }, true],
   ] as const)('TC-FR13-01 %s %j -> done %s', (key, c, done) => {
     const rows = dailyGoals({ stools: 0, meals: 0, waterMl: 0, checkIns: 0, ...c });
     expect(rows.find((r) => r.key === key)!.done).toBe(done);

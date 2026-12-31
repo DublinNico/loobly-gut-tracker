@@ -141,6 +141,27 @@ Undo, Edit and Delete for heartburn are covered by TC-FR06-01/03/04 in `tests/in
 
 ---
 
+## FR-04 — Daily mood check-in (#8, in progress)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| 1. Fill it in and tap DONE: one check-in is saved for today and Saved opens. Only the mood is required (DONE is off without it); skipped questions are saved as NULL, never 0 or "none"; a double tap saves once | TC-FR04-01 | Automated | `lib/__tests__/checkIn.test.ts`, `db/__tests__/checkIn.test.ts`, `tests/integration/check-in.test.tsx` | ✅ CI |
+| 2. Checking in again changes today's check-in (first time kept) and goes back, with no duplicate; the database itself refuses a second live one on a LOCAL day (BVA: 23:59 / 00:00; Dublin summer; no offset = UTC) | TC-FR04-02 | Automated | `db/__tests__/checkIn.test.ts`, `tests/integration/check-in.test.tsx` | ✅ CI |
+| 3. Sleep in half hours from 0 to 24 (BVA: 0, 0.5, 23.5, 24): − at 0 stays at 0, + at 24 stays at 24; it starts at "–", the first tap gives 7 h, Clear goes back to "–" | TC-FR04-03 | Automated | `lib/__tests__/checkIn.test.ts`, `tests/integration/check-in.test.tsx` | ✅ CI |
+| Undo (soft delete, form reopens with the same answers, a new check-in is allowed), an undone check-in is never changed, "Discard this log?" only when something changed | TC-FR04-04 | Automated | `lib/__tests__/checkIn.test.ts`, `db/__tests__/checkIn.test.ts`, `tests/integration/check-in.test.tsx` | ✅ CI |
+| Saved: Gus cheers for Okay, Good and Great; calm, with a kind sentence, for Awful and Meh | TC-FR04-05 | Automated | `lib/__tests__/checkIn.test.ts`, `tests/integration/check-in.test.tsx` | ✅ CI |
+| Today: the Mood tile opens the check-in; the goal is 0/1 or 1/1 ("–" if the read fails, with Try again); the timeline row lists only answered questions; Edit and Delete work | TC-FR04-06 | Automated | `lib/__tests__/today.test.ts`, `db/__tests__/checkIn.test.ts`, `tests/integration/check-in.test.tsx` | ✅ CI |
+| Migration v9 adds `check_in_log`, keeps existing data and refuses values out of range | TC-FR04-07 | Automated | `db/__tests__/checkIn.test.ts` | ✅ CI |
+| A failed save keeps the answers and can be retried; if today's check-in can't be read, no form shows (it could overwrite it) until Try again works | TC-FR04-08 | Automated | `tests/integration/check-in.test.tsx` | ✅ CI |
+| "Delete this check-in" on the check-in screen, only for a saved one: asks first, Keep it changes nothing, Delete hides it (soft delete) and goes back; a failure says so and keeps the answers | TC-FR04-10 | Automated | `tests/integration/check-in.test.tsx` | ✅ CI |
+| On the phone: check in, check in again, sleep limits, Undo, Edit and Delete on Today; DONE visible without scrolling, also with large text | TC-FR04-09 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
+| On the phone: "Delete this check-in" on the check-in screen, then the goal is back to 0/1 | TC-FR04-11 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
+| A fast double tap opens one check-in, not two (the hidden, out-of-date copy could blank the saved answers); same for Log stool, Log meal and Log heartburn. Edit, then a very fast tap on that type's tile, opens a separate new form (never the old entry's answers). Uses the app's real layout and router | TC-FR04-12 | Automated | `tests/integration/one-screen.test.tsx` | ✅ CI |
+| Midnight with the screen open: a new check-in belongs to the day DONE is tapped; an opened one is still the one that changes (BVA: 23:58 / 00:02) | TC-FR04-13 | Automated | `tests/integration/check-in.test.tsx` | ✅ CI |
+| On the phone: double-tap Mood quickly, save, CONTINUE: you land on Today, not on a second check-in; the Log tab's four buttons open the right screens | TC-FR04-14 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
+
+---
+
 ## FR-05 — Log water (#9, in progress)
 
 | Scenario | Test case | Type | Where / how | Result |
@@ -216,7 +237,7 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 
 | Today layout | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
-| Today follows the wireframe: stats bar (streak and XP are placeholders showing "–"; water is real), Gus in a speech bubble, Daily goals (stool incl. "nothing passed", 3 meals, 2 L water, mood) counted only from the user's logs, with "–" when a count failed to load (BVA at each target); placeholder Mood tile and Cigarette / Vape / Drink chips are dimmed, not tappable, and read "not built yet" | TC-FR13-01 | Automated | `lib/__tests__/today.test.ts`, `tests/integration/today.test.tsx`, `tests/integration/log-meal.test.tsx` | ✅ CI |
+| Today follows the wireframe: stats bar (streak and XP are placeholders showing "–"; water is real), Gus in a speech bubble, Daily goals (stool incl. "nothing passed", 3 meals, 2 L water, mood) counted only from the user's logs, with "–" when a count failed to load (BVA at each target); placeholder Cigarette / Vape / Drink chips are dimmed, not tappable, and read "not built yet" | TC-FR13-01 | Automated | `lib/__tests__/today.test.ts`, `tests/integration/today.test.tsx`, `tests/integration/log-meal.test.tsx` | ✅ CI |
 
 ---
 
@@ -236,4 +257,4 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 
 Other tests that support the components but don't map to an acceptance scenario on their own (e.g. Card, Chip, Mascot, ProgressBar rendering and accessibility, `progressFraction` clamping) run in CI without an ID. Give them one when a story's scenario depends on them.
 
-Next up: **Stage 7: check-in and water** (to confirm in its briefing).
+Next up: see `docs/PROGRESS.md`.

@@ -141,3 +141,25 @@ CREATE TABLE user_profile (
     CHECK (water_goal_ml IS NULL OR (water_goal_ml BETWEEN 1000 AND 4000 AND water_goal_ml % 250 = 0)),
   water_goal_celebrated_on TEXT
 );
+
+-- ---------------------------------------------------------------------------
+-- Daily mood check-in (Stage 7b, FR-04). A log table (EN-05 columns).
+-- mood 1-5 = Awful ... Great; stress 1-5 = Chilled ... Very stressed; sleep in
+-- half hours, 0-24. NULL = not answered (movement 'none' IS an answer).
+-- The unique index: one live check-in per LOCAL day (undone ones don't count).
+-- ---------------------------------------------------------------------------
+CREATE TABLE check_in_log (
+  id             TEXT PRIMARY KEY NOT NULL,
+  logged_at      TEXT NOT NULL,
+  utc_offset_min INTEGER CHECK (utc_offset_min BETWEEN -720 AND 840),
+  mood           INTEGER NOT NULL CHECK (mood BETWEEN 1 AND 5),
+  stress         INTEGER CHECK (stress BETWEEN 1 AND 5),
+  sleep_hours    REAL CHECK (sleep_hours BETWEEN 0 AND 24 AND sleep_hours * 2 = round(sleep_hours * 2)),
+  movement       TEXT CHECK (movement IN ('none', 'walk', 'workout')),
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  deleted_at     TEXT
+);
+CREATE INDEX idx_check_in_log_live ON check_in_log (logged_at) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX idx_check_in_log_one_per_day
+  ON check_in_log (date(logged_at, COALESCE(utc_offset_min, 0) || ' minutes')) WHERE deleted_at IS NULL;
