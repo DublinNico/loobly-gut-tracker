@@ -30,7 +30,7 @@ a{color:inherit;text-decoration:none}
           <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6E2C49" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4M19 5l-9 9M14 6l4 4M8 12l4 4M7 13l-4 4 4 4 4-4M3 21l2-2"></path></svg>
         </div>
         <div style="flex-grow: 1">
-          <div style="font-weight: 900; font-size: 17px">Amgevita injection</div>
+          <div style="font-weight: 900; font-size: 17px">Injection</div>
           <div style="font-weight: 700; font-size: 13px; color: #6B5B4E">Your schedule: every 2 weeks · last on 8 Nov</div>
         </div>
       </div>
@@ -87,7 +87,7 @@ a{color:inherit;text-decoration:none}
 
     <a href="Reminders.dc.html" style="display: flex; gap: 10px; align-items: flex-start; background: #F1E8DA; border-radius: 16px; padding: 12px 14px; font-weight: 700; font-size: 13px; line-height: 1.4; color: #6B5B4E">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" style="flex-shrink: 0; margin-top: 1px" fill="none" stroke="#6B5B4E" stroke-width="2.4" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
-      <span>Next reminder: Amgevita on Sat 6 Dec. Schedules are the ones you set. Always follow your doctor or pharmacist. <b style="color: #6E2C49">Reminder settings ›</b></span>
+      <span>Next reminder: injection on Sat 6 Dec. Schedules are the ones you set. Always follow your doctor or pharmacist. <b style="color: #6E2C49">Reminder settings ›</b></span>
     </a>
   </div>
 
@@ -119,8 +119,8 @@ const s = this.state;
 return {
   injNotDone: !s.inj, injDone: !!s.inj,
   injMsg: s.inj === 'skipped' ? 'Skipped today. Gus will remind you tomorrow.' : 'Done · ' + s.site.toLowerCase() + '. Next due Sat 6 Dec.',
-  takeInj: () => { this.setState({ inj: 'done' }); this.toast({ msg: 'Amgevita logged', undo: { inj: null } }); },
-  skipInj: () => { this.setState({ inj: 'skipped' }); this.toast({ msg: 'Amgevita skipped', undo: { inj: null } }); },
+  takeInj: () => { this.setState({ inj: 'done' }); this.toast({ msg: 'Injection logged', undo: { inj: null } }); },
+  skipInj: () => { this.setState({ inj: 'skipped' }); this.toast({ msg: 'Injection skipped', undo: { inj: null } }); },
   undoInj: () => this.setState({ inj: null, last: null }),
   sites: ['Left thigh', 'Right thigh', 'Left belly', 'Right belly'].map((n) => {
     const sel = n === s.site;
