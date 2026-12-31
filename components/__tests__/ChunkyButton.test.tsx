@@ -5,6 +5,7 @@
 // every test is `async` and uses `await`.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { ChunkyButton, chunkyPressStyle } from '../ChunkyButton';
 
@@ -60,6 +61,29 @@ describe('ChunkyButton', () => {
   });
 });
 
+describe('The big buttons are 54dp tall, as in the wireframes', () => {
+  /** The button's height with `lines` lines of text, from its own styles. */
+  function height(name: string, lines: number) {
+    const box = StyleSheet.flatten(screen.getByRole('button', { name }).props.style);
+    const text = StyleSheet.flatten(screen.getByText(name).props.style);
+    const top = box.borderTopWidth ?? box.borderWidth ?? 0;
+    const inside = top + box.paddingTop + lines * text.lineHeight + box.paddingBottom + box.borderBottomWidth;
+    return Math.max(box.minHeight, inside);
+  }
+
+  it('TC-EN02-07 SAVE on one line, and the button beside it on one or two lines', async () => {
+    await render(
+      <>
+        <ChunkyButton label="SAVE" size="lg" onPress={() => {}} />
+        <ChunkyButton label="TRIED, NOTHING PASSED" variant="outline" size="besideSave" onPress={() => {}} />
+      </>,
+    );
+    expect(height('SAVE', 1)).toBe(54);
+    expect(height('TRIED, NOTHING PASSED', 1)).toBe(54);
+    expect(height('TRIED, NOTHING PASSED', 2)).toBe(54);
+  });
+});
+
 describe('chunkyPressStyle (the press effect, issue #2 Scenario 2)', () => {
   // Bottom border + bottom padding = the space under the label. It must stay
   // the same when pressed, or everything below the button would jump.
@@ -78,5 +102,8 @@ describe('chunkyPressStyle (the press effect, issue #2 Scenario 2)', () => {
 
   it('TC-EN02-05 keeps the same height pressed or not', () => {
     expect(bottomSpace(true)).toBe(bottomSpace(false));
+    // The shorter buttons pass their own padding.
+    const short = [true, false].map((pressed) => chunkyPressStyle(pressed, 2));
+    expect(short[0].borderBottomWidth + short[0].paddingBottom).toBe(short[1].borderBottomWidth + short[1].paddingBottom);
   });
 });

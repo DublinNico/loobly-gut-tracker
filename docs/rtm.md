@@ -37,6 +37,7 @@ Techniques used are named in brackets: BVA = boundary value analysis, EP = equiv
 | 1. Every selected chip tone's text is readable (≥ 4.5:1) | TC-EN02-03 | Automated | `lib/__tests__/contrast.test.ts` | ✅ CI |
 | 2. Pressed: moves down 3px, bottom border 5 → 2px (BVA: rest vs pressed) | TC-EN02-04 | Automated | `components/__tests__/ChunkyButton.test.tsx` | ✅ CI |
 | 2. Pressed: total height unchanged, so nothing below moves | TC-EN02-05 | Automated | `components/__tests__/ChunkyButton.test.tsx` | ✅ CI |
+| SAVE and the button beside it are 54dp tall, as in the wireframes, even with a two-line label (normal font size) | TC-EN02-07 | Automated | `components/__tests__/ChunkyButton.test.tsx` | ✅ CI |
 | 2. Press feel on a real phone; content below doesn't jump | TC-EN02-06 | Manual | Phone: press and hold buttons in the gallery | ✅ 2026-12-23 |
 
 ## EN-03 — Tab navigation and modal screens (#3, in progress)
@@ -48,6 +49,7 @@ Techniques used are named in brackets: BVA = boundary value analysis, EP = equiv
 | 2. On the phone: Log stool slides up as a modal; X and Android Back close it, count unchanged | TC-EN03-03 | Manual | Phone: Log tab → Log a stool → X; Database card count unchanged | ✅ 2026-12-24 |
 | 2. Leaving with unsaved choices asks "Discard this log?": nothing picked closes at once; Keep editing keeps every choice; Discard closes and saves nothing; SAVE and TRIED, NOTHING PASSED never ask; an Undo pre-fill asks, even an undone "nothing passed" with no symptoms; X or Back during a save is ignored, and a failed save keeps the form and still asks (EP: empty / type only / symptom only / pre-filled / pre-filled but empty; DT: `leaveDecision`) | TC-EN03-04 | Automated | `lib/__tests__/stool.test.ts`, `components/__tests__/ConfirmDialog.test.tsx`, `tests/integration/log-stool.test.tsx` | ✅ CI |
 | 2. On the phone: X and Android Back with a type picked show the dialog; Keep editing / Discard work; Back over the dialog = Keep editing; dialog fits at 360 wide | TC-EN03-05 | Manual | Phone + browser at 360 wide | ✅ 2026-12-26 |
+| The bottom menu matches the wireframe: four coloured icons with no words, each named for TalkBack; tapping one opens it and only that tab gets the tinted box | TC-EN03-06 | Automated | `tests/integration/tabs.test.tsx` | ✅ CI |
 
 ## EN-04 — Encrypted on-device database (#4, in progress)
 
@@ -135,6 +137,7 @@ Hiding tags by diet comes with onboarding.
 | 3. Trouble swallowing or Vomiting → "Contact your GP soon" card on the form as soon as it's ticked (new and edit; gone when unticked) and on Saved (DT: swallowing × vomiting), calm Gus; the card still shows if reading the entry back fails; Today shows no card, only a hazard triangle on that entry (TalkBack reads the GP sentence) | TC-FR03-03 | Automated | `lib/__tests__/reflux.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
 | 4. The chest-pain 112/999 line is always on the screen: last, at the bottom of the form, in small text (decided 2026-12-30), and under the message while an edit loads, when it fails and when the entry is gone | TC-FR03-04 | Automated | `lib/__tests__/reflux.test.ts`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
 | On the phone: log severity 3 with two tags; NO HEARTBURN; Vomiting → GP card, no cheering Gus; Undo, Edit and Delete on Today; SAVE visible without scrolling at 412×892 and 360×780; the chest-pain line under "When did it start?" (since moved to the bottom, in small text: recheck on the phone) | TC-FR03-05 | Manual | Phone (Expo Go) | ✅ 2026-12-29 |
+| NO HEARTBURN and SAVE sit side by side in the pinned footer | TC-FR03-07 | Automated | `tests/integration/log-reflux.test.tsx` | ✅ CI |
 | Migration v5 adds `reflux_log` + `reflux_tag` and keeps every stool, meal and favourite | TC-FR03-06 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
 
 Undo, Edit and Delete for heartburn are covered by TC-FR06-01/03/04 in `tests/integration/log-reflux.test.tsx` and `db/__tests__/reflux.test.ts`; Today's heartburn rows by TC-FR12-01. Food triggers stay on Log meal (FR-02 Scenario 3); Insights links them to heartburn in the 3 hours after a meal.
@@ -248,6 +251,7 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | Streak, XP and water always share one line and one size: they grow with the phone's font size until the line is full (EP: 320, 360 and 412 dp phones, font sizes 0.85 to 3, short to very long numbers); XP is centred when there's room | TC-FR13-09 | Automated | `lib/__tests__/statsBar.test.ts`, `tests/integration/streak-xp.test.tsx` | ✅ CI |
 | On the phone: at the normal font size and near the largest, the three numbers at the top of Today are on one line, lined up and fully visible | TC-FR13-08 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
 | The numbers are fitted to the room Today's real layout leaves (side padding, icons and gaps) on a 320 dp phone with a double-size font | TC-FR13-10 | Automated | `tests/integration/streak-xp.test.tsx` | ✅ CI |
+| Saved's STREAK and XP EARNED tiles are one solid colour each, with no border for white to show through at the corners | TC-FR13-11 | Automated | `tests/integration/streak-xp.test.tsx` | ✅ CI |
 
 | Today layout | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
