@@ -13,9 +13,11 @@
 //   Today's log                              <- timeline: Edit / Delete
 //
 // PLACEHOLDERS (dimmed, not tappable, TalkBack says "not built yet"; never a
-// made-up number): streak and XP ("–"), the Mood tile (Stage 7b), and the
-// Cigarette / Vape / Drink chips (smoking and drinking stage). The Mood goal
-// shows "–" (TalkBack: "not built yet") until check-ins exist.
+// made-up number): streak and XP ("–"), and the
+// Cigarette / Vape / Drink chips (smoking and drinking stage).
+//
+// Mood (Stage 7b): one check-in per day, so the tile opens today's check-in
+// again if there is one, and the goal is 0/1 or 1/1.
 //
 // No GP card on Today: a red-flag entry shows a small hazard triangle by its
 // symptoms. The card itself shows on the Saved screen after logging, and live
@@ -49,7 +51,15 @@ import { TimelineItem } from '@/components/TimelineItem';
 import { GoalCelebration } from '@/components/GoalCelebration';
 import { WaterControls } from '@/components/WaterControls';
 import { WaterGoalSheet } from '@/components/WaterGoalSheet';
-import { listDayEntries, softDeleteMeal, softDeleteReflux, softDeleteStool, type DayEntry } from '@/db/db';
+import {
+  listDayEntries,
+  softDeleteCheckIn,
+  softDeleteMeal,
+  softDeleteReflux,
+  softDeleteStool,
+  type DayEntries,
+  type DayEntry,
+} from '@/db/db';
 import { dailyGoals, dayRange, todayGreeting } from '@/lib/today';
 import { DEFAULT_WATER_GOAL_ML } from '@/lib/water';
 import { takeScrollTodayToTop } from '@/lib/todayScroll';
@@ -65,15 +75,26 @@ const FADE_IN_MS = 250;
 /** A tile narrower than this squashes its word ("Heartburn"): wrap instead. */
 const TILE_MIN_WIDTH = 104;
 
-/** The list: still loading, loaded (maybe without meals), or the read failed. */
+/** The log screen that edits each kind of entry. */
+const EDIT_SCREEN = {
+  stool: '/log-stool',
+  meal: '/log-meal',
+  reflux: '/log-reflux',
+  checkin: '/check-in',
+} as const satisfies Record<DayEntry['kind'], string>;
+
+/** How Delete hides each kind of entry (soft delete). */
+const SOFT_DELETE = {
+  stool: softDeleteStool,
+  meal: softDeleteMeal,
+  reflux: softDeleteReflux,
+  checkin: softDeleteCheckIn,
+} as const satisfies Record<DayEntry['kind'], unknown>;
+
+/** The list: still loading, loaded (maybe without one kind), or the read failed. */
 type ListState =
   | { status: 'loading' }
-  | {
-      status: 'loaded';
-      entries: DayEntry[];
-      mealsFailed: boolean;
-      refluxFailed: boolean;
-    }
+  | ({ status: 'loaded' } & DayEntries)
   | { status: 'failed' };
 
 export default function TodayScreen() {
@@ -128,8 +149,7 @@ export default function TodayScreen() {
     loadWater();
     loadGoal();
     try {
-      const { entries, mealsFailed, refluxFailed } = await listDayEntries(db, dayRange(new Date()));
-      setList({ status: 'loaded', entries, mealsFailed, refluxFailed });
+      setList({ status: 'loaded', ...(await listDayEntries(db, dayRange(new Date()))) });
     } catch {
       setList({ status: 'failed' });
     }
@@ -171,12 +191,7 @@ export default function TodayScreen() {
     setDeleting(true);
     setError(null);
     try {
-      const id = item.entry.id;
-      await (item.kind === 'meal'
-        ? softDeleteMeal(db, id)
-        : item.kind === 'reflux'
-          ? softDeleteReflux(db, id)
-          : softDeleteStool(db, id));
+      await SOFT_DELETE[item.kind](db, item.entry.id);
       await load();
     } catch {
       setError("Couldn't delete. Please try again.");
@@ -209,7 +224,7 @@ export default function TodayScreen() {
 
   const entries = list.status === 'loaded' ? list.entries : [];
   // Some of today's entries are missing: no "N entries today" sentence then.
-  const partial = list.status === 'loaded' && (list.mealsFailed || list.refluxFailed);
+  const partial = list.status === 'loaded' && (list.mealsFailed || list.refluxFailed || list.checkInsFailed);
   // Goals count only what loaded; anything that failed shows "–" (never 0).
   const goals =
     list.status === 'loaded'
@@ -217,7 +232,7 @@ export default function TodayScreen() {
           stools: entries.filter((e) => e.kind === 'stool').length,
           meals: list.mealsFailed ? null : entries.filter((e) => e.kind === 'meal').length,
           waterMl,
-          checkIns: 'notBuilt', // PLACEHOLDER: check-ins arrive in Stage 7b ("–", never a made-up 0)
+          checkIns: list.checkInsFailed ? null : entries.filter((e) => e.kind === 'checkin').length,
           waterGoalMl: goal.goalMl,
         })
       : null;
@@ -272,12 +287,12 @@ export default function TodayScreen() {
               />
             </View>
             <View style={styles.tileRow}>
-              {/* PLACEHOLDER: Mood check-in (Stage 7b). */}
               <LogTile
                 label="Mood"
                 icon="mood"
                 variant="berry"
                 accessibilityLabel="Mood check-in"
+                onPress={() => router.push('/check-in')}
                 style={styles.tile}
               />
               <WaterControls
@@ -324,6 +339,12 @@ export default function TodayScreen() {
                 <ChunkyButton label="Try again" variant="outline" onPress={load} />
               </>
             ) : null}
+            {list.status === 'loaded' && list.checkInsFailed ? (
+              <>
+                <AppText color="brickText">Couldn&apos;t load today&apos;s check-in.</AppText>
+                <ChunkyButton label="Try again" variant="outline" onPress={load} />
+              </>
+            ) : null}
             {list.status === 'loaded' && entries.length === 0 && !partial ? (
               <AppText color="muted">Your entries for today will show here.</AppText>
             ) : null}
@@ -333,11 +354,7 @@ export default function TodayScreen() {
                 item={item}
                 disabled={deleting}
                 onEdit={() =>
-                  router.push({
-                    pathname:
-                      item.kind === 'meal' ? '/log-meal' : item.kind === 'reflux' ? '/log-reflux' : '/log-stool',
-                    params: { editId: item.entry.id },
-                  })
+                  router.push({ pathname: EDIT_SCREEN[item.kind], params: { editId: item.entry.id } })
                 }
                 onDelete={() => setPendingDelete(item)}
               />

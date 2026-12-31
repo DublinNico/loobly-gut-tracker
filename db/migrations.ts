@@ -170,4 +170,29 @@ ALTER TABLE user_profile ADD COLUMN water_goal_ml INTEGER
 ALTER TABLE user_profile ADD COLUMN water_goal_celebrated_on TEXT;
 `,
   },
+  {
+    // v9 (Stage 7b, FR-04 #8): the daily mood check-in. Only the mood is
+    // required; NULL = that question wasn't answered (not 0, not 'none').
+    // The UNIQUE index lets each LOCAL day have one live check-in: same rule
+    // as LOCAL_DAY_SQL in db/queries.ts. Undone rows don't count, so you can
+    // check in again after an Undo.
+    version: 9,
+    sql: `
+CREATE TABLE check_in_log (
+  id             TEXT PRIMARY KEY NOT NULL,
+  logged_at      TEXT NOT NULL,
+  utc_offset_min INTEGER CHECK (utc_offset_min BETWEEN -720 AND 840),
+  mood           INTEGER NOT NULL CHECK (mood BETWEEN 1 AND 5),
+  stress         INTEGER CHECK (stress BETWEEN 1 AND 5),
+  sleep_hours    REAL CHECK (sleep_hours BETWEEN 0 AND 24 AND sleep_hours * 2 = round(sleep_hours * 2)),
+  movement       TEXT CHECK (movement IN ('none', 'walk', 'workout')),
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  deleted_at     TEXT
+);
+CREATE INDEX idx_check_in_log_live ON check_in_log (logged_at) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX idx_check_in_log_one_per_day
+  ON check_in_log (date(logged_at, COALESCE(utc_offset_min, 0) || ' minutes')) WHERE deleted_at IS NULL;
+`,
+  },
 ];

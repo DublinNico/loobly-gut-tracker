@@ -1,6 +1,6 @@
 # Loobly support playbook
 
-How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–7, as of 2026-12-30). Planned features are listed under [To write later](#to-write-later).
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–7b, as of 2026-12-31). Planned features are listed under [To write later](#to-write-later).
 
 The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
 
@@ -36,7 +36,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Likely cause:** one of these.
   - **Undo was tapped on Saved.** The entry is hidden, not deleted: the row stays on the phone with `deleted_at` set (`db/queries.ts` `softDeleteStool`). If they then tapped **Discard** on the pre-filled form, it stays hidden.
   - **The app was reinstalled, or its storage was cleared** in Android Settings. That creates a new, empty database, and the old encryption key is gone too (`db/key.ts`).
-  - **It was deleted on Today** (Delete, then Delete again). Hidden the same way as Undo; the row stays on the phone.
+  - **It was deleted on Today** (Delete, then Delete again), or, for a check-in, with **Delete this check-in** on the check-in screen. Hidden the same way as Undo; the row stays on the phone.
   - **It's from an earlier day.** Today only lists the current day's entries (the phone's own date), so yesterday's entries aren't shown anywhere yet.
 - **Fix:**
   1. Ask whether they tapped Undo, reinstalled the app or cleared its storage. Don't ask what the entry was.
@@ -69,17 +69,18 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   3. Encrypted backup and restore is planned for a later update. Don't promise a date.
 - **Tier:** 1. See [Known risks](#known-risks-no-reports-yet): on a new phone the app may also fail to open.
 
-### "SAVE is greyed out." / "SAVE MEAL is greyed out."
+### "SAVE is greyed out." / "SAVE MEAL is greyed out." / "DONE is greyed out."
 - **Likely cause:** on Log stool, no stool type is picked yet (`app/log-stool.tsx`). On Log meal, no meal type is picked yet (Breakfast, Lunch, Dinner or Snack), or nothing is ticked under **What was in it? (food and drink)** (`app/log-meal.tsx`, #56). Both are needed: a description, "Large meal" or "Lay down within 3 hours after" alone isn't enough. There's no grey hint line on these screens. On Log heartburn, no severity (1–5) is picked yet (`app/log-reflux.tsx`); there's no grey line there.
 - **Fix:**
   1. Log stool: tap the type that matches best, or **TRIED, NOTHING PASSED** if nothing came out. Tapping the greyed-out SAVE scrolls to the types.
   2. Log meal: tap the meal type at the top, then tick what was in it, or **None of these** for a plain meal. Tapping the greyed-out button scrolls to whatever is missing.
   3. Log heartburn: tap how bad it is (1–5), or **NO HEARTBURN** if there was none.
-  4. An old favourite or recent meal saved with no food tag: **LOG IT** fills in the form instead of saving. Tick what was in it, then SAVE MEAL.
+  4. Mood check-in: pick one of the five faces (`app/check-in.tsx`). Tapping the greyed-out DONE scrolls to them. The rest is optional.
+  5. An old favourite or recent meal saved with no food tag: **LOG IT** fills in the form instead of saving. Tick what was in it, then SAVE MEAL.
 - **Tier:** 1
 
-### "It says Couldn't load this meal / today's meals / your last choices."
-- **Likely cause:** reading from the phone's database failed for a moment (`app/log-meal.tsx`, `app/log-reflux.tsx`, `app/(tabs)/index.tsx`). Today can also say "Couldn't load today's heartburn logs." Nothing is lost: a failed read never deletes anything. On Today, stools still show, with a small red triangle on any with Blood or Black. A heartburn entry's triangle can't show while the heartburn logs fail to load, so tap **Try again**.
+### "It says Couldn't load this meal / today's meals / your last choices / your check-in."
+- **Likely cause:** reading from the phone's database failed for a moment (`app/log-meal.tsx`, `app/log-reflux.tsx`, `app/(tabs)/index.tsx`). Today can also say "Couldn't load today's heartburn logs." or "Couldn't load today's check-in." The check-in screen shows no form until it can read today's answers, so it can't overwrite them (`app/check-in.tsx`). Nothing is lost: a failed read never deletes anything. On Today, stools still show, with a small red triangle on any with Blood or Black. A heartburn entry's triangle can't show while the heartburn logs fail to load, so tap **Try again**.
 - **Fix:**
   1. Tap **Try again**.
   2. If it keeps failing, close the app fully and reopen it.
@@ -117,6 +118,15 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   3. If something was already picked, NO HEARTBURN asks "Save no heartburn instead?" first; **Keep editing** keeps the choices.
   4. Food triggers (spicy, alcohol, a large meal, lying down after eating…) go on **Log meal**, not here.
 - **Tier:** 1
+
+### "How does the mood check-in work?" / "Can I check in twice?"
+- **Likely cause:** there's one check-in per day. The **Mood** tile on Today opens today's check-in again if there is one (`app/check-in.tsx`).
+- **Fix:**
+  1. Today → **Mood**, pick a face, then **DONE**. Stress, sleep and movement are optional.
+  2. To change it later the same day, tap **Mood** again (or **Edit** in Today's log), then **DONE**. It replaces the earlier answers.
+  3. Sleep shows "–" until they tap − or +. **Clear** removes the answer; tapping a picked stress or movement answer again removes that one.
+  4. To remove the whole check-in, tap **Mood**, then **Delete this check-in** (or **Delete** in Today's log), then **Delete** to confirm.
+- **Tier:** 1. Don't ask how they've been feeling.
 
 ### "Why did I get a 'Contact your GP soon' card after logging heartburn?"
 - **Likely cause:** **Trouble swallowing** or **Vomiting** was ticked (`lib/reflux.ts` `hasRefluxRedFlag`). The card shows on the form as soon as one is ticked, then on Saved. On Today, that entry just shows a small red warning triangle. It's information only; Gus stays calm and no sound plays.
@@ -233,7 +243,6 @@ Add a section for each of these when its stage is built:
 - 5-second Undo toast on cigarettes, vapes and medicine doses (water uses − instead, since Stage 7)
 - Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Hiding tags by diet (onboarding); renaming a favourite
-- Check-in
 - Removing water from an earlier day, and a custom glass size
 - Streaks, XP, daily goals and badges
 - Medicines and dose reminders (never comment on doses)

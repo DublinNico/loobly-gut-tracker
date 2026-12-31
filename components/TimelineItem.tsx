@@ -2,7 +2,7 @@
 // components/TimelineItem.tsx: one entry on the Today timeline (Stage 4)
 // -----------------------------------------------------------------------------
 // Shows the time, a drawing (Bristol type, a plate for a meal, a flame for
-// heartburn), what it was and its details (symptoms, food tags or heartburn
+// heartburn, a face for a check-in), what it was and its details (symptoms, food tags or heartburn
 // tags), with Edit and Delete (outline buttons, so the coloured log tiles
 // stay the main actions).
 //
@@ -22,13 +22,14 @@ import { BristolIcon } from '@/components/BristolIcon';
 import { Card } from '@/components/Card';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { GP_CARD_TITLE } from '@/components/GpCard';
+import { MoodFace } from '@/components/MoodOption';
 import { Flame } from '@/components/SeverityOption';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { DayEntry } from '@/db/db';
 import { hasRefluxRedFlag, REFLUX_GP_TITLE } from '@/lib/reflux';
 import { hasRedFlag } from '@/lib/stool';
-import { entryText, mealEntryText, refluxEntryText, timeLabel } from '@/lib/today';
+import { checkInEntryText, entryText, mealEntryText, refluxEntryText, timeLabel } from '@/lib/today';
 import { colors, radii, spacing } from '@/theme';
 
 type TimelineItemProps = {
@@ -43,7 +44,13 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
   const { entry } = item;
   const time = timeLabel(entry.loggedAt, entry.offsetMin);
   const { title, detail } =
-    item.kind === 'meal' ? mealEntryText(item.entry) : item.kind === 'reflux' ? refluxEntryText(item.entry) : entryText(item.entry);
+    item.kind === 'meal'
+      ? mealEntryText(item.entry)
+      : item.kind === 'reflux'
+        ? refluxEntryText(item.entry)
+        : item.kind === 'checkin'
+          ? checkInEntryText(item.entry)
+          : entryText(item.entry);
   // What TalkBack reads for the row, and the start of each button's label,
   // so "Edit" says WHICH entry it edits.
   // The warning for a red flag, or null.
@@ -64,6 +71,10 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
           // Mustard flame for an episode; a pale one for "No heartburn".
           <View aria-hidden style={styles.icon}>
             <Flame color={item.entry.severity > 0 ? colors.mustard : colors.border} size={34} />
+          </View>
+        ) : item.kind === 'checkin' ? (
+          <View aria-hidden style={styles.icon}>
+            <MoodFace mood={item.entry.mood} size={34} />
           </View>
         ) : item.entry.bristolType !== null ? (
           <BristolIcon type={item.entry.bristolType} size={40} />

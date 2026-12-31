@@ -58,6 +58,14 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 - No Undo toast: − soft-deletes today's newest live glass and a long press on the tile ("Remove all water today", after a confirm) every live glass of today, any time, each in one transaction. Glasses aren't listed in Today's timeline; the total is shown on the + Glass of water button.
 - Insights (later): a day counts as "water logged" only if it has at least one live glass; a day with none is unlogged, not "0 ml drunk".
 
+## Daily mood check-in (Stage 7b)
+
+- `check_in_log`: a log table (columns above) plus `mood` 1–5 (Awful to Great, required), `stress` 1–5 (Chilled to Very stressed), `sleep_hours` 0–24 in half hours, and `movement` (`none`, `walk`, `workout`).
+- **NULL = not answered.** Leave it out of every count and average. `sleep_hours = 0` and `movement = 'none'` are real answers, not the same as NULL.
+- **One live check-in per local day.** Checking in again changes that row (`saveCheckIn` in `db/db.ts`), and the unique index `idx_check_in_log_one_per_day` refuses a second one. Undone rows don't count, so a new check-in is allowed after an Undo.
+- A change keeps `logged_at` and `utc_offset_min`: the check-in stays on the day it was first saved, even if it's changed after midnight.
+- "Sleep last night" belongs to the night before the check-in's local day.
+
 ## Insight counting rules
 
 1. **Deleted rows never count.** The pure insight functions check `deletedAt` themselves, so a caller that forgets to filter can't change a stat.

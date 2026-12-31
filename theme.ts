@@ -66,6 +66,13 @@ export const colors = {
   gusOnOlive: '#8FBF52', // lighter body used on olive backgrounds (splash/intro)
   gusCheek: '#F0A08C', // pink cheeks
   gusTongue: '#D9604F', // tongue when he's cheering
+
+  // ---- Check-in faces 1-4 (from assets/svg/mood; face 5 is oliveLight) ------
+  // Drawings only, never a text or button colour.
+  moodAwful: '#E39A8A',
+  moodMeh: '#F0B27A',
+  moodOkay: '#F3CE7A',
+  moodGood: '#B5CF8A',
 } as const;
 
 // `keyof typeof colors` = the union of all the keys above:

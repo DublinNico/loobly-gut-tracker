@@ -65,23 +65,19 @@ type LogTileProps = {
   variant: ButtonVariant;
   /** What TalkBack reads, e.g. "Log a stool". */
   accessibilityLabel: string;
-  /** Omit for a PLACEHOLDER tile: dimmed, not tappable, "not built yet". */
-  onPress?: () => void;
+  onPress: () => void;
   /** Layout from the parent, e.g. { flex: 1 } in a row. */
   style?: StyleProp<ViewStyle>;
 };
 
 export function LogTile({ label, icon, variant, accessibilityLabel, onPress, style }: LogTileProps) {
   const v = buttonVariants[variant];
-  const placeholder = !onPress;
   return (
     <Pressable
       onPress={onPress}
-      disabled={placeholder}
       accessibilityRole="button"
-      accessibilityLabel={placeholder ? `${accessibilityLabel}, not built yet` : accessibilityLabel}
-      accessibilityState={{ disabled: placeholder }}
-      style={({ pressed }) => [tileStyle(variant), chunkyPressStyle(pressed), placeholder && styles.placeholder, style]}>
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [tileStyle(variant), chunkyPressStyle(pressed), style]}>
       <TileIconView icon={icon} color={colors[v.text]} />
       <AppText weight="black" color={v.text}>
         {label}
@@ -109,5 +105,4 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.sm,
   },
-  placeholder: { opacity: 0.5 },
 });

@@ -18,7 +18,8 @@ Read this at the start of every session.
 | 7 | Log water + Today in the wireframe layout + Gus's idle animation + first-launch intro (FR-05 #9, FR-12/13, FR-26 #33) | ✅ Done (2026-12-30) |
 | 7c | Water goal: your own daily goal + goal-reached popup with Gus and confetti (#53, FR-05/FR-13) | ✅ Done (2026-12-31) |
 | 7d | Meals need their contents ("None of these" for plain meals) + Gus cheers on Saved (#56 FR-02, FR-14 #18) | ✅ Done (2026-12-31) |
-| 7b+ | Check-in (mood) · streaks/XP · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
+| 7b | Daily mood check-in (FR-04 #8) | ✅ Done (2026-12-31) |
+| 8+ | Streaks/XP · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
 
@@ -33,6 +34,27 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
 - [ ] Native splash (Gus on olive, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Stage 7b — Daily mood check-in (done 2026-12-31, FR-04 #8)
+
+- **Check-in** (`app/check-in.tsx`, `lib/checkIn.ts`, `components/MoodOption.tsx`, `components/SleepStepper.tsx`): five faces, stress 1–5, sleep in half hours (0–24), and None / Walk / Workout. Only the mood is needed.
+- **One per local day:** the Mood tile reopens today's check-in; DONE changes it and goes back. A new one opens Saved (Undo works). Migration v9: `check_in_log`, with a unique index on the local day (deleted rows don't count).
+- **Today:** the Mood tile and mood goal (0/1, 1/1) are real; the check-in is in the timeline with Edit and Delete. **"Delete this check-in"** is on the check-in screen too (asked for in the phone test).
+- **Log tab:** Log heartburn (missing since Stage 6) and Mood check-in buttons.
+- **No second copy of a log screen** (`app/_layout.tsx`): a fast double tap could stack two, and the older one could blank today's check-in or log twice. Check-in: one copy; stool, meal, heartburn: one new form, and one edit form per entry.
+- Tests: 811 (was 736). Phone tests ✅. Stage review + bug fixer: 1 medium and 7 low findings, all fixed.
+
+**Decisions**
+- A skipped answer is NULL, never 0 or "none" (`docs/data-model.md`). Sleep starts at "–"; the first tap gives 7 h, Clear removes it.
+- Stress is berry, not the wireframe's red: brick is for warnings only. No progress bar on a one-screen form.
+- Changing a check-in skips Saved: Undo there would remove the whole day's check-in.
+- Gus cheers for Okay, Good and Great; for Awful and Meh he's calm, with a kind sentence and no advice.
+- A new check-in belongs to the day DONE is tapped; a changed one stays on its day, even after midnight.
+
+**Left over**
+- Insights doesn't use check-ins yet (mood, stress and sleep beside gut days).
+
+**Next:** to choose in its briefing. Suggested: streaks and XP (FR-13 #17), since the main log types (stool, meal, heartburn, water, mood) now exist.
 
 ## Stage 7d — Meals need their contents + Gus cheers on Saved (done 2026-12-31, #56 FR-02 #6, FR-14 #18)
 

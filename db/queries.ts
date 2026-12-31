@@ -4,6 +4,7 @@
 // expo-crypto). This file imports nothing from Expo, so the Jest test
 // db/__tests__/schema.test.ts can run these EXACT statements against a real
 // SQLite in Node and prove they work. Only db/ files import this.
+import { isMovement, isOneToFive, type CheckInForm, type Mood, type NewCheckIn } from '@/lib/checkIn';
 import { offsetMinutesAt } from '@/lib/localDay';
 import { isMealTag, sortTags as sortTagsByScreen, type MealTag, type MealType, type NewMeal } from '@/lib/meal';
 import { isRefluxTag, isSeverity, sortRefluxTags, type NewReflux, type RefluxTag, type Severity } from '@/lib/reflux';
@@ -196,6 +197,31 @@ export const SQL = {
     WHERE r.deleted_at IS NULL AND r.logged_at >= ? AND r.logged_at < ?
       AND ${LOCAL_DAY_SQL} = ?
     ORDER BY r.logged_at DESC`,
+
+  // ---- Daily mood check-in (Stage 7b) ----
+  insertCheckIn: `
+    INSERT INTO check_in_log (id, logged_at, utc_offset_min, mood, stress, sleep_hours, movement, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  // The answers change, never the time. An undone check-in isn't changed.
+  updateCheckIn: `
+    UPDATE check_in_log SET mood = ?, stress = ?, sleep_hours = ?, movement = ?, updated_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
+  softDeleteCheckIn: `
+    UPDATE check_in_log SET deleted_at = ?, updated_at = ?
+    WHERE id = ? AND deleted_at IS NULL`,
+  // Live OR undone (Undo pre-fill only).
+  getCheckIn: `
+    SELECT id, logged_at, utc_offset_min, mood, stress, sleep_hours, movement, deleted_at
+    FROM check_in_log WHERE id = ?`,
+  getLiveCheckIn: `
+    SELECT id, logged_at, utc_offset_min, mood, stress, sleep_hours, movement, deleted_at
+    FROM check_in_log WHERE id = ? AND deleted_at IS NULL`,
+  // One local day's live check-in (at most one: the unique index).
+  checkInForDay: `
+    SELECT id, logged_at, utc_offset_min, mood, stress, sleep_hours, movement, deleted_at
+    FROM check_in_log
+    WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ?
+      AND ${LOCAL_DAY_SQL} = ?`,
 
   // ---- Water (Stage 7) ----
   insertWater: `
@@ -506,4 +532,57 @@ export function waterInsertParams(
 /** Values for SQL.updateReflux: the severity changes, never the time. */
 export function refluxUpdateParams(id: string, r: NewReflux, now: Date): (string | number | null)[] {
   return [r.severity, now.toISOString(), id];
+}
+
+/** One check-in row, as SQLite returns it (NULL = not answered). */
+export type CheckInRow = {
+  id: string;
+  logged_at: string;
+  utc_offset_min: number | null;
+  mood: number;
+  stress: number | null;
+  sleep_hours: number | null;
+  movement: string | null;
+  deleted_at: string | null;
+};
+
+/** A saved check-in in app terms. */
+export type SavedCheckIn = Omit<CheckInForm, 'mood'> & {
+  id: string;
+  loggedAt: string;
+  offsetMin: number | null;
+  mood: Mood;
+  deleted: boolean;
+};
+
+/** Turns a check-in row into app terms. Pure, so it's tested without a database. */
+export function checkInFromRow(row: CheckInRow): SavedCheckIn {
+  // The schema's CHECK keeps the mood to 1-5; fail loudly rather than invent one.
+  if (!isOneToFive(row.mood)) throw new Error(`Not a valid mood: ${row.mood}`);
+  return {
+    id: row.id,
+    loggedAt: row.logged_at,
+    offsetMin: row.utc_offset_min,
+    mood: row.mood,
+    stress: isOneToFive(row.stress) ? row.stress : null,
+    sleepHours: row.sleep_hours,
+    movement: isMovement(row.movement) ? row.movement : null,
+    deleted: row.deleted_at !== null,
+  };
+}
+
+/** Values for SQL.insertCheckIn. The offset is the phone's AT loggedAt (see stoolInsertParams). */
+export function checkInInsertParams(
+  id: string,
+  c: NewCheckIn,
+  now: Date,
+  utcOffsetMin: number = offsetMinutesAt(c.loggedAt),
+): (string | number | null)[] {
+  const nowText = now.toISOString();
+  return [id, c.loggedAt.toISOString(), utcOffsetMin, c.mood, c.stress, c.sleepHours, c.movement, nowText, nowText];
+}
+
+/** Values for SQL.updateCheckIn: the answers change, never the time. */
+export function checkInUpdateParams(id: string, c: NewCheckIn, now: Date): (string | number | null)[] {
+  return [c.mood, c.stress, c.sleepHours, c.movement, now.toISOString(), id];
 }

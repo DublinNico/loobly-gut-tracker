@@ -1,0 +1,386 @@
+// =============================================================================
+// app/check-in.tsx: the daily mood check-in modal (Stage 7b, FR-04 #8)
+// -----------------------------------------------------------------------------
+// Layout (Loobly Wireframes, CheckIn artboard):
+//   top     X (close, saves nothing)
+//   middle  "How are you feeling?" (5 faces) · Stress level (1-5) ·
+//           Sleep last night (− / +) · Moved today?                  <- scrolls
+//   footer  error (if any) · DONE · Delete this check-in (existing)  <- pinned
+//
+// Only the mood is needed; the rest can be left out (saved as "not answered").
+//
+// One check-in per day (Scenario 2). How the screen opens:
+//   no params       (Mood tile, Log tab) today's check-in if there is one,
+//                   with its answers filled in; otherwise an empty form.
+//   editId=<id>     Edit on Today: that check-in.
+//   undoneId=<id>   Undo on Saved: a new form with the undone answers.
+//
+// DONE on a NEW check-in opens Saved (with Undo). DONE on an existing one goes
+// straight back: Undo there would remove the whole day's check-in, not just
+// the change. If midnight passes while it's open, an existing check-in is
+// still the one that changes, and a new one belongs to the day of the tap.
+//
+// "Delete this check-in" is here as well as on Today, because the Mood tile
+// reopens the saved check-in: people look for it here. It asks first, then
+// hides the entry (soft delete) and goes back.
+//
+// The form shows only once we know what's saved, so answers never jump in over
+// the user's taps. Local reads take a few ms. No spinner.
+// =============================================================================
+
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+
+import { AppText } from '@/components/AppText';
+import { Chip } from '@/components/Chip';
+import { ChunkyButton } from '@/components/ChunkyButton';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { MoodOption, StressOption } from '@/components/MoodOption';
+import { SleepStepper } from '@/components/SleepStepper';
+import { getCheckIn, getCheckInForDay, getLiveCheckIn, saveCheckIn, softDeleteCheckIn, updateCheckIn } from '@/db/db';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import {
+  checkInFormOf,
+  EMPTY_CHECK_IN,
+  MOODS,
+  MOVEMENTS,
+  sameCheckInForm,
+  STRESS_HIGH,
+  STRESS_LEVELS,
+  STRESS_LOW,
+  toNewCheckIn,
+  type CheckInForm,
+} from '@/lib/checkIn';
+import { oneParam } from '@/lib/params';
+import { leaveDecision } from '@/lib/stool';
+import { dayRange } from '@/lib/today';
+import { colors, spacing, touchTarget } from '@/theme';
+
+/**
+ * What the screen is working on. `start` = the answers it opened with, to tell
+ * whether anything changed. missing = deleted meanwhile; failed = the read
+ * went wrong (Try again).
+ */
+type Target =
+  | { status: 'loading' }
+  | { status: 'new'; start: CheckInForm; prefilled: boolean }
+  | { status: 'existing'; id: string; start: CheckInForm }
+  | { status: 'missing' }
+  | { status: 'failed' };
+
+/**
+ * Reads what the screen was opened for. Only one check-in screen can be open
+ * (app/_layout.tsx), so a fast Edit-then-Mood tap reuses it with other params.
+ * The `key` then starts a fresh CheckInContent (loading, no form), so no tap
+ * can land on the old answers just before they're replaced.
+ */
+export default function CheckInScreen() {
+  const params = useLocalSearchParams<{ undoneId?: string | string[]; editId?: string | string[] }>();
+  const undoneId = oneParam(params.undoneId);
+  const editId = oneParam(params.editId);
+  return <CheckInContent key={`${editId ?? ''}|${undoneId ?? ''}`} editId={editId} undoneId={undoneId} />;
+}
+
+/** The check-in screen itself, for one entry (or a new one). */
+function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId: string | null }) {
+  const db = useSQLiteContext();
+  const [target, setTarget] = useState<Target>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0); // + 1 = Try again
+  const [form, setForm] = useState<CheckInForm>(EMPTY_CHECK_IN);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false); // "Delete this check-in?" is open
+  const savingRef = useRef(false); // instant double-tap guard
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const reduceMotion = useReduceMotion();
+
+  // Find out what we're working on, then show the form.
+  useEffect(() => {
+    let cancelled = false;
+    async function read(): Promise<Target> {
+      if (editId) {
+        const entry = await getLiveCheckIn(db, editId);
+        return entry ? { status: 'existing', id: entry.id, start: checkInFormOf(entry) } : { status: 'missing' };
+      }
+      if (undoneId) {
+        const entry = await getCheckIn(db, undoneId);
+        // Only an UNDONE entry is copied, never a live one.
+        if (entry?.deleted) return { status: 'new', start: checkInFormOf(entry), prefilled: true };
+      }
+      const today = await getCheckInForDay(db, dayRange(new Date()));
+      return today
+        ? { status: 'existing', id: today.id, start: checkInFormOf(today) }
+        : { status: 'new', start: EMPTY_CHECK_IN, prefilled: false };
+    }
+    read()
+      .then((found) => {
+        if (cancelled) return;
+        if (found.status === 'new' || found.status === 'existing') setForm(found.start);
+        setTarget(found);
+      })
+      .catch(() => {
+        if (!cancelled) setTarget({ status: 'failed' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, editId, undoneId, attempt]);
+
+  // ---- "Discard this log?" guard (same rules as the other log screens) ----
+  const [pendingLeave, setPendingLeave] = useState<{ repeat: () => void } | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const ready = target.status === 'new' || target.status === 'existing';
+  const decision = leaveDecision({
+    unsavedChoices: ready && !sameCheckInForm(form, target.start),
+    prefilled: target.status === 'new' && target.prefilled,
+    saving,
+    saved,
+    discarding,
+  });
+  const disablePrevention = usePreventRemove(decision !== 'leave', ({ repeat }) => {
+    if (decision === 'wait' || savingRef.current) return; // saving: ignore
+    setPendingLeave({ repeat });
+  });
+
+  function discard() {
+    const leave = pendingLeave;
+    setPendingLeave(null);
+    setDiscarding(true);
+    leave?.repeat();
+  }
+
+  function tryAgain() {
+    setTarget({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  }
+
+  const change = (part: Partial<CheckInForm>) => setForm((f) => ({ ...f, ...part }));
+
+  /** DONE: one save at a time. New -> Saved; existing -> back where you were. */
+  async function save() {
+    const checkIn = toNewCheckIn(form, new Date());
+    if (!checkIn || !ready || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      let createdId: string | null = null;
+      if (target.status === 'existing') {
+        if (!(await updateCheckIn(db, target.id, checkIn))) {
+          // Deleted meanwhile: trying again can't help.
+          savingRef.current = false;
+          setSaving(false);
+          setTarget({ status: 'missing' });
+          return;
+        }
+      } else {
+        const result = await saveCheckIn(db, checkIn);
+        if (result.created) createdId = result.id;
+      }
+      setSaved(true);
+      disablePrevention();
+      if (createdId) router.replace({ pathname: '/saved', params: { id: createdId, kind: 'checkin' } });
+      else router.back();
+    } catch {
+      savingRef.current = false;
+      setSaving(false);
+      setError("Couldn't save. Please try again.");
+    }
+  }
+
+  /** Delete (after the question): soft delete, then back. Never together with a save. */
+  async function deleteCheckIn() {
+    setConfirmDelete(false);
+    if (target.status !== 'existing' || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      await softDeleteCheckIn(db, target.id);
+      setSaved(true); // nothing left to discard, so leaving doesn't ask
+      disablePrevention();
+      router.back();
+    } catch {
+      savingRef.current = false;
+      setSaving(false);
+      setError("Couldn't delete. Please try again.");
+    }
+  }
+
+  const canSave = ready && form.mood !== null && !saving;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Close without saving"
+          hitSlop={spacing.sm}
+          style={styles.close}>
+          <Svg width={24} height={24} viewBox="0 0 24 24">
+            <Path d="M6 6l12 12M18 6L6 18" stroke={colors.muted} strokeWidth={3} strokeLinecap="round" />
+          </Svg>
+        </Pressable>
+      </View>
+
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+        <View style={styles.heading}>
+          <AppText weight="black" variant="title" accessibilityRole="header">
+            {target.status === 'existing' ? 'Change your check-in' : 'How are you feeling?'}
+          </AppText>
+          {ready ? <AppText color="muted">Only your mood is needed. The rest is optional.</AppText> : null}
+        </View>
+        {target.status === 'missing' ? (
+          <AppText color="brickText">This check-in was deleted, so it can&apos;t be changed.</AppText>
+        ) : null}
+        {target.status === 'failed' ? (
+          <View style={styles.group}>
+            <AppText color="brickText">Couldn&apos;t load your check-in.</AppText>
+            <ChunkyButton label="Try again" variant="outline" onPress={tryAgain} />
+          </View>
+        ) : null}
+
+        {ready ? (
+          <>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Mood" style={[styles.row, styles.wrap]}>
+              {MOODS.map((m) => (
+                <MoodOption key={m} mood={m} selected={form.mood === m} onSelect={(mood) => change({ mood })} />
+              ))}
+            </View>
+
+            <View style={styles.group}>
+              <AppText weight="black" accessibilityRole="header">
+                Stress level
+              </AppText>
+              <View accessibilityRole="radiogroup" accessibilityLabel="Stress level" style={styles.row}>
+                {STRESS_LEVELS.map((s) => (
+                  <StressOption
+                    key={s}
+                    stress={s}
+                    selected={form.stress === s}
+                    onChange={(stress) => change({ stress })}
+                  />
+                ))}
+              </View>
+              <View style={styles.ends}>
+                <AppText variant="small" color="muted">
+                  {STRESS_LOW}
+                </AppText>
+                <AppText variant="small" color="muted">
+                  {STRESS_HIGH}
+                </AppText>
+              </View>
+            </View>
+
+            <View style={styles.group}>
+              <AppText weight="black" accessibilityRole="header">
+                Sleep last night
+              </AppText>
+              <SleepStepper hours={form.sleepHours} onChange={(sleepHours) => change({ sleepHours })} />
+            </View>
+
+            <View style={styles.group}>
+              <AppText weight="black" accessibilityRole="header">
+                Moved today?
+              </AppText>
+              <View accessibilityRole="radiogroup" accessibilityLabel="Moved today" style={[styles.row, styles.wrap]}>
+                {MOVEMENTS.map(({ key, label }) => (
+                  <Chip
+                    key={key}
+                    label={label}
+                    role="radio"
+                    selected={form.movement === key}
+                    onToggle={(on) => change({ movement: on ? key : null })}
+                  />
+                ))}
+              </View>
+            </View>
+          </>
+        ) : null}
+      </ScrollView>
+
+      {/* Pinned footer: always on screen. */}
+      <View style={styles.footer}>
+        {error ? (
+          <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.center}>
+            {error}
+          </AppText>
+        ) : null}
+        <ChunkyButton
+          label="DONE"
+          size="lg"
+          onPress={save}
+          disabled={!canSave}
+          // Greyed out for want of a mood: a tap scrolls back up to the faces.
+          onPressDisabled={
+            ready && form.mood === null && !saving
+              ? () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion })
+              : undefined
+          }
+          accessibilityLabel={ready && form.mood === null ? 'Done, pick how you feel first' : 'Done'}
+        />
+        {/* A quiet link, so DONE stays the one solid button. */}
+        {target.status === 'existing' ? (
+          <Pressable
+            onPress={() => setConfirmDelete(true)}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel="Delete this check-in"
+            style={styles.delete}>
+            <AppText weight="extraBold" color="muted">
+              Delete this check-in
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <ConfirmDialog
+        visible={pendingLeave !== null}
+        title="Discard this log?"
+        message="You haven't saved these choices yet. If you leave now, they'll be lost."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard"
+        onCancel={() => setPendingLeave(null)}
+        onConfirm={discard}
+      />
+      <ConfirmDialog
+        visible={confirmDelete}
+        title="Delete this check-in?"
+        message="It will be removed from today and from your insights."
+        cancelLabel="Keep it"
+        confirmLabel="Delete"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={deleteCheckIn}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  header: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
+  close: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
+  heading: { gap: spacing.xs },
+  group: { gap: spacing.sm },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  wrap: { flexWrap: 'wrap' },
+  ends: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  footer: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    borderTopWidth: 2,
+    borderTopColor: colors.track,
+    backgroundColor: colors.bg,
+  },
+  delete: { minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  center: { textAlign: 'center' },
+});
