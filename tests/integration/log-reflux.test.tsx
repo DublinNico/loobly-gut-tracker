@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import { StyleSheet } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/index';
 import LogRefluxScreen from '@/app/log-reflux';
@@ -304,6 +305,17 @@ describe('Red flags (Scenario 3)', () => {
     expect(screen.getByTestId('gp-warning')).toBeTruthy();
     expect(screen.queryByText(REFLUX_GP_TITLE)).toBeNull();
     expect(screen.getByLabelText(new RegExp(`^\\d.*\\. ${REFLUX_GP_TITLE}$`))).toBeTruthy();
+  });
+});
+
+describe('Footer', () => {
+  it('TC-FR03-07 NO HEARTBURN and SAVE sit side by side, NO HEARTBURN first', async () => {
+    await openLog();
+    const none = screen.getByRole('button', { name: 'No heartburn' });
+    const save = screen.getByRole('button', { name: /^Save/ });
+    const row = none.parent!;
+    expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
+    expect(row.children).toEqual([none, save]);
   });
 });
 

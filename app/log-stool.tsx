@@ -310,6 +310,7 @@ export default function LogStoolScreen() {
           <ChunkyButton
             label="TRIED, NOTHING PASSED"
             variant="outline"
+            size="besideSave"
             onPress={() => save(false)}
             disabled={saving || editBlocked}
             style={styles.buttonWide}

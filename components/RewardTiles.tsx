@@ -5,6 +5,10 @@
 // header and a big number. They pop in 300ms after they appear
 // (docs/animations.md 5); nothing waits for them. Reduce Motion: no animation.
 // The Saved screen leaves them out beside a GP card.
+//
+// Each tile is ONE solid colour with a white panel set into it. A coloured
+// border round a white card looked the same, but white showed through at the
+// corners, where the border and the header didn't quite meet.
 // =============================================================================
 
 import { useEffect } from 'react';
@@ -18,6 +22,8 @@ import { colors, radii, spacing } from '@/theme';
 
 const POP_DELAY_MS = 300;
 const POP_MS = 250;
+/** How thick the coloured edge round the white panel is. */
+const EDGE = 2;
 
 type RewardTilesProps = {
   /** Days in a row; null = couldn't be read, shown as "–". */
@@ -44,30 +50,36 @@ export function RewardTiles({ streak, xpEarned }: RewardTilesProps) {
     <Animated.View style={[styles.row, pop]} testID="reward-tiles">
       {/* Each tile is one TalkBack stop: "Streak, 6 days". */}
       <View
-        style={[styles.tile, { borderColor: colors.terracotta }]}
+        testID="streak-tile"
+        style={[styles.tile, { backgroundColor: colors.terracotta }]}
         accessible
         accessibilityLabel={`Streak, ${streak === null ? 'not loaded' : streakLabel(streak)}`}>
-        <View style={[styles.header, { backgroundColor: colors.terracotta }]}>
+        <View style={styles.header}>
           <AppText weight="black" variant="small" style={styles.center}>
             STREAK
           </AppText>
         </View>
-        <AppText weight="black" variant="title" color="terracottaText" style={styles.value}>
-          {streak === null ? '–' : streakLabel(streak)}
-        </AppText>
+        <View style={styles.panel}>
+          <AppText weight="black" variant="title" color="terracottaText" style={styles.center}>
+            {streak === null ? '–' : streakLabel(streak)}
+          </AppText>
+        </View>
       </View>
       <View
-        style={[styles.tile, { borderColor: colors.berry }]}
+        testID="xp-tile"
+        style={[styles.tile, { backgroundColor: colors.berry }]}
         accessible
         accessibilityLabel={`XP earned, ${xpEarned}`}>
-        <View style={[styles.header, { backgroundColor: colors.berry }]}>
+        <View style={styles.header}>
           <AppText weight="black" variant="small" color="white" style={styles.center}>
             XP EARNED
           </AppText>
         </View>
-        <AppText weight="black" variant="title" color="berryText" style={styles.value}>
-          +{xpEarned}
-        </AppText>
+        <View style={styles.panel}>
+          <AppText weight="black" variant="title" color="berryText" style={styles.center}>
+            +{xpEarned}
+          </AppText>
+        </View>
       </View>
     </Animated.View>
   );
@@ -75,8 +87,18 @@ export function RewardTiles({ streak, xpEarned }: RewardTilesProps) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignSelf: 'stretch', gap: spacing.sm + spacing.xs },
-  tile: { flex: 1, borderWidth: 2, borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.card },
+  // The padding is the coloured edge you see round the white panel.
+  tile: { flex: 1, borderRadius: radii.lg, padding: EDGE },
   header: { paddingVertical: spacing.xs, paddingHorizontal: spacing.sm },
-  value: { textAlign: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.sm },
+  panel: {
+    flexGrow: 1, // equal heights, even if one number wraps
+    justifyContent: 'center',
+    backgroundColor: colors.card,
+    // Follows the tile's own curve, so the edge is even at the corners.
+    borderBottomLeftRadius: radii.lg - EDGE,
+    borderBottomRightRadius: radii.lg - EDGE,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+  },
   center: { textAlign: 'center' },
 });

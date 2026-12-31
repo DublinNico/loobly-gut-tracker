@@ -1,60 +1,53 @@
 import { Tabs } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import type { ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fonts, typeScale } from '@/theme';
+import { TAB_HEIGHT, TabButton, type TabName } from '@/components/TabButton';
+import { colors, spacing } from '@/theme';
 
-type TabIconProps = {
-  name: SymbolViewProps['name'];
-  color: ColorValue;
-};
+/** The four tabs, in order: the route file's name and what TalkBack calls it. */
+const TABS: { name: string; title: TabName }[] = [
+  { name: 'index', title: 'Today' },
+  { name: 'log', title: 'Log' },
+  { name: 'medicines', title: 'Medicines' },
+  { name: 'insights', title: 'Insights' },
+];
 
-function TabIcon({ name, color }: TabIconProps) {
-  return <SymbolView name={name} tintColor={color} size={26} />;
-}
+/** The line along the top of the bar. */
+const TOP_LINE = 2;
+/** Half the 6dp between two tabs in the wireframe, on each side of a tab. */
+const HALF_GAP = 3;
 
 export default function TabLayout() {
+  // Room for the phone's own navigation bar, so it never covers the tabs.
+  const bottom = Math.max(useSafeAreaInsets().bottom, spacing.sm);
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.olive,
-        tabBarInactiveTintColor: colors.muted,
+        tabBarItemStyle: { marginHorizontal: HALF_GAP },
         tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
+          height: TOP_LINE + spacing.sm + TAB_HEIGHT + bottom,
+          paddingTop: spacing.sm,
+          paddingBottom: bottom,
+          paddingHorizontal: spacing.sm + spacing.xs - HALF_GAP,
+          backgroundColor: colors.bg,
+          borderTopWidth: TOP_LINE,
+          borderTopColor: colors.track,
+          elevation: 0, // Android's own shadow; the wireframe has only the line
         },
-        tabBarLabelStyle: { fontFamily: fonts.extraBold, ...typeScale.tiny },
       }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Today',
-          tabBarIcon: ({ color }) => <TabIcon name={{ ios: 'sun.max', android: 'today', web: 'today' }} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="log"
-        options={{
-          title: 'Log',
-          tabBarIcon: ({ color }) => <TabIcon name={{ ios: 'square.and.pencil', android: 'edit_note', web: 'edit_note' }} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="medicines"
-        options={{
-          title: 'Medicines',
-          tabBarActiveTintColor: colors.berry,
-          tabBarIcon: ({ color }) => <TabIcon name={{ ios: 'pills', android: 'medication', web: 'medication' }} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="insights"
-        options={{
-          title: 'Insights',
-          tabBarIcon: ({ color }) => <TabIcon name={{ ios: 'chart.bar', android: 'insights', web: 'insights' }} color={color} />,
-        }}
-      />
+      {TABS.map(({ name, title }) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            title,
+            tabBarButton: ({ onPress, onLongPress, 'aria-selected': selected }) => (
+              <TabButton tab={title} selected={selected === true} onPress={onPress} onLongPress={onLongPress} />
+            ),
+          }}
+        />
+      ))}
     </Tabs>
   );
 }

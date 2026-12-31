@@ -17,6 +17,7 @@ import { useProgress } from '@/hooks/useProgress';
 import { fitStatsBar } from '@/lib/statsBar';
 import { NO_SYMPTOMS } from '@/lib/stool';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
+import { colors } from '@/theme';
 
 const mockState: { db: TestDb | null; params: Record<string, string> } = { db: null, params: {} };
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockState.db!.asExpo }));
@@ -205,6 +206,16 @@ describe('Saved', () => {
     await openSaved(await addStool(0));
     expect(within(await screen.findByLabelText('Streak, 2 days')).getByText('2 days')).toBeTruthy();
     expect(within(screen.getByLabelText('XP earned, 10')).getByText('+10')).toBeTruthy();
+  });
+
+  it('TC-FR13-11 each tile is one solid colour, with no border for white to show through', async () => {
+    await openSaved(await addStool(0));
+    await screen.findByTestId('reward-tiles');
+    for (const [id, color] of [['streak-tile', colors.terracotta], ['xp-tile', colors.berry]]) {
+      const tile = StyleSheet.flatten(screen.getByTestId(id).props.style);
+      expect(tile.backgroundColor).toBe(color);
+      expect(tile.borderWidth).toBeUndefined();
+    }
   });
 
   it('TC-FR13-06 a meal, a heartburn episode and a check-in show them too', async () => {

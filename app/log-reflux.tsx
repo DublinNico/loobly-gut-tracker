@@ -6,7 +6,7 @@
 //   middle  "Heartburn or reflux?" · How bad? (1-5, pick one) ·
 //           What did you feel? · When did it start? · Anything help? ·
 //           the chest-pain line (last)                                <- scrolls
-//   footer  error (if any) · NO HEARTBURN · SAVE                      <- pinned
+//   footer  error (if any) · NO HEARTBURN | SAVE                      <- pinned
 //
 // The chest-pain line is always part of the screen (CLAUDE.md, FR-03
 // Scenario 4): last in the scroll area, in small text, in every state (the
@@ -333,23 +333,26 @@ export default function LogRefluxScreen() {
             {error}
           </AppText>
         ) : null}
-        {/* Stacked, not side by side: "NO HEARTBURN" wraps onto two lines
-            in half the width of a 360dp phone. SAVE stays full width at the
-            bottom, like on the other log screens. */}
-        <ChunkyButton
-          label="NO HEARTBURN"
-          variant="outline"
-          onPress={tapNoHeartburn}
-          disabled={!canSaveNone}
-          accessibilityLabel="No heartburn"
-        />
-        <ChunkyButton
-          label="SAVE"
-          size="lg"
-          onPress={() => saveEntry(toNewReflux(form, new Date()))}
-          disabled={!canSave}
-          accessibilityLabel={form.severity === null ? 'Save, pick how bad it was first' : 'Save'}
-        />
+        {/* Side by side, in the same shares as on Log stool. */}
+        <View style={styles.buttons}>
+          <ChunkyButton
+            label="NO HEARTBURN"
+            variant="outline"
+            size="besideSave"
+            onPress={tapNoHeartburn}
+            disabled={!canSaveNone}
+            accessibilityLabel="No heartburn"
+            style={styles.buttonWide}
+          />
+          <ChunkyButton
+            label="SAVE"
+            size="lg"
+            onPress={() => saveEntry(toNewReflux(form, new Date()))}
+            disabled={!canSave}
+            accessibilityLabel={form.severity === null ? 'Save, pick how bad it was first' : 'Save'}
+            style={styles.button}
+          />
+        </View>
       </View>
 
       <ConfirmDialog
@@ -397,5 +400,9 @@ const styles = StyleSheet.create({
     borderTopColor: colors.track,
     backgroundColor: colors.bg,
   },
+  buttons: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
+  // The longer label gets a bit more of the row, so it fits on 1 line at 360dp.
+  buttonWide: { flex: 1.3 },
+  button: { flex: 1 },
   center: { textAlign: 'center' },
 });

@@ -73,6 +73,15 @@ export const colors = {
   moodMeh: '#F0B27A',
   moodOkay: '#F3CE7A',
   moodGood: '#B5CF8A',
+
+  // ---- The bottom menu (from the wireframes and assets/svg/icons/tab-*) -----
+  // Drawings and thin box edges only, never a text or button colour.
+  berryLight: '#B5577A', // the pill, and the middle bar of Insights
+  insightsRed: '#D9604F', // the last bar of Insights
+  oliveTintEdge: '#C9DCA8',
+  terracottaTintEdge: '#F0BFA8', // ours: no wireframe shows the Log tab open
+  berryTintEdge: '#E3B3C6',
+  tealTintEdge: '#B7D4DA',
 } as const;
 
 // `keyof typeof colors` = the union of all the keys above:

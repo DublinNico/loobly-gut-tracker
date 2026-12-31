@@ -55,8 +55,9 @@ One list for everything that must be done before the first Play Store build. Tic
 **Fixes afterwards (#60 and follow-ups, 2026-12-31)**
 - Streak, XP and water always share one line and one size (`lib/statsBar.ts`). They grow with the phone's font size until the line is full. This is the one exception to the "let text wrap" rule (Tony's choice).
 - Accepted: on narrow phones the numbers drop from 24 to 16 when 24 only just doesn't fit, because only type-scale sizes are used.
-- The README pictures have no intros any more, only small slow loops. GitHub starts them when the page loads, so an intro was over before anyone scrolled to it.
-- Tests: 871.
+- The README pictures have no intros any more, only loops that never stop (Gus hops and waves, tiles press and bars refill in turn). GitHub starts them when the page loads, so an intro was over before anyone scrolled to it.
+- Saved's STREAK and XP EARNED tiles are one solid colour with a white panel set in: white no longer shows through at the corners.
+- Tests: 879.
 
 **README refresh** (same pull request as Stage 8): new structure, three animated pictures in `docs/readme/` (still with Reduce Motion), and corrected facts (the app exists, encryption comes with the release build, planned features are listed apart). Real phone screenshots can replace the mockups later.
 
@@ -175,7 +176,8 @@ One list for everything that must be done before the first Play Store build. Tic
 **Decisions**
 - Food triggers stay on Log meal only; Insights links them to heartburn in the 3 hours after a meal. Nothing is asked twice.
 - NO HEARTBURN asks first instead of being disabled (a picked severity can't be un-picked).
-- Footer buttons stacked: "NO HEARTBURN" wrapped in half the width at 360dp.
+- Footer buttons side by side, like Log stool (changed 2026-12-31, Tony's choice; they were stacked). "NO HEARTBURN" gets the wider share, so it fits on one line at 360dp.
+- Big buttons (SAVE, CONTINUE and the one beside SAVE) are 54dp tall, as in the wireframes (2026-12-31; SAVE was 60, "TRIED, NOTHING PASSED" about 83). The label beside SAVE uses the small text size.
 - Chest-pain line pinned in the footer, at body size (stage review): always on screen, never the hardest text to read.
 - All heartburn chips mustard (the wireframe's terracotta and teal had no meaning).
 - "Nothing" helped is labelled "Nothing helped": Today lists tags without their headings.
@@ -377,7 +379,7 @@ Tested on phone in Expo Go: gallery on Today, buttons press down 3px, chips togg
 
 **Left over**
 - App icon, adaptive icon and splash from the asset pack are not wired into `app.json` yet (launch-screens stage, FR-26 #33; needs a development build to test).
-- Tab bar still uses Material icons; the pack's own tab icons could replace them (Stage 4?).
+- ~~Tab bar still uses Material icons.~~ Done 2026-12-31: the pack's own coloured icons, no labels, and a tinted box round the open tab, as in the wireframes (`components/TabButton.tsx`). TalkBack still reads the names.
 - Wireframe clashes to settle later: cream background (use off-white), Today's 3+2 icon tiles (slop #14), "Type 1 · Hard lumps" dot separator.
 - Haptics on button press: sounds-and-haptics stage.
 

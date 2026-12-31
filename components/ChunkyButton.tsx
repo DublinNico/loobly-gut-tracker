@@ -22,6 +22,10 @@ import { buttonVariants, chunky, colors, radii, spacing, touchTarget, typeScale,
 
 // Vertical padding inside the button (12dp).
 const PADDING_VERTICAL = spacing.sm + spacing.xs;
+// The screens' big buttons (SAVE, CONTINUE) are 54dp tall in every wireframe.
+// Less padding keeps them there; a larger font can still make them taller.
+const BIG_HEIGHT = 54;
+const PADDING_BY_SIZE = { md: PADDING_VERTICAL, lg: spacing.sm, besideSave: spacing.xxs } as const;
 // How much thinner the bottom border gets when pressed (5 - 2 = 3dp).
 const BORDER_LOSS = chunky.borderBottom - chunky.borderBottomPressed;
 
@@ -35,10 +39,10 @@ const BORDER_LOSS = chunky.borderBottom - chunky.borderBottomPressed;
  * layout, so without the extra padding the button would get 3dp shorter and
  * everything below it would jump up.)
  */
-export function chunkyPressStyle(pressed: boolean) {
+export function chunkyPressStyle(pressed: boolean, padding: number = PADDING_VERTICAL) {
   return {
     borderBottomWidth: pressed ? chunky.borderBottomPressed : chunky.borderBottom,
-    paddingBottom: pressed ? PADDING_VERTICAL + BORDER_LOSS : PADDING_VERTICAL,
+    paddingBottom: pressed ? padding + BORDER_LOSS : padding,
     transform: [{ translateY: pressed ? chunky.pressShift : 0 }],
   };
 }
@@ -53,8 +57,12 @@ type ChunkyButtonProps = {
   variant?: ButtonVariant;
   /** Optional icon shown above the label (Android Material Symbol names). */
   icon?: SymbolViewProps['name'];
-  /** 'lg' for big screen actions (SAVE), 'md' for everything else. */
-  size?: 'md' | 'lg';
+  /**
+   * 'lg' for big screen actions (SAVE), 'md' for everything else, and
+   * 'besideSave' for the second button in a footer: as tall as SAVE, with
+   * small text, so even a two-line label fits.
+   */
+  size?: keyof typeof PADDING_BY_SIZE;
   /** A disabled button is faded and can't be pressed. */
   disabled?: boolean;
   /**
@@ -100,6 +108,8 @@ export function ChunkyButton({
       style={({ pressed }) => [
         styles.base,
         size === 'lg' && styles.large,
+        size === 'besideSave' && styles.besideSave,
+        { paddingTop: PADDING_BY_SIZE[size] }, // paddingBottom changes when pressed, below
         {
           backgroundColor: colors[variantColors.bg],
           borderColor: colors[variantColors.shadow],
@@ -108,7 +118,7 @@ export function ChunkyButton({
           borderWidth: variant === 'outline' ? 2 : 0,
         },
         // Border, padding and position while held (see chunkyPressStyle).
-        chunkyPressStyle(pressed && !disabled),
+        chunkyPressStyle(pressed && !disabled, PADDING_BY_SIZE[size]),
         disabled && styles.disabled,
         style, // parent's styles go last so they can override layout
       ]}>
@@ -117,7 +127,7 @@ export function ChunkyButton({
       <AppText
         weight={size === 'lg' ? 'black' : 'extraBold'}
         color={textColor}
-        style={[styles.label, size === 'lg' && styles.labelLarge]}>
+        style={[styles.label, size === 'lg' && styles.labelLarge, size === 'besideSave' && styles.labelSmall]}>
         {label}
       </AppText>
     </Pressable>
@@ -131,14 +141,18 @@ const styles = StyleSheet.create({
     minHeight: touchTarget, // accessibility: at least 44dp tall
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    paddingTop: PADDING_VERTICAL, // paddingBottom is set above (it changes when pressed)
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
   },
   large: {
-    minHeight: 60,
+    minHeight: BIG_HEIGHT,
     borderRadius: radii.lg,
+  },
+  besideSave: {
+    minHeight: BIG_HEIGHT,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.sm,
   },
   label: {
     ...typeScale.body,
@@ -147,6 +161,9 @@ const styles = StyleSheet.create({
   labelLarge: {
     ...typeScale.body,
     letterSpacing: 1,
+  },
+  labelSmall: {
+    ...typeScale.small,
   },
   disabled: {
     opacity: 0.5,
