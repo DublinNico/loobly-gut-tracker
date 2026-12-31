@@ -11,11 +11,12 @@
 //   smoking/drinking stage (consumption_log). TalkBack says "not built yet".
 // =============================================================================
 
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { ProgressBar } from '@/components/ProgressBar';
+import { fitStatsBar } from '@/lib/statsBar';
 import { streakLabel } from '@/lib/streak';
 import type { GoalRow } from '@/lib/today';
 import { formatWater } from '@/lib/water';
@@ -36,38 +37,60 @@ type StatsBarProps = {
   waterMl: number | null;
 };
 
+/** The bar's width that isn't text: Today's side edges, three icons with their gaps, and a gap between items. */
+const STATS_ICON = 24;
+const STATS_NOT_TEXT = 2 * (spacing.md + spacing.xs) + 3 * (STATS_ICON + spacing.xs) + 2 * spacing.sm;
+
+/** Streak, XP and water: always on one line and one size, whatever the font size (lib/statsBar.ts). */
 export function StatsBar({ streak, xp, waterMl }: StatsBarProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const streakText = String(streak ?? '–');
+  const xpText = `${xp ?? '–'} XP`;
+  const waterText = statsWater(waterMl);
+  const fit = fitStatsBar([streakText, xpText, waterText], width - STATS_NOT_TEXT, fontScale);
+  // The same for all three. adjustsFontSizeToFit is only a safety net: the
+  // size already fits, but a cut-off number must never happen.
+  const text = {
+    weight: 'black',
+    variant: fit.variant,
+    maxFontSizeMultiplier: fit.maxFontSizeMultiplier,
+    numberOfLines: 1,
+    adjustsFontSizeToFit: true,
+    style: styles.statText,
+  } as const;
+  // Equal sides put XP exactly in the middle.
+  const side = fit.centred ? styles.statSide : null;
   return (
     <View style={styles.stats} testID="stats-bar">
       <View
-        style={styles.stat}
+        style={[styles.stat, side]}
         accessible
         accessibilityLabel={`Streak, ${streak === null ? 'not loaded' : streakLabel(streak)}`}>
-        <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
+        <Svg width={STATS_ICON} height={STATS_ICON} viewBox="0 0 24 24" aria-hidden>
           <Path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill={colors.terracotta} />
           <Path d="M12 13c1 2 3 3 3 5a3 3 0 0 1-6 0c0-2 2-3 3-5z" fill={colors.mustardTint} />
         </Svg>
-        <AppText weight="black" color="terracottaText" variant="title">
-          {streak ?? '–'}
+        <AppText {...text} color="terracottaText">
+          {streakText}
         </AppText>
       </View>
       <View style={styles.stat} accessible accessibilityLabel={`XP, ${xp ?? 'not loaded'}`}>
-        <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
+        <Svg width={STATS_ICON} height={STATS_ICON} viewBox="0 0 24 24" aria-hidden>
           <Path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill={colors.berry} />
         </Svg>
-        <AppText weight="black" color="berryText" variant="title">
-          {xp ?? '–'} XP
+        <AppText {...text} color="berryText">
+          {xpText}
         </AppText>
       </View>
       <View
-        style={styles.stat}
+        style={[styles.stat, side, styles.statRight]}
         accessible
         accessibilityLabel={`Water today, ${waterMl === null ? 'not loaded' : formatWater(waterMl)}`}>
-        <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
+        <Svg width={STATS_ICON} height={STATS_ICON} viewBox="0 0 24 24" aria-hidden>
           <Path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z" fill={colors.tealLight} />
         </Svg>
-        <AppText weight="black" color="tealShadow" variant="title">
-          {statsWater(waterMl)}
+        <AppText {...text} color="tealShadow">
+          {waterText}
         </AppText>
       </View>
     </View>
@@ -265,10 +288,8 @@ function HabitChip({ label, children }: { label: string; children: React.ReactNo
 }
 
 const styles = StyleSheet.create({
-  // Wraps onto a second line when a large font makes the numbers too wide.
   stats: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     columnGap: spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -276,7 +297,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderColor: colors.track,
   },
-  stat: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touchTarget },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touchTarget, flexShrink: 1 },
+  statSide: { flexGrow: 1, flexBasis: 0 },
+  statRight: { justifyContent: 'flex-end' },
+  statText: { flexShrink: 1 },
   bubble: {
     flex: 1,
     backgroundColor: colors.card,

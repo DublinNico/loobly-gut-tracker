@@ -159,9 +159,15 @@ describe('Today', () => {
     expect(screen.getByLabelText('Water today, 0 ml')).toBeTruthy();
   });
 
-  it('TC-FR13-05 the stats bar wraps, so a large font never cuts a number off', async () => {
+  it('TC-FR13-09 the stats bar never wraps, and its three numbers share one size', async () => {
+    await addStool(0);
     await openToday();
-    expect(StyleSheet.flatten(screen.getByTestId('stats-bar').props.style).flexWrap).toBe('wrap');
+    const bar = screen.getByTestId('stats-bar');
+    expect(StyleSheet.flatten(bar.props.style).flexWrap).toBeUndefined();
+    const numbers = ['1', '10 XP', '0 ml'].map((t) => within(bar).getByText(t));
+    for (const n of numbers) expect(n.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(new Set(numbers.map((n) => StyleSheet.flatten(n.props.style).fontSize)).size).toBe(1);
+    expect(new Set(numbers.map((n) => n.props.maxFontSizeMultiplier)).size).toBe(1);
   });
 });
 

@@ -242,10 +242,11 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | 1 and 2. Streak = local days in a row with a log; today not logged yet doesn't break it; a missed day does (EP: none / in a row / gap / future day; BVA: today, yesterday, the day before; month, year, leap day and clock changes) | TC-FR13-02 | Automated | `lib/__tests__/streak.test.ts` | ✅ CI |
 | 3. XP: 10 for each stool, meal, heartburn log and check-in, and 10 per day with water | TC-FR13-03 | Automated | `lib/__tests__/xp.test.ts` | ✅ CI |
 | What they're counted from: every log type, on its LOCAL day (BVA: 23:59 / 00:00); deleted rows never count; "Tried, nothing passed" and "No heartburn" do | TC-FR13-04 | Automated | `db/__tests__/streakXp.test.ts` | ✅ CI |
-| Today shows them; Undo, Delete and the first / last glass of water change them; a failed read shows "–", never 0; the water "Try again" button (shown only when the water read failed) reloads them too; the bar's style allows wrapping (`flexWrap: wrap`; the real large-font layout is the pending phone check below); a slow old read never replaces a newer one | TC-FR13-05 | Automated | `tests/integration/streak-xp.test.tsx` | ✅ CI |
+| Today shows them; Undo, Delete and the first / last glass of water change them; a failed read shows "–", never 0; the water "Try again" button (shown only when the water read failed) reloads them too; a slow old read never replaces a newer one | TC-FR13-05 | Automated | `tests/integration/streak-xp.test.tsx` | ✅ CI |
 | 3. Saved shows STREAK and XP EARNED +10 after a stool, meal, heartburn log or check-in, never beside a GP card (water doesn't open Saved) | TC-FR13-06 | Automated | `tests/integration/streak-xp.test.tsx` | ✅ CI |
 | On the phone: log a stool (+10 on Saved and Today), Undo, Delete, water, and Blood (no tiles) | TC-FR13-07 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
-| On the phone: with the font size near its largest, all three numbers at the top of Today are fully visible | TC-FR13-08 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
+| Streak, XP and water always share one line and one size: they grow with the phone's font size until the line is full (EP: 320, 360 and 412 dp phones, font sizes 0.85 to 3, short to very long numbers); XP is centred when there's room | TC-FR13-09 | Automated | `lib/__tests__/statsBar.test.ts`, `tests/integration/streak-xp.test.tsx` | ✅ CI |
+| On the phone: at the normal font size and near the largest, the three numbers at the top of Today are on one line, lined up and fully visible | TC-FR13-08 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
 
 | Today layout | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
