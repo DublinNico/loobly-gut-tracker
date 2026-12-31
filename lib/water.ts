@@ -52,13 +52,46 @@ export function removeAllWaterMessage(totalMl: number): string {
   return `All ${formatWater(totalMl)} logged today will be removed.`;
 }
 
+// ---- The daily water goal (#53) ----------------------------------------------
+
+/** The goal until the user picks their own (user_profile.water_goal_ml is NULL). */
+export const DEFAULT_WATER_GOAL_ML = 2000;
+
+/** The goals the picker offers: 1 L to 4 L in 250 ml steps (the database allows only these). */
+export const WATER_GOAL_CHOICES: readonly number[] = Array.from({ length: 13 }, (_, i) => 1000 + i * 250);
+
+/** The goal picker's safety line. The app never suggests an amount (CLAUDE.md: never advise). */
+export const WATER_GOAL_SAFETY = 'If a doctor has told you how much to drink, follow their advice.';
+
+/** What Gus says in the "goal reached" popup. */
+export const WATER_GOAL_REACHED = "Well done! You've hit your water goal!";
+
 /**
- * Past 4 L in a day, + asks first at each whole litre (4 L, 5 L, 6 L…), so a
- * run of taps by mistake gets caught. Not a limit: the user can keep adding.
+ * Did this + reach the goal? True only when the total goes from under the goal
+ * to at or over it. Not known before (null) = no: we can't tell it was this tap.
+ * O(1).
  */
-export const WATER_CHECK_FROM_ML = 4000;
-export function needsWaterCheck(ml: number | null): boolean {
-  return ml !== null && ml >= WATER_CHECK_FROM_ML && ml % 1000 === 0;
+export function reachedGoal(beforeMl: number | null, afterMl: number, goalMl: number): boolean {
+  return beforeMl !== null && beforeMl < goalMl && afterMl >= goalMl;
+}
+
+/**
+ * From how much + asks "Add another glass?" first: 2 L above the goal, and
+ * never below 4 L (a 2 L goal asks from 4 L, a 3 L goal from 5 L).
+ */
+export function waterCheckFrom(goalMl: number = DEFAULT_WATER_GOAL_ML): number {
+  return Math.max(4000, goalMl + 2000);
+}
+
+/**
+ * From there, + asks first at that amount and every litre after it (e.g. 4 L,
+ * 5 L, 6 L…), so a run of taps by mistake gets caught. Not a limit: the user
+ * can keep adding.
+ */
+export function needsWaterCheck(ml: number | null, goalMl: number | null = DEFAULT_WATER_GOAL_ML): boolean {
+  if (ml === null || goalMl === null) return false; // goal not known: don't guess where to ask
+  const from = waterCheckFrom(goalMl);
+  return ml >= from && (ml - from) % 1000 === 0;
 }
 export function waterCheckMessage(ml: number): string {
   return `You've logged ${formatWater(ml)} today. Add another glass?`;

@@ -134,5 +134,10 @@ CREATE TABLE user_profile (
   id            INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
   intro_seen_at TEXT,
   created_at    TEXT NOT NULL,
-  updated_at    TEXT NOT NULL
+  updated_at    TEXT NOT NULL,
+  -- v8 (#53): the daily water goal (NULL = 2 L; 1-4 L in 250 ml steps) and
+  -- the local day (YYYY-MM-DD) the "goal reached" popup last showed.
+  water_goal_ml INTEGER
+    CHECK (water_goal_ml IS NULL OR (water_goal_ml BETWEEN 1000 AND 4000 AND water_goal_ml % 250 = 0)),
+  water_goal_celebrated_on TEXT
 );

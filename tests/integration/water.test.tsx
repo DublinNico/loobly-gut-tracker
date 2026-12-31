@@ -29,7 +29,12 @@ jest.mock('expo-router', () => {
 jest.mock('@/db/key', () => ({ DB_KEY_PATTERN: /^[0-9a-f]{64}$/, getOrCreateDbKey: jest.fn() }));
 let mockUuid = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `id-${++mockUuid}` }));
-jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: 'light' } }));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light' },
+  NotificationFeedbackType: { Success: 'success' },
+}));
 
 // ---- Helpers -----------------------------------------------------------------
 type Row = { id: string; amount_ml: number; deleted_at: string | null };
@@ -142,7 +147,7 @@ describe('+ Glass of water (Scenario 1)', () => {
     expect(await screen.findByText('1.25 L today')).toBeTruthy(); // the tile
     expect(screen.getByLabelText('Water today, 1.25 L')).toBeTruthy(); // the stats bar, with the space
     expect(screen.getByText('1.25 L')).toBeTruthy();
-    expect(screen.getByLabelText('Drink 2 L water, 1.25 L / 2 L')).toBeTruthy(); // Daily goals
+    expect(screen.getByRole('button', { name: 'Drink 2 L water, 1.25 L / 2 L' })).toBeTruthy(); // Daily goals
   });
 
   it('TC-FR05-01 a tap adds 250 ml on screen BEFORE the save finishes, then saves one glass', async () => {

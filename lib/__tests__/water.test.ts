@@ -5,6 +5,9 @@ import {
   formatWater,
   GLASS_ML,
   needsWaterCheck,
+  reachedGoal,
+  WATER_GOAL_CHOICES,
+  waterCheckFrom,
   REMOVE_LAST_GLASS,
   removeAllWaterMessage,
   waterChangeText,
@@ -64,8 +67,55 @@ describe('needsWaterCheck (a run of taps by mistake)', () => {
     expect(needsWaterCheck(ml)).toBe(ask);
   });
 
+  it('TC-FR05-14 a goal that couldn\'t be read (null) never asks: no guessing where to start', () => {
+    expect(needsWaterCheck(4000, null)).toBe(false);
+    expect(needsWaterCheck(6000, null)).toBe(false);
+  });
+
+  // With the user's own goal: from goal + 2 L (never below 4 L), then each litre.
+  it.each([
+    [2000, 4000, true],
+    [3000, 4000, false],
+    [3000, 5000, true],
+    [3000, 6000, true],
+    [2250, 4250, true],
+    [2250, 5000, false],
+    [2250, 5250, true],
+    [4000, 5000, false],
+    [4000, 6000, true],
+    [1000, 4000, true], // a small goal still asks from 4 L
+  ])('TC-FR05-14 goal %i: %i ml -> ask first: %s', (goal, ml, ask) => {
+    expect(needsWaterCheck(ml, goal)).toBe(ask);
+  });
+
+  it('TC-FR05-14 the check starts 2 L above the goal, never below 4 L', () => {
+    expect([1000, 2000, 2500, 4000].map((g) => waterCheckFrom(g))).toEqual([4000, 4000, 4500, 6000]);
+  });
+
   it('TC-FR05-10 the question says how much is logged', () => {
     expect(waterCheckMessage(4000)).toBe("You've logged 4 L today. Add another glass?");
+  });
+});
+
+describe('the water goal (#53)', () => {
+  it('TC-FR05-12 the picker offers 1 L to 4 L in 250 ml steps', () => {
+    expect(WATER_GOAL_CHOICES[0]).toBe(1000);
+    expect(WATER_GOAL_CHOICES[WATER_GOAL_CHOICES.length - 1]).toBe(4000);
+    expect(WATER_GOAL_CHOICES).toHaveLength(13);
+    expect(WATER_GOAL_CHOICES.every((ml, i) => i === 0 || ml - WATER_GOAL_CHOICES[i - 1] === 250)).toBe(true);
+  });
+
+  // BVA around the goal.
+  it.each([
+    [1750, 2000, 2000, true], // reaches it exactly
+    [1900, 2150, 2000, true], // passes it
+    [2000, 2250, 2000, false], // already there
+    [1500, 1750, 2000, false], // not yet
+    [null, 2000, 2000, false], // total wasn't known: can't tell it was this tap
+    [2250, 2500, 2500, true], // the user's own 2.5 L goal
+    [2500, 2750, 2500, false], // already reached earlier
+  ] as const)('TC-FR05-13 %s -> %s ml with a %i goal: reached = %s', (before, after, goal, reached) => {
+    expect(reachedGoal(before, after, goal)).toBe(reached);
   });
 });
 

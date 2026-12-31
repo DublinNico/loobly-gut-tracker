@@ -12,7 +12,7 @@
 //   smoking/drinking stage (consumption_log). TalkBack says "not built yet".
 // =============================================================================
 
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
@@ -50,7 +50,10 @@ export function StatsBar({ waterMl }: { waterMl: number | null }) {
           – XP
         </AppText>
       </View>
-      <View style={styles.stat} accessible accessibilityLabel={`Water today, ${waterMl === null ? 'not loaded' : formatWater(waterMl)}`}>
+      <View
+        style={styles.stat}
+        accessible
+        accessibilityLabel={`Water today, ${waterMl === null ? 'not loaded' : formatWater(waterMl)}`}>
         <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
           <Path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z" fill={colors.tealLight} />
         </Svg>
@@ -83,7 +86,11 @@ const GOAL_COLOR: Record<GoalRow['key'], ColorName> = {
   mood: 'berry',
 };
 
-export function DailyGoals({ rows }: { rows: GoalRow[] }) {
+/**
+ * Daily goals. `onPressWater` makes the water row a button that opens the
+ * water goal picker (#53); a teal "Set your water goal" line says so.
+ */
+export function DailyGoals({ rows, onPressWater }: { rows: GoalRow[]; onPressWater?: () => void }) {
   const done = rows.filter((r) => r.done).length;
   return (
     <View style={styles.goals} testID="daily-goals">
@@ -95,28 +102,70 @@ export function DailyGoals({ rows }: { rows: GoalRow[] }) {
           {done} of {rows.length}
         </AppText>
       </View>
-      {rows.map((r) => (
-        <View key={r.key} style={styles.goalRow}>
-          <GoalCheck done={r.done} color={GOAL_COLOR[r.key]} />
-          <View style={styles.goalBody}>
-            <View style={styles.goalText}>
-              <AppText weight="extraBold" style={styles.goalLabel}>
-                {r.label}
-              </AppText>
-              <AppText weight="extraBold" color="muted">
-                {r.shown}
-              </AppText>
+      {rows.map((r) => {
+        const editable = r.key === 'water' && onPressWater !== undefined;
+        const content = (
+          <>
+            <GoalCheck done={r.done} color={GOAL_COLOR[r.key]} />
+            <View style={styles.goalBody}>
+              <View style={styles.goalText}>
+                <AppText weight="extraBold" style={styles.goalLabel}>
+                  {r.label}
+                </AppText>
+                <AppText weight="extraBold" color="muted">
+                  {r.shown}
+                </AppText>
+              </View>
+              <ProgressBar
+                value={r.value}
+                max={r.max}
+                color={GOAL_COLOR[r.key]}
+                accessibilityLabel={`${r.label}, ${r.notBuilt ? 'not built yet' : r.value === null ? "couldn't load" : r.shown}${r.done ? ', done' : ''}`}
+              />
+              {/* Says plainly that the goal can be set (the whole row is the button). */}
+              {editable ? (
+                <View style={styles.setGoal}>
+                  <PencilIcon />
+                  <AppText weight="extraBold" variant="small" color="tealShadow">
+                    Set your water goal
+                  </AppText>
+                </View>
+              ) : null}
             </View>
-            <ProgressBar
-              value={r.value}
-              max={r.max}
-              color={GOAL_COLOR[r.key]}
-              accessibilityLabel={`${r.label}, ${r.notBuilt ? 'not built yet' : r.value === null ? "couldn't load" : r.shown}${r.done ? ', done' : ''}`}
-            />
+          </>
+        );
+        return editable ? (
+          <Pressable
+            key={r.key}
+            onPress={onPressWater}
+            accessibilityRole="button"
+            accessibilityLabel={`${r.label}, ${r.value === null ? "couldn't load" : r.shown}${r.done ? ', done' : ''}`}
+            accessibilityHint="Set your water goal"
+            style={({ pressed }) => [styles.goalRow, pressed && styles.goalRowPressed]}>
+            {content}
+          </Pressable>
+        ) : (
+          <View key={r.key} style={styles.goalRow}>
+            {content}
           </View>
-        </View>
-      ))}
+        );
+      })}
     </View>
+  );
+}
+
+/** A small teal pencil before "Set your water goal". Decoration only. */
+function PencilIcon() {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" aria-hidden>
+      <Path
+        d="M4 20h4l10.5-10.5a2.8 2.8 0 0 0-4-4L4 16v4z"
+        stroke={colors.tealShadow}
+        strokeWidth={2.2}
+        fill="none"
+        strokeLinejoin="round"
+      />
+    </Svg>
   );
 }
 
@@ -127,7 +176,14 @@ function GoalCheck({ done, color }: { done: boolean; color: ColorName }) {
       {done ? (
         <>
           <Circle cx={16} cy={16} r={15} fill={colors[color]} />
-          <Path d="M9.5 16.5l4.5 4.5 8.5-9" stroke={colors.white} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <Path
+            d="M9.5 16.5l4.5 4.5 8.5-9"
+            stroke={colors.white}
+            strokeWidth={3}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </>
       ) : (
         <Circle cx={16} cy={16} r={13.5} stroke={colors.border} strokeWidth={3} fill="none" />
@@ -148,13 +204,34 @@ export function HabitChips() {
         <Path d="M20 4c-2 2 2 3 0 6" stroke={colors.muted} strokeWidth={1.8} fill="none" strokeLinecap="round" />
       </HabitChip>
       <HabitChip label="Vape">
-        <Rect x={9} y={7} width={6} height={15} rx={2.5} fill={colors.tealTint} stroke={colors.teal} strokeWidth={1.8} />
+        <Rect
+          x={9}
+          y={7}
+          width={6}
+          height={15}
+          rx={2.5}
+          fill={colors.tealTint}
+          stroke={colors.teal}
+          strokeWidth={1.8}
+        />
         <Path d="M11 7V4h2v3" stroke={colors.teal} strokeWidth={1.8} fill="none" strokeLinecap="round" />
         <Circle cx={12} cy={17} r={1.3} fill={colors.teal} />
       </HabitChip>
       <HabitChip label="Drink">
-        <Path d="M6 6h10l-1 15H7z" fill={colors.mustardTint} stroke={colors.mustardShadow} strokeWidth={1.8} strokeLinejoin="round" />
-        <Path d="M16 9h2a2 2 0 0 1 0 6h-2.5" stroke={colors.mustardShadow} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+        <Path
+          d="M6 6h10l-1 15H7z"
+          fill={colors.mustardTint}
+          stroke={colors.mustardShadow}
+          strokeWidth={1.8}
+          strokeLinejoin="round"
+        />
+        <Path
+          d="M16 9h2a2 2 0 0 1 0 6h-2.5"
+          stroke={colors.mustardShadow}
+          strokeWidth={1.8}
+          fill="none"
+          strokeLinecap="round"
+        />
       </HabitChip>
     </View>
   );
@@ -206,6 +283,9 @@ const styles = StyleSheet.create({
   },
   goalsHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap' },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + spacing.xs },
+  // The tappable water row: at least 44 dp tall, and a tint while pressed.
+  goalRowPressed: { backgroundColor: colors.tealTint, borderRadius: radii.sm },
+  setGoal: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   goalBody: { flex: 1, gap: spacing.xs },
   // If the name and the number don't fit on one line (big font sizes), the
   // number moves under the name instead of squashing it.

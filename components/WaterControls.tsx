@@ -38,6 +38,8 @@ import { colors, spacing, touchTarget } from '@/theme';
 type WaterControlsProps = {
   /** Today's total in ml, or null before the first read. */
   ml: number | null;
+  /** The user's water goal: "Add another glass?" starts 2 L above it (never below 4 L). null = not known (no question). */
+  goalMl?: number | null;
   /** Bumped per counted + tap (tick and pulse). */
   confirmKey: number;
   error: string | null;
@@ -52,6 +54,7 @@ type WaterControlsProps = {
 
 export function WaterControls({
   ml,
+  goalMl,
   confirmKey,
   error,
   loadFailed,
@@ -73,7 +76,7 @@ export function WaterControls({
           label="+ Glass of water"
           detail={ml === null ? undefined : waterTodayText(ml)}
           accessibilityLabel={waterButtonLabel(ml)}
-          onPress={() => (needsWaterCheck(ml) ? setConfirmMore(true) : onAdd())}
+          onPress={() => (needsWaterCheck(ml, goalMl) ? setConfirmMore(true) : onAdd())}
           confirmKey={confirmKey}
           onLongPress={hasWater ? () => setConfirmAll(true) : undefined}
           longPressLabel={REMOVE_ALL_WATER}

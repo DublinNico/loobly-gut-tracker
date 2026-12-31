@@ -5,7 +5,7 @@ import { localDay, MAX_UTC_OFFSET_MIN, MIN_UTC_OFFSET_MIN, offsetMinutesAt } fro
 import { MEAL_TYPE_LABEL, mealTagLabel, type MealTag, type MealType } from '@/lib/meal';
 import { refluxTagLabel, severityText, type RefluxTag, type Severity } from '@/lib/reflux';
 import { SYMPTOM_LABEL, type BristolType, type StoolSymptoms } from '@/lib/stool';
-import { formatWater } from '@/lib/water';
+import { DEFAULT_WATER_GOAL_ML, formatWater } from '@/lib/water';
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -108,7 +108,8 @@ export type GoalRow = {
 };
 
 export const MEALS_GOAL = 3;
-export const WATER_GOAL_ML = 2000;
+/** The default water goal (the user can pick their own: lib/water.ts). */
+export const WATER_GOAL_ML = DEFAULT_WATER_GOAL_ML;
 
 /**
  * Today's goals from what was counted. Pass null for anything that failed to
@@ -121,7 +122,11 @@ export function dailyGoals(counts: {
   meals: number | null;
   waterMl: number | null;
   checkIns: number | null | 'notBuilt';
+  /** The user's water goal in ml; the default 2 L when not given; null = couldn't be read. */
+  waterGoalMl?: number | null;
 }): GoalRow[] {
+  const goalKnown = counts.waterGoalMl !== null;
+  const waterGoal = counts.waterGoalMl ?? WATER_GOAL_ML;
   const row = (key: GoalRow['key'], label: string, value: number | null, max: number, shown: (v: number) => string): GoalRow => ({
     key,
     label,
@@ -137,9 +142,12 @@ export function dailyGoals(counts: {
     // Over the goal still counts (a goal, not a limit): "2.25 L / 2 L", done,
     // like "2/1" for stools. The tick and full bar say it's done; no extra
     // words, so the row's text stays short enough not to squash the label.
-    row('water', `Drink ${formatWater(WATER_GOAL_ML)} water`, counts.waterMl, WATER_GOAL_ML, (v) =>
-      `${formatWater(v)} / ${formatWater(WATER_GOAL_ML)}`,
-    ),
+    // Goal not known: "Drink water" with "–" (never a guessed 2 L), never done.
+    goalKnown
+      ? row('water', `Drink ${formatWater(waterGoal)} water`, counts.waterMl, waterGoal, (v) =>
+          `${formatWater(v)} / ${formatWater(waterGoal)}`,
+        )
+      : row('water', 'Drink water', null, waterGoal, String),
     counts.checkIns === 'notBuilt'
       ? { ...row('mood', 'Mood check-in', null, 1, String), notBuilt: true }
       : row('mood', 'Mood check-in', counts.checkIns, 1, (v) => `${v}/1`),

@@ -46,11 +46,15 @@ import { LogTile } from '@/components/LogTile';
 import { DailyGoals, HabitChips, SpeechBubble, StatsBar } from '@/components/TodayParts';
 import { Mascot } from '@/components/Mascot';
 import { TimelineItem } from '@/components/TimelineItem';
+import { GoalCelebration } from '@/components/GoalCelebration';
 import { WaterControls } from '@/components/WaterControls';
+import { WaterGoalSheet } from '@/components/WaterGoalSheet';
 import { listDayEntries, softDeleteMeal, softDeleteReflux, softDeleteStool, type DayEntry } from '@/db/db';
 import { dailyGoals, dayRange, todayGreeting } from '@/lib/today';
+import { DEFAULT_WATER_GOAL_ML } from '@/lib/water';
 import { takeScrollTodayToTop } from '@/lib/todayScroll';
 import { useTodayWater } from '@/hooks/useTodayWater';
+import { useWaterGoal } from '@/hooks/useWaterGoal';
 import { colors, spacing, typeScale } from '@/theme';
 
 // Layout numbers from the wireframe (Main.png).
@@ -85,17 +89,35 @@ export default function TodayScreen() {
   // ---- Water (Stage 7): + Glass of water, − and Remove all (hooks/useTodayWater.ts) ----
   const water = useTodayWater(db);
   const loadWater = water.load;
+  // ---- The water goal (#53): the user's own goal, and the once-a-day popup ----
+  const goal = useWaterGoal(db);
+  const loadGoal = goal.load;
+  const [goalPickerOpen, setGoalPickerOpen] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
+  // A + just reached the goal (and was saved): show the popup if it hasn't shown today.
+  const { claimCelebration } = goal;
+  useEffect(() => {
+    if (water.goalReachedKey === 0) return;
+    let cancelled = false;
+    claimCelebration(dayRange(new Date()).day).then((show) => {
+      if (show && !cancelled) setCelebrating(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [water.goalReachedKey, claimCelebration]);
 
   /** Reads today's entries and water. Today = the phone's local day right now. */
   const load = useCallback(async () => {
     loadWater();
+    loadGoal();
     try {
       const { entries, mealsFailed, refluxFailed } = await listDayEntries(db, dayRange(new Date()));
       setList({ status: 'loaded', entries, mealsFailed, refluxFailed });
     } catch {
       setList({ status: 'failed' });
     }
-  }, [db, loadWater]);
+  }, [db, loadWater, loadGoal]);
 
   // Gus's idle animation (docs/animations.md 3): a new key on every focus
   // replays his drop-in; 0 while Today is out of view stops him.
@@ -153,7 +175,9 @@ export default function TodayScreen() {
   // goals and Gus's bubble popping in one by one and pushing the tiles down.
   // Local reads take a few ms, so this is a fade, never a spinner. Later
   // visits are already shown, so they don't fade again.
-  const ready = list.status !== 'loading' && (water.ml !== null || water.loadFailed);
+  // Also waits for the water goal, so the goal row never flashes a guessed 2 L.
+  const ready =
+    list.status !== 'loading' && (water.ml !== null || water.loadFailed) && (goal.goalMl !== null || goal.loadFailed);
   // Once shown, Today stays shown (a later reload that briefly forgets the
   // water total mustn't hide it or replay Gus).
   const [shownOnce, setShownOnce] = useState(false);
@@ -178,6 +202,7 @@ export default function TodayScreen() {
           meals: list.mealsFailed ? null : entries.filter((e) => e.kind === 'meal').length,
           waterMl,
           checkIns: 'notBuilt', // PLACEHOLDER: check-ins arrive in Stage 7b ("–", never a made-up 0)
+          waterGoalMl: goal.goalMl,
         })
       : null;
 
@@ -199,7 +224,8 @@ export default function TodayScreen() {
           </View>
 
           {/* Group 3: daily goals. */}
-          {goals ? <DailyGoals rows={goals} /> : null}
+          {/* Tapping the water row opens the goal picker. */}
+          {goals ? <DailyGoals rows={goals} onPressWater={() => setGoalPickerOpen(true)} /> : null}
 
           {/* Group 4: the log tiles (stool first, the main goal), then the habit chips. */}
           <View style={styles.group}>
@@ -243,7 +269,8 @@ export default function TodayScreen() {
                 confirmKey={water.confirmKey}
                 error={water.error}
                 loadFailed={water.loadFailed}
-                onAdd={water.add}
+                goalMl={goal.goalMl}
+                onAdd={() => water.add(goal.goalMl)}
                 onRemoveLast={water.removeLast}
                 onRemoveAll={water.removeAll}
                 onRetryLoad={water.load}
@@ -321,6 +348,14 @@ export default function TodayScreen() {
         onCancel={() => setPendingDelete(null)}
         onConfirm={confirmDelete}
       />
+      {/* #53: the goal picker and the "goal reached" popup (each dims Today behind it). */}
+      <WaterGoalSheet
+        visible={goalPickerOpen}
+        goalMl={goal.goalMl ?? DEFAULT_WATER_GOAL_ML}
+        onSave={goal.saveGoal}
+        onClose={() => setGoalPickerOpen(false)}
+      />
+      <GoalCelebration visible={celebrating} totalMl={waterMl} onClose={() => setCelebrating(false)} />
     </SafeAreaView>
   );
 }

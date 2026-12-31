@@ -24,7 +24,14 @@ import { AccessibilityInfo } from 'react-native';
 
 import { insertWater, removeAllWater, removeLastWater, waterTotalForDay } from '@/db/db';
 import { dayRange } from '@/lib/today';
-import { GLASS_ML, WATER_ADD_FAILED, WATER_REMOVE_FAILED, waterChangeText } from '@/lib/water';
+import {
+  DEFAULT_WATER_GOAL_ML,
+  GLASS_ML,
+  reachedGoal,
+  WATER_ADD_FAILED,
+  WATER_REMOVE_FAILED,
+  waterChangeText,
+} from '@/lib/water';
 
 export function useTodayWater(db: SQLiteDatabase) {
   // Today's total in ml as shown (null = not known: still loading, or the read failed).
@@ -33,6 +40,9 @@ export function useTodayWater(db: SQLiteDatabase) {
   const [error, setError] = useState<string | null>(null);
   // Bumped once per + tap: QuickLogButton plays its tick and pulse.
   const [confirmKey, setConfirmKey] = useState(0);
+  // Bumped when a + (once saved) took today's total up to the goal (#53):
+  // Today then checks whether the "goal reached" popup has shown today.
+  const [goalReachedKey, setGoalReachedKey] = useState(0);
   // The total as shown right now (state lands on the next render; this is
   // current at once, so quick taps build on each other).
   const shownRef = useRef<number | null>(null);
@@ -100,11 +110,15 @@ export function useTodayWater(db: SQLiteDatabase) {
    * saves (a failed save takes it back off). Not known (failed read, or a new
    * day): save first, then read the real total. Never guess.
    */
-  async function add() {
+  async function add(goalMl: number | null = DEFAULT_WATER_GOAL_ML) {
     setError(null);
     editsRef.current += 1;
     const known = totalKnownForToday();
+    // Did this glass reach the goal? Only when the total before it and the
+    // goal are both known (a goal that couldn't be read never celebrates).
+    let reached = false;
     if (known) {
+      reached = goalMl !== null && reachedGoal(shownRef.current, (shownRef.current ?? 0) + GLASS_ML, goalMl);
       const total = change(GLASS_ML);
       AccessibilityInfo.announceForAccessibility(waterChangeText('added', GLASS_ML, total));
     }
@@ -117,6 +131,10 @@ export function useTodayWater(db: SQLiteDatabase) {
       await glass;
       // The tick and pulse say "saved", so they wait for the save (a few ms).
       setConfirmKey((n) => n + 1);
+      // Like the tick: only once it's saved. And only if the total is still at
+      // the goal: an earlier glass whose save failed was taken back off, so
+      // this one may not reach it after all.
+      if (reached && goalMl !== null && (shownRef.current ?? 0) >= goalMl) setGoalReachedKey((n) => n + 1);
       // Not known before, or forgotten while saving (a failed read): read the real total.
       if (!known || shownRef.current === null) {
         pendingRef.current.delete(glass);
@@ -174,7 +192,9 @@ export function useTodayWater(db: SQLiteDatabase) {
     loadFailed,
     error,
     confirmKey,
+    goalReachedKey,
     load,
+    /** + Glass of water. Pass the user's goal so reaching it can be celebrated. */
     add,
     removeLast: () => remove('last'),
     removeAll: () => remove('all'),

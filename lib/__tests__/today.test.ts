@@ -133,6 +133,17 @@ describe('dailyGoals', () => {
     expect(water(14000)).toBe('14 L / 2 L');
   });
 
+  it('TC-FR05-12 the water row uses the user\'s own goal (label, numbers and when it\'s done)', () => {
+    const water = (ml: number) => dailyGoals({ stools: 0, meals: 0, waterMl: ml, checkIns: 0, waterGoalMl: 2500 })[2];
+    expect(water(2250)).toMatchObject({ label: 'Drink 2.5 L water', shown: '2.25 L / 2.5 L', max: 2500, done: false });
+    expect(water(2500)).toMatchObject({ shown: '2.5 L / 2.5 L', done: true });
+  });
+
+  it('TC-FR05-12 a goal that couldn\'t be read (null): "Drink water" with "–", never done, never a guessed 2 L', () => {
+    const row = dailyGoals({ stools: 0, meals: 0, waterMl: 3000, checkIns: 0, waterGoalMl: null })[2];
+    expect(row).toMatchObject({ label: 'Drink water', shown: '–', done: false });
+  });
+
   it('TC-FR13-01 water uses the same units as the tile: ml under a litre (one glass is "250 ml", not "0.25")', () => {
     const water = (ml: number) => dailyGoals({ stools: 0, meals: 0, waterMl: ml, checkIns: 0 })[2].shown;
     expect(water(0)).toBe('0 ml / 2 L');

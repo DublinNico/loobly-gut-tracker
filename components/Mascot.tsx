@@ -61,9 +61,12 @@ type MascotProps = {
   /**
    * 'idle' = Today's drop-in, bob, sway and blink (docs/animations.md 3).
    * 'intro' = the first-launch drop from high up, a buzz as he lands, two
-   * waves, then the idle bob (docs/animations.md 1). Default 'none'.
+   * waves, then the idle bob (docs/animations.md 1).
+   * 'cheer' = one celebration jump: a small crouch, up, a squash and stretch
+   * on landing, a little hop; the sprout lags and settles ~100ms after his
+   * body (docs/animations.md 5b). Plays once. Default 'none'.
    */
-  animation?: 'idle' | 'intro' | 'none';
+  animation?: 'idle' | 'intro' | 'cheer' | 'none';
   /**
    * Starts the animation: bump it each time the screen gains focus (1, 2, 3…)
    * to replay the drop-in; 0 = stopped (screen not focused).
@@ -119,6 +122,9 @@ export const INTRO_DROP_MS = 800;
 export const INTRO_LAND_MS = 440;
 const WAVE_DEG = -22;
 const WAVE_LEG_MS = 125; // two waves (out, back, out, back) in 500ms
+/** The cheer (docs/animations.md 5b): crouch 100ms, jump, land at 400ms, hop, settled by 700ms. */
+export const CHEER_LAND_MS = 400;
+export const CHEER_MS = 700;
 
 export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animation = 'none', playKey = 0 }: MascotProps) {
   const onOlive = mood === 'onOlive';
@@ -163,6 +169,40 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
       return;
     }
     reset();
+    if (animation === 'cheer') {
+      // CHEER (CLAUDE.md Motion: Gus): a small crouch before the jump (squash
+      // down), up 24 (stretched tall), down, squash on landing, a hop of 10,
+      // settle. Ease in and out, never linear.
+      const t = (to: number, duration: number, easing = gentle) => withTiming(to, { duration, easing });
+      dropY.value = withSequence(
+        withDelay(100, t(-24, 150, out)),
+        t(0, 150, Easing.in(Easing.quad)),
+        t(-10, 120, out),
+        t(0, 180, gentle),
+      );
+      squashX.value = withSequence(
+        t(1.08, 100, out), // crouch: wider...
+        t(0.94, 150, out), // ...then stretched thin on the way up
+        withDelay(150, t(1.12, 50, out)), // landing squash
+        t(0.97, 120),
+        t(1, 130),
+      );
+      squashY.value = withSequence(
+        t(0.9, 100, out), // ...and lower
+        t(1.08, 150, out), // tall on the way up
+        withDelay(150, t(0.86, 50, out)),
+        t(1.04, 120),
+        t(1, 130),
+      );
+      // The sprout lags behind his body: it tips back as he rises, swings
+      // forward as he lands, and settles ~100ms after he does.
+      sway.value = withSequence(
+        withDelay(100, t(-10, 150, out)),
+        t(8, 150),
+        withDelay(CHEER_MS - CHEER_LAND_MS, t(0, 200)),
+      );
+      return reset;
+    }
     const intro = animation === 'intro';
     // Then, in both: bob, sway and blink for ever (from step 2 below).
     const settled = intro ? INTRO_DROP_MS + 100 : DROP_MS;
