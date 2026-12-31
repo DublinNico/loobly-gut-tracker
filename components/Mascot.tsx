@@ -106,6 +106,9 @@ const ORIGIN_SPROUT = origin(54, 7);
 const ORIGIN_EYES = origin(59, 46);
 const ORIGIN_SHADOW = origin(52, 97);
 const ORIGIN_ARM_R = origin(89, 56);
+// Cheering's arms swing around their shoulders (docs/animations.md 5).
+const ORIGIN_CHEER_L = origin(18, 58);
+const ORIGIN_CHEER_R = origin(89, 54);
 const gentle = Easing.inOut(Easing.sin);
 const out = Easing.out(Easing.cubic);
 /** The drop-in: 600ms, falling (330ms), squash, a small rebound and settle. */
@@ -144,10 +147,11 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
   const grow = useSharedValue(1); // intro: 0.8 -> 1
   const fade = useSharedValue(1); // intro: 0 -> 1
   const wave = useSharedValue(0); // right arm, degrees
+  const armSwing = useSharedValue(0); // cheer: arms swing, degrees (left +, right −)
   const shadowIn = useSharedValue(1); // intro: shadow 0.3 -> 1
 
   useEffect(() => {
-    const all = [dropY, bobY, squashX, squashY, sway, blink, grow, fade, wave, shadowIn];
+    const all = [dropY, bobY, squashX, squashY, sway, blink, grow, fade, wave, shadowIn, armSwing];
     let landTimer: ReturnType<typeof setTimeout> | undefined;
     const reset = () => {
       clearTimeout(landTimer);
@@ -155,6 +159,7 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
       grow.value = 1;
       fade.value = 1;
       wave.value = 0;
+      armSwing.value = 0;
       shadowIn.value = 1;
       dropY.value = 0;
       bobY.value = 0;
@@ -201,6 +206,8 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
         t(8, 150),
         withDelay(CHEER_MS - CHEER_LAND_MS, t(0, 200)),
       );
+      // Arms swing ±15°, opposite to each other, 4 swings, then rest (0–640ms).
+      armSwing.value = withSequence(t(15, 80), t(-15, 160), t(15, 160), t(-15, 160), t(0, 80));
       return reset;
     }
     const intro = animation === 'intro';
@@ -276,7 +283,7 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
       -1,
     );
     return reset; // leaving the screen (or unmounting) stops everything
-  }, [animation, playKey, reduceMotion, dropY, bobY, squashX, squashY, sway, blink, grow, fade, wave, shadowIn]);
+  }, [animation, playKey, reduceMotion, dropY, bobY, squashX, squashY, sway, blink, grow, fade, wave, shadowIn, armSwing]);
 
   const gusStyle = useAnimatedStyle(() => ({
     opacity: fade.value,
@@ -287,6 +294,8 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
     ],
   }));
   const armStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${wave.value}deg` }] }));
+  const cheerArmL = useAnimatedStyle(() => ({ transform: [{ rotate: `${armSwing.value}deg` }] }));
+  const cheerArmR = useAnimatedStyle(() => ({ transform: [{ rotate: `${-armSwing.value}deg` }] }));
   const sproutStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${sway.value}deg` }] }));
   const eyesStyle = useAnimatedStyle(() => ({ transform: [{ scaleY: blink.value }] }));
   // His shadow stays on the ground and shrinks while he's up in the air
@@ -339,13 +348,23 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
             </Svg>
           </Animated.View>
         ) : null}
+        {/* Cheering: each raised arm in its own layer, so it can swing at the shoulder. */}
+        {mood === 'cheering'
+          ? ARMS_CHEER.map((d, i) => (
+              <Animated.View
+                key={d}
+                style={[StyleSheet.absoluteFill, { transformOrigin: i === 0 ? ORIGIN_CHEER_L : ORIGIN_CHEER_R }, i === 0 ? cheerArmL : cheerArmR]}>
+                <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
+                  <Path d={d} stroke={colors.gusRim} strokeWidth={8} {...round} />
+                </Svg>
+              </Animated.View>
+            ))
+          : null}
         {/* Left arm, body, cheeks and mouth: move only with the whole of Gus. */}
         <View style={StyleSheet.absoluteFill}>
           <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
             {/* ---- Arms (drawn first so the body sits on top of them) ---- */}
             {mood === 'waving' && <Path d={ARMS_WAVE[0]} stroke={colors.gusRim} strokeWidth={7} {...round} />}
-            {mood === 'cheering' &&
-              ARMS_CHEER.map((d) => <Path key={d} d={d} stroke={colors.gusRim} strokeWidth={8} {...round} />)}
             {/* On olive: a wide white line under a narrower green one = a green arm with a white outline. */}
             {onOlive && <Path d={ARMS_WAVE[0]} stroke={colors.white} strokeWidth={9} {...round} />}
             {onOlive && <Path d={ARMS_WAVE[0]} stroke={colors.gusOnOlive} strokeWidth={7} {...round} />}

@@ -21,7 +21,7 @@
 
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -34,6 +34,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GpCard } from '@/components/GpCard';
 import { getLiveStool, getStool, insertStool, updateStool } from '@/db/db';
 import { BRISTOL_TYPES } from '@/lib/bristol';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { oneParam } from '@/lib/params';
 import {
   EMPTY_STOOL_FORM,
@@ -78,6 +79,10 @@ export default function LogStoolScreen() {
   // A ref changes instantly (state waits for the next render), so two taps
   // in the same frame still see `true` on the second one.
   const savingRef = useRef(false);
+  // A greyed SAVE (no type picked) scrolls to the Bristol types.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const typesYRef = useRef(0);
+  const reduceMotion = useReduceMotion(); // Reduce Motion: jump there, don't glide
   // Has the user changed anything yet? If so, a late pre-fill must not
   // overwrite their taps (review fix C).
   const touchedRef = useRef(false);
@@ -248,7 +253,7 @@ export default function LogStoolScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <AppText weight="black" style={styles.title} accessibilityRole="header">
           {editId ? 'Change this entry' : 'What did it look like?'}
         </AppText>
@@ -257,7 +262,10 @@ export default function LogStoolScreen() {
         ) : null}
 
         {/* Group 1: the Bristol scale, a radio group (pick one). */}
-        <View accessibilityRole="radiogroup" style={styles.group}>
+        <View
+          accessibilityRole="radiogroup"
+          style={styles.group}
+          onLayout={(e) => (typesYRef.current = e.nativeEvent.layout.y)}>
           {BRISTOL_TYPES.map((b) => (
             <BristolOption
               key={b.type}
@@ -298,12 +306,6 @@ export default function LogStoolScreen() {
             {error}
           </AppText>
         ) : null}
-        {/* Says why SAVE is greyed out, right next to it (new logs only). */}
-        {!editId && form.bristolType === null && !error ? (
-          <AppText color="muted" style={styles.error}>
-            Pick the type that matches best, or tap TRIED, NOTHING PASSED.
-          </AppText>
-        ) : null}
         <View style={styles.buttons}>
           <ChunkyButton
             label="TRIED, NOTHING PASSED"
@@ -317,6 +319,13 @@ export default function LogStoolScreen() {
             size="lg"
             onPress={() => save(true)}
             disabled={!canSave}
+            // Greyed out for want of a type: a tap scrolls to the types, so it
+            // always shows a result (CLAUDE.md Motion: respond fast).
+            onPressDisabled={
+              form.bristolType === null && !saving && !editBlocked
+                ? () => scrollRef.current?.scrollTo({ y: typesYRef.current, animated: !reduceMotion })
+                : undefined
+            }
             accessibilityLabel={form.bristolType === null ? 'Save, pick a type first' : 'Save'}
             style={styles.button}
           />

@@ -29,7 +29,7 @@
 
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -54,8 +54,10 @@ import {
 import type { Favourite, RecentMeal, SavedMeal } from '@/db/queries';
 import {
   EMPTY_MEAL_FORM,
+  hasContentTag,
   hasUnsavedMealChoices,
   MAX_DESCRIPTION,
+  mealSaveBlock,
   MEAL_TYPE_LABEL,
   MEAL_TYPES,
   sameMealForm,
@@ -63,8 +65,11 @@ import {
   toggleTag,
   toNewMeal,
   type MealForm,
+  type MealTag,
   type MealTagGroup,
+  type MealType,
 } from '@/lib/meal';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
 import { colors, fonts, radii, spacing, touchTarget, typeScale } from '@/theme';
@@ -93,6 +98,32 @@ export default function LogMealScreen() {
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false); // instant double-tap guard
   const touchedRef = useRef(false); // a late pre-fill must not overwrite taps
+  // A greyed SAVE MEAL (no contents ticked) scrolls to the food and drink tags (#56).
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const contentsYRef = useRef(0);
+  const typesYRef = useRef(0); // ...and with no meal type, to "Which meal was it?"
+  const reduceMotion = useReduceMotion(); // Reduce Motion: jump there, don't glide
+
+  /** Scroll to y: glides, or jumps straight there with Reduce Motion. */
+  function scrollToY(y: number) {
+    scrollRef.current?.scrollTo({ y, animated: !reduceMotion });
+  }
+  /** Scroll so the food and drink tags are in view. */
+  function scrollToContents() {
+    scrollToY(contentsYRef.current);
+  }
+
+  /**
+   * A favourite or recent meal saved before #56 with no food/drink tag: LOG IT
+   * can't save it as it is, so it fills the form (type, tags, name) and
+   * scrolls to the tags; the user ticks what was in it and taps SAVE MEAL.
+   */
+  function fillFromPick(pick: { name: string; mealType: MealType; tags: readonly MealTag[] }) {
+    setError(null);
+    changeForm(() => ({ mealType: pick.mealType, tags: new Set(pick.tags), description: pick.name }));
+    // After the form re-renders with the pick in it.
+    requestAnimationFrame(scrollToContents);
+  }
   // Edit mode: loading until the meal is read; missing if undone or unknown;
   // failed if the read itself went wrong (the meal may still exist: Try again).
   const [edit, setEdit] = useState<
@@ -334,7 +365,10 @@ export default function LogMealScreen() {
   // In edit mode the form only appears once the meal is loaded, so nothing
   // typed during loading can be overwritten by the loaded meal.
   const showForm = editId === null || edit.status === 'ready';
-  const canSave = form.mealType !== null && !saving && !editBlocked;
+  // SAVE MEAL needs a meal type AND a food/drink tag or "None of these" (#56);
+  // a description or "Large meal" alone isn't enough.
+  const saveBlock = mealSaveBlock(form);
+  const canSave = saveBlock === null && !saving && !editBlocked;
   const hasDescription = form.description.trim() !== '';
   const favList = favs.status === 'loaded' ? favs.list : [];
   const recentList = favs.status === 'loaded' ? favs.recent : [];
@@ -357,7 +391,7 @@ export default function LogMealScreen() {
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <AppText weight="black" style={styles.title} accessibilityRole="header">
             {editId ? 'Change this meal' : 'What did you eat?'}
           </AppText>
@@ -389,7 +423,11 @@ export default function LogMealScreen() {
                   key={f.id}
                   meal={f}
                   disabled={saving}
-                  onLog={() => logPick(() => logFavourite(db, f.id), 'That favourite was removed, so nothing was saved.')}
+                  onLog={() =>
+                    hasContentTag(f.tags)
+                      ? logPick(() => logFavourite(db, f.id), 'That favourite was removed, so nothing was saved.')
+                      : fillFromPick(f)
+                  }
                   secondary={{
                     label: 'Remove',
                     // The type is in the label: two favourites can share a name.
@@ -410,7 +448,11 @@ export default function LogMealScreen() {
                   key={m.id}
                   meal={m}
                   disabled={saving}
-                  onLog={() => logPick(() => logMealAgain(db, m.id), 'That meal was deleted, so nothing was saved.')}
+                  onLog={() =>
+                    hasContentTag(m.tags)
+                      ? logPick(() => logMealAgain(db, m.id), 'That meal was deleted, so nothing was saved.')
+                      : fillFromPick(m)
+                  }
                   secondary={{
                     label: 'Save as favourite',
                     accessibilityLabel: `Save ${m.name}, ${MEAL_TYPE_LABEL[m.mealType]}, as a favourite`,
@@ -435,7 +477,7 @@ export default function LogMealScreen() {
           {showForm ? (
             <>
               {/* Group 1: meal type, pick one. Labelled, so it's clearly a step. */}
-              <View style={styles.group}>
+              <View style={styles.group} onLayout={(e) => (typesYRef.current = e.nativeEvent.layout.y)}>
                 <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
                   Which meal was it?
                 </AppText>
@@ -483,7 +525,11 @@ export default function LogMealScreen() {
               {/* Groups 3 and 4: tags, tick any. Food and drink first, then facts
                   about the meal itself (they're reflux triggers, not ingredients). */}
               {TAG_SECTIONS.map((section) => (
-                <View key={section.group} style={styles.group}>
+                <View
+                  key={section.group}
+                  style={styles.group}
+                  // Where the food and drink tags start: a greyed SAVE MEAL scrolls here (#56).
+                  onLayout={section.group === 'contents' ? (e) => (contentsYRef.current = e.nativeEvent.layout.y) : undefined}>
                   <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
                     {section.title}
                   </AppText>
@@ -511,18 +557,27 @@ export default function LogMealScreen() {
               {error}
             </AppText>
           ) : null}
-          {/* Says why SAVE MEAL is greyed out, right next to it. */}
-          {showForm && form.mealType === null && !error ? (
-            <AppText color="muted" style={styles.center}>
-              Pick Breakfast, Lunch, Dinner or Snack to save.
-            </AppText>
-          ) : null}
           <ChunkyButton
             label="SAVE MEAL"
             size="lg"
             onPress={save}
             disabled={!canSave}
-            accessibilityLabel={form.mealType === null ? 'Save meal, pick a meal type first' : 'Save meal'}
+            // Greyed out for want of a meal type or the contents: a tap scrolls
+            // to what's missing, so it always shows a result (CLAUDE.md Motion).
+            onPressDisabled={
+              saveBlock !== null && showForm && !saving && !editBlocked
+                ? saveBlock === 'type'
+                  ? () => scrollToY(typesYRef.current)
+                  : scrollToContents
+                : undefined
+            }
+            accessibilityLabel={
+              saveBlock === 'type'
+                ? 'Save meal, pick a meal type first'
+                : saveBlock === 'contents'
+                  ? 'Save meal, tick what was in it first'
+                  : 'Save meal'
+            }
           />
         </View>
       </KeyboardAvoidingView>

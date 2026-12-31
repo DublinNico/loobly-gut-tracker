@@ -80,6 +80,7 @@ Rules: [`docs/data-model.md`](data-model.md). Meal and heartburn tables don't ex
 | Each tag is compared with the meals/stools without it, with both sample sizes; rate `null` when n = 0; enough data needs 5 per side (BVA: 4, 5) | TC-EN05-04 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
 | Deleted (undone) meals, heartburn logs and stools change no stat | TC-EN05-05 | Automated | `lib/__tests__/triggers.test.ts`, `lib/__tests__/lastPoo.test.ts` | ✅ CI |
 | Distinct stools: two stools after one meal count 2; one stool after two tagged meals counts once | TC-EN05-06 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
+| A meal with no food/drink tag (no tags, or only Large meal / Lay down) is unknown: left out of heartburn comparisons, and a stool with only untagged meals in its window is left out; "None of these" counts as a known meal but is never a tag row (#56) | TC-EN05-11 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
 | "X days since your last logged poo": local day, `passed = 1` only, undone ignored, yesterday 23:50 = 1 day, none = null (SQL and JavaScript) | TC-EN05-07 | Automated | `lib/__tests__/lastPoo.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
 | Migration v2 keeps every v1 row (live, undone, nothing passed) with the offset NULL, and ends in the same shape as a fresh install | TC-EN05-08 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
 | Every table with `logged_at` has `id`, `utc_offset_min`, `created_at`, `updated_at`, `deleted_at` | TC-EN05-09 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
@@ -93,7 +94,7 @@ Rules: [`docs/data-model.md`](data-model.md). Meal and heartburn tables don't ex
 |---|---|---|---|---|
 | Bristol zones: 1–2 constipated, 3–4 healthy, 5 soft, 6–7 diarrhoea (BVA: 1, 2\|3, 4\|5, 5\|6, 7) | TC-FR01-01 | Automated | `lib/__tests__/bristol.test.ts` | ✅ CI |
 | 1. Pick a type + SAVE → saved with the current time, Saved screen opens | TC-FR01-02 | Automated | `lib/__tests__/stool.test.ts`, `tests/integration/log-stool.test.tsx` | ✅ CI |
-| 2. No type picked → SAVE disabled (and refused by the form rules) | TC-FR01-03 | Automated | `lib/__tests__/stool.test.ts`, `tests/integration/log-stool.test.tsx` | ✅ CI |
+| 2. No type picked → SAVE disabled (and refused by the form rules); tapping it scrolls to the types | TC-FR01-03 | Automated | `lib/__tests__/stool.test.ts`, `tests/integration/log-stool.test.tsx` | ✅ CI |
 | Double-tapping SAVE saves one entry | TC-FR01-04 | Automated | `tests/integration/log-stool.test.tsx` | ✅ CI |
 | 4. TRIED, NOTHING PASSED (with Straining) → `passed = 0`, no Bristol type, symptoms kept | TC-FR01-05 | Automated | `lib/__tests__/stool.test.ts`, `tests/integration/log-stool.test.tsx` | ✅ CI |
 | Saved message for each zone and "nothing passed": full sentences, no diagnosis words (EP) | TC-FR01-06 | Automated | `lib/__tests__/stool.test.ts` | ✅ CI |
@@ -116,6 +117,10 @@ Rules: [`docs/data-model.md`](data-model.md). Meal and heartburn tables don't ex
 | 2. One tap logs a favourite as a new meal (type, tags and name copied; moves to the top) and opens Saved, whose Undo pre-fills it; a double tap logs once; a removed favourite logs nothing; a failure part-way saves nothing | TC-FR02-07 | Automated | `db/__tests__/favourites.test.ts`, `tests/integration/log-meal.test.tsx` | ✅ CI |
 | 2. Recent meals: the newest of each different meal logged with a description (same name in any case, type and tags = one), not undone, not already a favourite (same name and type), at most 3, newest first; LOG IT logs it again as a new meal and opens Saved; "Save as favourite" moves it into Your favourites; a meal with no description isn't offered; a meal or favourite gone meanwhile says so and saves nothing; failures say so; while a list change runs, LOG IT, the links and SAVE MEAL are locked; lists stay on screen while they reload | TC-FR02-09 | Automated | `db/__tests__/favourites.test.ts`, `tests/integration/log-meal.test.tsx` | ✅ CI |
 | 2. On the phone: log a meal with a description, reopen Log meal and find it under Recent meals; LOG IT logs it again (Saved, then Today); Save as favourite moves it to Your favourites; Remove moves it back; SAVE MEAL still visible without scrolling at 412×892 and 360×780 | TC-FR02-08 | Manual | Phone | ✅ 2026-12-29 |
+| 1. A meal needs its contents (#56): type only, a description only, or only Large meal / Lay down can't save; a food/drink tag or None of these can; None of these and the food tags rule each other out (EP) | TC-FR02-10 | Automated | `lib/__tests__/meal.test.ts` | ✅ CI |
+| 1. On Log meal: "Dinner" alone keeps SAVE MEAL off (no hint line: removed 2026-12-31); a description or Large meal alone doesn't turn it on; tapping it saves nothing and scrolls to what's missing: the meal types, then the food tags (TalkBack still hears it as disabled) | TC-FR02-11 | Automated | `tests/integration/log-meal.test.tsx`, `components/__tests__/ChunkyButton.test.tsx` | ✅ CI |
+| 1. On the phone: Dinner + SAVE saves nothing and scrolls to the tags; Dinner + a description still can't save; Dinner + Gluten saves; Dinner + None of these saves; SAVE visible without scrolling at 360 wide | TC-FR02-12 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
+| 1. Old favourites and recent meals with no food tag (saved before #56): LOG IT fills the form and scrolls to the tags, nothing saved until a tag is ticked; one shared contents check (SAVE MEAL, LOG IT, Insights); "None of these" reads "Nothing listed" away from the form | TC-FR02-13 | Automated | `lib/__tests__/meal.test.ts`, `tests/integration/log-meal.test.tsx` | ✅ CI |
 
 Hiding tags by diet comes with onboarding.
 
@@ -171,6 +176,17 @@ The "Drink 2 L water" goal bar shows in Daily goals (TC-FR13-01). Glasses aren't
 | 2. On the phone: log, edit to Type 6, delete; the Database card count follows | TC-FR06-05 | Manual | Phone (Today, then Gallery) | ✅ 2026-12-26 |
 
 Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-second Undo toast comes with the first quick log (+ Glass of water).
+
+## FR-14 — Saved screen with Gus (#18, in progress)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| Saved after a stool, meal or "No heartburn": cheering Gus jumps (crouch, squash, arms swing, sprout settles), 10 confetti pieces, one success buzz; CONTINUE works at once | TC-FR14-01 | Automated | `tests/integration/log-stool.test.tsx` | ✅ CI |
+| A red flag or a heartburn episode: calm Gus, no confetti, no buzz | TC-FR14-02 | Automated | `tests/integration/log-stool.test.tsx`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
+| Reduce Motion: no jump or confetti; the buzz stays | TC-FR14-03 | Automated | `tests/integration/log-stool.test.tsx` | ✅ CI |
+| On the phone: the cheer after a stool, a meal and No heartburn; calm Gus after Blood; CONTINUE taps straight away | TC-FR14-04 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
+
+---
 
 ## FR-17 — Red-flag GP cards (#21, in progress)
 

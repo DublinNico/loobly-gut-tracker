@@ -80,7 +80,7 @@ describe('heartburnTriggerStats', () => {
 
   it('TC-EN05-01 a 22:00 meal whose window runs into an UNLOGGED next day is left out', () => {
     const rows = heartburnTriggerStats(
-      [meal('2026-12-20T22:00:00.000Z', ['fried'])],
+      [meal('2026-12-20T22:00:00.000Z', ['fried_fatty'])],
       [reflux('2026-12-20T09:00:00.000Z', 0)], // only the 20th is logged
     );
     expect(rows).toEqual([]);
@@ -88,18 +88,18 @@ describe('heartburnTriggerStats', () => {
 
   it('TC-EN05-01 ...but counts it when the next day is logged too', () => {
     const rows = heartburnTriggerStats(
-      [meal('2026-12-20T22:00:00.000Z', ['fried'])],
+      [meal('2026-12-20T22:00:00.000Z', ['fried_fatty'])],
       [reflux('2026-12-20T09:00:00.000Z', 0), reflux('2026-12-21T09:00:00.000Z', 0)],
     );
-    expect(byTag(rows, 'fried')?.withTag.n).toBe(1);
+    expect(byTag(rows, 'fried_fatty')?.withTag.n).toBe(1);
   });
 
   it('TC-EN05-01 ...and always counts it when an episode was found (that is a known yes)', () => {
     const rows = heartburnTriggerStats(
-      [meal('2026-12-20T22:00:00.000Z', ['fried'])],
+      [meal('2026-12-20T22:00:00.000Z', ['fried_fatty'])],
       [reflux('2026-12-21T00:30:00.000Z', 4)],
     );
-    expect(byTag(rows, 'fried')?.withTag).toEqual({ hits: 1, n: 1, rate: 1 });
+    expect(byTag(rows, 'fried_fatty')?.withTag).toEqual({ hits: 1, n: 1, rate: 1 });
   });
 
   it('TC-EN05-01 uses the LOCAL day: at +60, a window ending 23:30 UTC ends 00:30 local the next day', () => {
@@ -119,7 +119,7 @@ describe('heartburnTriggerStats', () => {
     const logs: RefluxFact[] = [];
     for (let d = 1; d <= 10; d++) {
       logs.push(reflux(`${day(d)}T08:00:00.000Z`, 0)); // every day logged
-      meals.push(meal(`${day(d)}T12:00:00.000Z`, d <= 5 ? ['spicy'] : ['plain']));
+      meals.push(meal(`${day(d)}T12:00:00.000Z`, d <= 5 ? ['spicy'] : ['gluten']));
       if (d <= 4 || d === 6) logs.push(reflux(`${day(d)}T13:00:00.000Z`, 3)); // 4 of 5 spicy, 1 of 5 plain
     }
     const spicy = byTag(heartburnTriggerStats(meals, logs), 'spicy');
@@ -133,14 +133,14 @@ describe('heartburnTriggerStats', () => {
 
   it('TC-EN05-04 enoughData needs minN on BOTH sides (4 is not enough, 5 is)', () => {
     const meals = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) =>
-      meal(`2026-12-0${d}T12:00:00.000Z`, d <= 4 ? ['spicy'] : ['plain']),
+      meal(`2026-12-0${d}T12:00:00.000Z`, d <= 4 ? ['spicy'] : ['gluten']),
     );
     const logs = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => reflux(`2026-12-0${d}T08:00:00.000Z`, 0));
     const rows = heartburnTriggerStats(meals, logs);
     expect(byTag(rows, 'spicy')?.withTag.n).toBe(4);
     expect(byTag(rows, 'spicy')?.enoughData).toBe(false);
-    expect(byTag(rows, 'plain')?.withTag.n).toBe(5);
-    expect(byTag(rows, 'plain')?.enoughData).toBe(false); // its other side has 4
+    expect(byTag(rows, 'gluten')?.withTag.n).toBe(5);
+    expect(byTag(rows, 'gluten')?.enoughData).toBe(false); // its other side has 4
     expect(heartburnTriggerStats(meals, logs, { minN: 4 }).every((r) => r.enoughData)).toBe(true);
   });
 
@@ -179,11 +179,46 @@ describe('heartburnTriggerStats', () => {
 
   it('a longer window can be passed in', () => {
     const rows = heartburnTriggerStats(
-      [meal('2026-12-20T08:00:00.000Z', ['coffee'])],
+      [meal('2026-12-20T08:00:00.000Z', ['caffeine'])],
       [reflux('2026-12-20T12:00:00.000Z', 2)],
       { windowHours: 5 },
     );
-    expect(byTag(rows, 'coffee')?.withTag.hits).toBe(1);
+    expect(byTag(rows, 'caffeine')?.withTag.hits).toBe(1);
+  });
+});
+
+describe('meals with no tags are unknown, not "none of these" (#56)', () => {
+  it('TC-EN05-11 heartburn: an untagged meal is left out of every "without" side', () => {
+    const rows = heartburnTriggerStats(
+      [meal('2026-12-20T12:00:00.000Z', ['spicy']), meal('2026-12-20T13:00:00.000Z', [])],
+      [reflux('2026-12-20T20:00:00.000Z', 0)],
+    );
+    expect(byTag(rows, 'spicy')).toMatchObject({ withTag: { n: 1 }, withoutTag: { n: 0 } });
+  });
+
+  it('TC-EN05-11 "None of these" counts the meal as known (on every "without" side) but is never a tag row', () => {
+    const rows = heartburnTriggerStats(
+      [meal('2026-12-20T12:00:00.000Z', ['spicy']), meal('2026-12-20T13:00:00.000Z', ['none_of_these'])],
+      [reflux('2026-12-20T20:00:00.000Z', 0)],
+    );
+    expect(byTag(rows, 'spicy')).toMatchObject({ withTag: { n: 1 }, withoutTag: { n: 1 } });
+    expect(byTag(rows, 'none_of_these')).toBeUndefined();
+  });
+
+  it('TC-EN05-11 a meal with only "Large meal" (no food tag) is unknown too: never on a "without" side', () => {
+    const rows = heartburnTriggerStats(
+      [meal('2026-12-20T12:00:00.000Z', ['spicy']), meal('2026-12-20T13:00:00.000Z', ['large_meal'])],
+      [reflux('2026-12-20T20:00:00.000Z', 0)],
+    );
+    expect(byTag(rows, 'spicy')).toMatchObject({ withTag: { n: 1 }, withoutTag: { n: 0 } });
+  });
+
+  it('TC-EN05-11 loose stools: a stool with only untagged or "Lay down"-only meals in its window is left out', () => {
+    const rows = looseStoolTriggerStats(
+      [meal('2026-12-20T08:00:00.000Z', []), meal('2026-12-20T09:00:00.000Z', ['lying_down_3h'])],
+      [stool('2026-12-21T08:00:00.000Z', 7)],
+    );
+    expect(rows).toEqual([]);
   });
 });
 
@@ -233,22 +268,22 @@ describe('looseStoolTriggerStats', () => {
   it('the window edges (6h and 48h before) are inside; 5h59 and 48h01 are not', () => {
     const at = '2026-12-22T12:00:00.000Z';
     const inside = looseStoolTriggerStats(
-      [meal('2026-12-22T06:00:00.000Z', ['a']), meal('2026-12-20T12:00:00.000Z', ['b'])],
+      [meal('2026-12-22T06:00:00.000Z', ['alcohol']), meal('2026-12-20T12:00:00.000Z', ['beans_lentils'])],
       [stool(at, 6)],
     );
-    expect(inside.map((r) => r.tag)).toEqual(['a', 'b']);
+    expect(inside.map((r) => r.tag)).toEqual(['alcohol', 'beans_lentils']);
     const outside = looseStoolTriggerStats(
-      [meal('2026-12-22T06:01:00.000Z', ['a']), meal('2026-12-20T11:59:00.000Z', ['b'])],
+      [meal('2026-12-22T06:01:00.000Z', ['alcohol']), meal('2026-12-20T11:59:00.000Z', ['beans_lentils'])],
       [stool(at, 6)],
     );
     expect(outside).toEqual([]);
   });
 
   it('the slow window (12-72h) links a meal 3 days back that average (6-48h) misses', () => {
-    const meals = [meal('2026-12-19T13:00:00.000Z', ['beans'])];
+    const meals = [meal('2026-12-19T13:00:00.000Z', ['beans_lentils'])];
     const stools = [stool('2026-12-22T12:00:00.000Z', 2)];
     expect(looseStoolTriggerStats(meals, stools, TRANSIT_WINDOWS.average)).toEqual([]);
-    expect(byTag(looseStoolTriggerStats(meals, stools, TRANSIT_WINDOWS.slow), 'beans')?.withTag.n).toBe(1);
+    expect(byTag(looseStoolTriggerStats(meals, stools, TRANSIT_WINDOWS.slow), 'beans_lentils')?.withTag.n).toBe(1);
   });
 
   it('TC-EN05-04 compares with stools WITHOUT the tag; 5 distinct stools a side is enough', () => {
@@ -259,7 +294,7 @@ describe('looseStoolTriggerStats', () => {
     const start = Date.parse('2026-10-01T12:00:00.000Z');
     for (let i = 0; i < 10; i++) {
       const mealMs = start + i * 3 * 86_400_000;
-      meals.push(meal(new Date(mealMs).toISOString(), i < 5 ? ['dairy'] : ['oats']));
+      meals.push(meal(new Date(mealMs).toISOString(), i < 5 ? ['dairy'] : ['high_fibre']));
       stools.push(stool(new Date(mealMs + 20 * 3_600_000).toISOString(), i < 3 || i === 5 ? 7 : 4));
     }
     const dairy = byTag(looseStoolTriggerStats(meals, stools), 'dairy');

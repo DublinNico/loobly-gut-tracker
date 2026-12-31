@@ -38,6 +38,9 @@ export const MEAL_TAGS = [
   { key: 'citrus_tomato', label: 'Citrus / tomato', group: 'contents' },
   { key: 'fizzy', label: 'Fizzy drinks', group: 'contents' },
   { key: 'mint', label: 'Mint', group: 'contents' },
+  // "None of these" (#56): a plain meal is still a known answer, not a blank.
+  // It can't be ticked together with a food or drink tag (toggleTag).
+  { key: 'none_of_these', label: 'None of these', group: 'contents' },
   { key: 'large_meal', label: 'Large meal', group: 'about' },
   { key: 'lying_down_3h', label: 'Lay down within 3 hours after', group: 'about' },
 ] as const;
@@ -51,6 +54,11 @@ export type MealTagGroup = (typeof MEAL_TAGS)[number]['group'];
 /** The tags of one group, in screen order. */
 export const tagsInGroup = (group: MealTagGroup) => MEAL_TAGS.filter((t) => t.group === group);
 
+/** The "None of these" tag (#56): a meal known to contain no listed food or drink. */
+export const NONE_OF_THESE = 'none_of_these' satisfies MealTag;
+/** Every food/drink tag, "None of these" included: one of them is needed to save (#56). */
+const CONTENT_TAGS: ReadonlySet<MealTag> = new Set(tagsInGroup('contents').map((t) => t.key));
+
 const TAG_KEYS: ReadonlySet<string> = new Set(MEAL_TAGS.map((t) => t.key));
 const TAG_LABEL = new Map<string, string>(MEAL_TAGS.map((t) => [t.key, t.label]));
 
@@ -59,12 +67,20 @@ export function isMealTag(tag: string): tag is MealTag {
   return TAG_KEYS.has(tag);
 }
 
-/** The user-facing name of a tag. O(1). */
+/** The user-facing name of a tag, as on its chip. O(1). */
 export function mealTagLabel(tag: MealTag): string {
   return TAG_LABEL.get(tag) ?? tag;
 }
 
-/** Tags in screen order (sets have no order of their own). O(18). */
+/**
+ * A tag's name away from the tag list (Today, favourites, TalkBack): there
+ * "None of these" wouldn't say none of what, so it reads "Nothing listed" (#56).
+ */
+export function mealTagShortLabel(tag: MealTag): string {
+  return tag === 'none_of_these' ? 'Nothing listed' : mealTagLabel(tag);
+}
+
+/** Tags in screen order (sets have no order of their own). O(19). */
 export function sortTags(tags: Iterable<MealTag>): MealTag[] {
   const have = new Set(tags);
   return MEAL_TAGS.map((t) => t.key).filter((k) => have.has(k));
@@ -109,14 +125,49 @@ export function sameMealForm(a: MealForm, b: MealForm): boolean {
 /** A copy of the form with one tag switched on or off (never changes the original). */
 export function toggleTag(form: MealForm, tag: MealTag, on: boolean): MealForm {
   const tags = new Set(form.tags);
-  if (on) tags.add(tag);
-  else tags.delete(tag);
+  if (on) {
+    // "None of these" and the food/drink tags rule each other out (#56).
+    if (tag === NONE_OF_THESE) {
+      for (const t of CONTENT_TAGS) tags.delete(t);
+    } else if (CONTENT_TAGS.has(tag)) {
+      tags.delete(NONE_OF_THESE);
+    }
+    tags.add(tag);
+  } else tags.delete(tag);
   return { ...form, tags };
 }
 
-/** Form -> a meal ready to save. Throws if no meal type is picked (SAVE MEAL is off then). */
+/**
+ * True if the form says what was IN the meal: at least one food or drink tag,
+ * or "None of these" (#56). "Dinner" alone, a description alone, or only
+ * "Large meal" / "Lay down within 3 hours after" don't: Insights needs the
+ * contents. O(k), k = tags ticked.
+ */
+export function hasMealContents(form: MealForm): boolean {
+  return hasContentTag(form.tags);
+}
+
+/**
+ * True if these tags say what was in a meal (a food/drink tag or "None of
+ * these"). The one test for "contents known", shared by SAVE MEAL, LOG IT and
+ * Insights, so no path can disagree (stage review, #56). O(k).
+ */
+export function hasContentTag(tags: Iterable<string>): boolean {
+  for (const t of tags) if (CONTENT_TAGS.has(t as MealTag)) return true;
+  return false;
+}
+
+/** What's still missing before SAVE MEAL works: the meal type, then the contents; null = ready. */
+export function mealSaveBlock(form: MealForm): 'type' | 'contents' | null {
+  if (form.mealType === null) return 'type';
+  if (!hasMealContents(form)) return 'contents';
+  return null;
+}
+
+/** Form -> a meal ready to save. Throws if no meal type or no contents (SAVE MEAL is off then). */
 export function toNewMeal(form: MealForm, now: Date): NewMeal {
   if (form.mealType === null) throw new Error('Pick a meal type before saving.');
+  if (!hasMealContents(form)) throw new Error('Tick what was in it before saving.');
   const description = form.description.trim().slice(0, MAX_DESCRIPTION);
   return { loggedAt: now, mealType: form.mealType, tags: sortTags(form.tags), description: description || null };
 }
@@ -127,14 +178,18 @@ export function toNewMeal(form: MealForm, now: Date): NewMeal {
  * "Toast" meals with different tags can be told apart (PR #48 review). O(k).
  */
 export function favouriteDetail(mealType: MealType, tags: readonly MealTag[]): string {
-  const names = tags.length === 0 ? 'no tags' : tags.map(mealTagLabel).join(', ');
+  const names = tags.length === 0 ? 'no tags' : tags.map(mealTagShortLabel).join(', ');
   return `${MEAL_TYPE_LABEL[mealType]} · ${names}`;
 }
 
-/** LOG IT's screen-reader label: name, type and tags, e.g. "Log Toast again, as Breakfast, with Dairy, Gluten". */
+/**
+ * LOG IT's screen-reader label: name, type and tags, e.g. "Log Toast again, as
+ * Breakfast, with Dairy, Gluten". A pick saved before #56 with no food/drink
+ * tag fills the form instead, and the label says so.
+ */
 export function logAgainLabel(name: string, mealType: MealType, tags: readonly MealTag[]): string {
-  const withTags = tags.length === 0 ? 'no tags' : `with ${tags.map(mealTagLabel).join(', ')}`;
-  return `Log ${name} again, as ${MEAL_TYPE_LABEL[mealType]}, ${withTags}`;
+  if (!hasContentTag(tags)) return `Fill in ${name}, as ${MEAL_TYPE_LABEL[mealType]}, then tick what was in it`;
+  return `Log ${name} again, as ${MEAL_TYPE_LABEL[mealType]}, with ${tags.map(mealTagShortLabel).join(', ')}`;
 }
 
 /** The Saved screen's words for a meal: full sentences, no judgement. */

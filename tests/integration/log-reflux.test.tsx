@@ -7,6 +7,7 @@
 // =============================================================================
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 
 import TodayScreen from '@/app/(tabs)/index';
 import LogRefluxScreen from '@/app/log-reflux';
@@ -62,6 +63,12 @@ jest.mock('expo-router', () => {
   };
 });
 jest.mock('@/db/key', () => ({ DB_KEY_PATTERN: /^[0-9a-f]{64}$/, getOrCreateDbKey: jest.fn() }));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light' },
+  NotificationFeedbackType: { Success: 'success' },
+}));
 let mockUuid = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `reflux-${++mockUuid}` }));
 
@@ -198,7 +205,7 @@ describe('Log heartburn: an episode (Scenario 1)', () => {
 });
 
 describe('NO HEARTBURN (Scenario 2)', () => {
-  it('TC-FR03-02 on an empty form it saves severity 0 with no tags, and Gus cheers on Saved', async () => {
+  it('TC-FR03-02 TC-FR14-01 on an empty form it saves severity 0 with no tags, and Gus cheers on Saved (confetti, one buzz)', async () => {
     await openLog();
     await fireEvent.press(screen.getByRole('button', NONE));
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
@@ -209,6 +216,8 @@ describe('NO HEARTBURN (Scenario 2)', () => {
     await render(<SavedScreen />);
     expect(await screen.findByText('No heartburn, saved.')).toBeTruthy();
     expect(screen.getByLabelText('Gus the bean, cheering')).toBeTruthy();
+    expect(screen.getAllByTestId('confetti-piece', { includeHiddenElements: true })).toHaveLength(10);
+    expect(jest.mocked(Haptics.notificationAsync).mock.calls).toEqual([['success']]);
   });
 
   it('TC-FR03-02 with choices picked it asks first: Keep editing saves nothing and keeps them', async () => {
@@ -275,13 +284,16 @@ describe('Red flags (Scenario 3)', () => {
     await waitFor(() => expect(screen.getByTestId('gp-card')).toBeTruthy());
   });
 
-  it('TC-FR03-03 no red flag -> no card, and Gus stays calm for an episode', async () => {
+  it('TC-FR03-03 TC-FR14-02 no red flag -> no card, and Gus stays calm for an episode (no confetti, no buzz)', async () => {
     const params = await logEpisode(['Nausea']);
     mockState.params = params;
+    jest.mocked(Haptics.notificationAsync).mockClear();
     await render(<SavedScreen />);
     expect(await screen.findByText('Heartburn logged.')).toBeTruthy();
     expect(screen.queryByTestId('gp-card')).toBeNull();
     expect(screen.queryByLabelText('Gus the bean, cheering')).toBeNull();
+    expect(screen.queryAllByTestId('confetti-piece', { includeHiddenElements: true })).toHaveLength(0);
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
   });
 
   it('TC-FR03-03 Today: no GP card or GP words; the red-flag heartburn entry shows a hazard triangle (TalkBack hears it)', async () => {

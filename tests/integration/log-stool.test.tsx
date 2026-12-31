@@ -77,6 +77,12 @@ jest.mock('expo-router', () => ({
   },
 }));
 jest.mock('@/db/key', () => ({ DB_KEY_PATTERN: /^[0-9a-f]{64}$/, getOrCreateDbKey: jest.fn() }));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light' },
+  NotificationFeedbackType: { Success: 'success' },
+}));
 let mockUuid = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `id-${++mockUuid}` }));
 
@@ -125,14 +131,11 @@ afterEach(() => mockState.db!.raw.close());
 
 // ---- Tests -------------------------------------------------------------------
 describe('Log stool -> database -> Saved', () => {
-  it('TC-FR01-03 SAVE is disabled until a type is picked, and a hint says why', async () => {
-    const HINT = 'Pick the type that matches best, or tap TRIED, NOTHING PASSED.';
+  it('TC-FR01-03 SAVE is disabled until a type is picked', async () => {
     await openLogStool();
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
-    expect(screen.getByText(HINT)).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
     expect(screen.getByRole('button', SAVE)).toBeEnabled();
-    expect(screen.queryByText(HINT)).toBeNull();
   });
 
   it('TC-FR01-02 pick Type 4 + SAVE -> one row with the current time, Saved opens', async () => {
@@ -198,6 +201,103 @@ describe('Log stool -> database -> Saved', () => {
     await openSaved(savedIdFromRouter(), { redFlag: '1' });
     expect(await screen.findByTestId('gp-card')).toBeTruthy();
     expect(screen.getByText('Logged.')).toBeTruthy(); // calm heading, not "Nice one!"
+  });
+
+  it('TC-FR14-01 Saved after a healthy stool: Gus cheers (jump), confetti bursts and the phone buzzes once', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Haptics = require('expo-haptics') as { notificationAsync: jest.Mock };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const R = require('react-native-reanimated') as { withTiming: jest.Mock };
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    Haptics.notificationAsync.mockClear();
+    R.withTiming.mockClear();
+    await openSaved(savedIdFromRouter());
+    expect(await screen.findByLabelText('Gus the bean, cheering')).toBeTruthy();
+    expect(screen.getAllByTestId('confetti-piece', { includeHiddenElements: true })).toHaveLength(10);
+    expect(Haptics.notificationAsync.mock.calls).toEqual([['success']]);
+    const targets = R.withTiming.mock.calls.map((c) => c[0]);
+    expect(targets).toEqual(expect.arrayContaining([-24, 15, -15])); // the jump and the arm swing
+    // Nothing waits for it: CONTINUE works straight away (no timers advanced).
+    router.back.mockClear();
+    await fireEvent.press(screen.getByRole('button', { name: 'CONTINUE' }));
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-FR14-02 a red flag (Blood): calm Gus, no confetti, no buzz', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Haptics = require('expo-haptics') as { notificationAsync: jest.Mock };
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Blood' }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    Haptics.notificationAsync.mockClear();
+    await openSaved(savedIdFromRouter(), { redFlag: '1' });
+    expect(await screen.findByTestId('gp-card')).toBeTruthy();
+    expect(screen.queryByLabelText('Gus the bean, cheering')).toBeNull();
+    expect(screen.queryAllByTestId('confetti-piece', { includeHiddenElements: true })).toHaveLength(0);
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('TC-FR14-03 Reduce Motion: Gus cheers without jumping, no confetti; the buzz stays', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Haptics = require('expo-haptics') as { notificationAsync: jest.Mock };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const R = require('react-native-reanimated') as { useReducedMotion: jest.Mock; withSequence: jest.Mock };
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    R.useReducedMotion.mockReturnValue(true);
+    try {
+      Haptics.notificationAsync.mockClear();
+      R.withSequence.mockClear();
+      await openSaved(savedIdFromRouter());
+      expect(await screen.findByLabelText('Gus the bean, cheering')).toBeTruthy();
+      expect(screen.queryAllByTestId('confetti-piece', { includeHiddenElements: true })).toHaveLength(0);
+      expect(R.withSequence).not.toHaveBeenCalled();
+      expect(Haptics.notificationAsync.mock.calls).toEqual([['success']]);
+    } finally {
+      // Even if a check fails, later tests mustn't run with Reduce Motion on.
+      R.useReducedMotion.mockReturnValue(false);
+    }
+  });
+
+  it('TC-FR01-03 tapping the greyed SAVE (no type) saves nothing and scrolls to the stool types', async () => {
+    await openLogStool();
+    let node: ReturnType<typeof screen.getByRole> | null = screen.getByRole('radio', { name: /^Type 1:/ });
+    while (node && !node.props.onLayout) node = node.parent;
+    await fireEvent(node!, 'layout', { nativeEvent: { layout: { x: 0, y: 80, width: 400, height: 600 } } });
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
+    try {
+      expect(screen.getByRole('button', { name: 'Save, pick a type first' })).toBeDisabled(); // TalkBack: still disabled
+      await fireEvent.press(screen.getByRole('button', { name: 'Save, pick a type first' }));
+      expect(scrollTo).toHaveBeenCalledWith({ y: 80, animated: true });
+      expect(rows()).toHaveLength(0);
+      expect(router.replace).not.toHaveBeenCalled();
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
+
+  it('TC-FR01-03 with Reduce Motion, the greyed SAVE jumps to the stool types (no glide)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const R = require('react-native-reanimated') as { useReducedMotion: jest.Mock };
+    R.useReducedMotion.mockReturnValue(true);
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
+    try {
+      await openLogStool();
+      await fireEvent.press(screen.getByRole('button', { name: 'Save, pick a type first' }));
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ animated: false }));
+    } finally {
+      scrollTo.mockRestore();
+      R.useReducedMotion.mockReturnValue(false);
+    }
   });
 
   it('TC-EN03-02 the X closes the screen and saves nothing', async () => {

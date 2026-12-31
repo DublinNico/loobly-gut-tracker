@@ -22,6 +22,7 @@
 
 import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,6 +30,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { ChunkyButton } from '@/components/ChunkyButton';
+import { Confetti } from '@/components/Confetti';
 import { GpCard } from '@/components/GpCard';
 import { Mascot } from '@/components/Mascot';
 import { getLiveMeal, getLiveReflux, getLiveStool, softDeleteMeal, softDeleteReflux, softDeleteStool } from '@/db/db';
@@ -139,9 +141,6 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
     }
   }
 
-  // Not a live entry (unknown id, or undone already): nothing to show or undo.
-  if (load.status === 'missing') return <Redirect href="/" />;
-
   const entry = load.status === 'loaded' ? load.entry : null;
   const meal = load.status === 'loadedMeal' ? load.meal : null;
   const reflux = load.status === 'loadedReflux' ? load.reflux : null;
@@ -160,17 +159,35 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
   // Gus only cheers when we KNOW there's no red flag (entry read, none ticked),
   // and never for a heartburn episode: only for "No heartburn".
   const cheer = (entry !== null || meal !== null || (reflux !== null && reflux.severity === 0)) && !redFlag;
+  // The cheer's success buzz, once (docs/animations.md 5). Also with Reduce
+  // Motion: haptics have their own setting. Never with a red flag.
+  useEffect(() => {
+    if (cheer) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  }, [cheer]);
+
+  // Not a live entry (unknown id, or undone already): nothing to show or undo.
+  // (After the hooks above: React needs the same hooks on every render.)
+  if (load.status === 'missing') return <Redirect href="/" />;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         {/* Calm Gus after a red flag (or while we don't know yet): cheering
             next to a GP card would feel wrong. */}
-        <Mascot
-          mood={cheer ? 'cheering' : 'happy'}
-          size={160}
-          accessibilityLabel={cheer ? 'Gus the bean, cheering' : 'Gus the bean'}
-        />
+        {/* Cheering: Gus jumps once (crouch, jump, squash, arms swing, sprout
+            settles) with a confetti burst from behind him. Short, and nothing
+            waits for it: CONTINUE and Undo work straight away. Still with
+            Reduce Motion (Mascot and Confetti check it). */}
+        <View style={styles.gus}>
+          {cheer ? <Confetti playKey={1} /> : null}
+          <Mascot
+            mood={cheer ? 'cheering' : 'happy'}
+            size={160}
+            animation={cheer ? 'cheer' : 'none'}
+            playKey={cheer ? 1 : 0}
+            accessibilityLabel={cheer ? 'Gus the bean, cheering' : 'Gus the bean'}
+          />
+        </View>
         <View style={styles.words}>
           <AppText weight="black" color="oliveShadow" style={styles.heading} accessibilityRole="header">
             {copy.heading}
@@ -212,6 +229,7 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.xl, gap: spacing.lg },
+  gus: { alignItems: 'center', justifyContent: 'center' },
   words: { alignItems: 'center', gap: spacing.xs },
   heading: { ...typeScale.display, textAlign: 'center' },
   message: { ...typeScale.body, textAlign: 'center' },

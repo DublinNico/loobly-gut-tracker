@@ -4,7 +4,7 @@ The spec for every animation in the app. Build them with **react-native-reanimat
 
 ## How to build them
 
-- **One mascot component:** `components/Mascot.tsx`, `<Mascot mood="happy | waving | cheering | thinking | onOlive" animation="idle | intro | none" playKey={number} size={number} />`. `onOlive` is a mood (lighter body, white outline, waving arms). An animation plays only while `playKey` is not 0; a new `playKey` replays it. Moods only swap the eyes, mouth and arms; the body is shared. (Still to build: `drop` and `cheer`.)
+- **One mascot component:** `components/Mascot.tsx`, `<Mascot mood="happy | waving | cheering | thinking | onOlive" animation="idle | intro | cheer | none" playKey={number} size={number} />`. `onOlive` is a mood (lighter body, white outline, waving arms). An animation plays only while `playKey` is not 0; a new `playKey` replays it. Moods only swap the eyes, mouth and arms; the body is shared. (Still to build: `drop`.)
 - **Animated parts:** wrap each moving part in its own `<G>` made animatable with `Animated.createAnimatedComponent(G)`. Parts: `shadow`, `gus` (everything except the shadow), `armL`, `armR`, `sprout`, `eyes`, `pupils`.
 - **Pivots:** to rotate or scale a part around a point (x, y), transform it as `translate(x, y)` → rotate/scale → `translate(-x, -y)`. Pivots below are in the Gus SVG's own coordinates.
 - **Hooks:** `useSharedValue`, `useAnimatedProps`, `withTiming`, `withSequence`, `withRepeat`, `withDelay`, `Easing.bezier`.
@@ -87,27 +87,26 @@ Every time Today gains focus.
 
 ## 5. Saved screen: cheering Gus and confetti
 
-Plays once when the Saved screen opens. Keep it short; CONTINUE works immediately.
+Plays once when the Saved screen opens after a stool, a meal or "No heartburn" (`app/saved.tsx`). Never with a red flag or a heartburn episode: then Gus is calm, with no confetti or buzz. Keep it short; CONTINUE and Undo work immediately.
+
+Gus uses `<Mascot mood="cheering" animation="cheer" playKey={1} />`, the same cheer as 5b (crouch, jump, land squash, hop, sprout settles after him), plus:
 
 | Time | Part | Change | Easing |
 |---|---|---|---|
-| 0–300ms | `gus` | jump: translateY 0 → −24 → 0 | `out` up, `bouncy` down |
-| 300–380ms | `gus` | land squash: scaleX 1.08 / scaleY 0.92 → 1 | `out` |
-| 380–630ms | `gus` | small jump: translateY 0 → −14 → 0 | same |
-| 0–630ms | `armL`, `armR` | swing ±15°, opposite to each other, 4 swings | `gentle` |
-| 0–900ms | confetti | 10 small pieces from behind Gus: each moves out to its own end point (−110…110, −90…40), rotates 180–360°, falls 20, fades out over the last 300ms | `out` |
-| 300–550ms | STREAK and XP tiles | scale 0.9 → 1, opacity 0 → 1 | `pop` |
-| 300ms | — | `Haptics.notificationAsync(Success)` | — |
+| 0ms | — | `Haptics.notificationAsync(Success)` | — |
+| 0–640ms | `armL`, `armR` | swing ±15°, opposite to each other, 4 swings, then rest | `gentle` |
+| 0–900ms | confetti (`components/Confetti.tsx`) | 10 small pieces from behind Gus: each moves out to its own end point (−110…110, −90…40), rotates 180–360°, falls 20, fades out over the last 300ms | `out` |
+| 300–550ms | STREAK and XP tiles | scale 0.9 → 1, opacity 0 → 1 (**later**: the tiles come with streaks and XP) | `pop` |
 
 Confetti colours: terracotta #E07A4F, teal #5E9AA8, brick #B83A2E, berry #A24C70, mustard #E9B44C, olive #7FAE45. Shapes: 12×6 rounded rectangles and 4–5 radius dots.
 
-**Reduce Motion:** no jump or confetti; tiles fade in over 200ms.
+**Reduce Motion:** no jump, arm swing or confetti; the buzz stays (haptics have their own setting).
 
 ## 5b. Water goal reached: cheering Gus popup (#53)
 
 Plays when + Glass of water takes today's total to the goal, once a day (`components/GoalCelebration.tsx`). The screen behind dims (scrim, ~200ms fade). "Thanks, Gus", a tap outside or Back closes it at once, even mid-animation.
 
-Gus uses `<Mascot mood="cheering" animation="cheer" />` (CLAUDE.md Motion: Gus).
+Gus uses `<Mascot mood="cheering" animation="cheer" playKey={key} />` (CLAUDE.md Motion: Gus).
 
 | Time | Part | Change | Easing |
 |---|---|---|---|
