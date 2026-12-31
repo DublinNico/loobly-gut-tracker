@@ -42,7 +42,7 @@ One list for everything that must be done before the first Play Store build. Tic
 - **Saved:** STREAK and XP EARNED tiles (`components/RewardTiles.tsx`) pop in after every new log, never beside a GP card.
 - **Nothing is stored:** both are worked out from the live logs (`getProgress` in `db/db.ts`, `lib/streak.ts`, `lib/xp.ts`), so there's no migration.
 - **The git approval hook is removed** (Tony's choice: it asked too often). The rule in CLAUDE.md still applies: no commit, push or pull without Tony's word.
-- Tests: 864 (was 811). Phone tests ✅, except the large font size (TC-FR13-08). Stage review + bug fixer: 3 low findings (stats bar with a large font, "Try again" for water, two missing tests), all fixed.
+- Tests: 864 (was 811). Phone tests ✅, including the large font size (TC-FR13-08). Stage review + bug fixer: 3 low findings (stats bar with a large font, "Try again" for water, two missing tests), all fixed.
 
 **Decisions**
 - A day with nothing logged yet doesn't break the streak until it's over. Any log keeps it, including water, "No heartburn" and "Tried, nothing passed".
@@ -52,7 +52,13 @@ One list for everything that must be done before the first Play Store build. Tic
 **Left over**
 - Badges and the badge line on Saved (FR-21 #25), streak milestone celebrations, and sounds.
 
-**README refresh** (same pull request): new structure, three animated pictures in `docs/readme/` (still with Reduce Motion), and corrected facts (the app exists, encryption comes with the release build, planned features are listed apart). Real phone screenshots can replace the mockups later.
+**Fixes afterwards (#60 and follow-ups, 2026-12-31)**
+- Streak, XP and water always share one line and one size (`lib/statsBar.ts`). They grow with the phone's font size until the line is full. This is the one exception to the "let text wrap" rule (Tony's choice).
+- Accepted: on narrow phones the numbers drop from 24 to 16 when 24 only just doesn't fit, because only type-scale sizes are used.
+- The README pictures have no intros any more, only small slow loops. GitHub starts them when the page loads, so an intro was over before anyone scrolled to it.
+- Tests: 871.
+
+**README refresh** (same pull request as Stage 8): new structure, three animated pictures in `docs/readme/` (still with Reduce Motion), and corrected facts (the app exists, encryption comes with the release build, planned features are listed apart). Real phone screenshots can replace the mockups later.
 
 **Next:** to choose in its briefing.
 

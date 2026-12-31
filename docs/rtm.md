@@ -246,7 +246,8 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | 3. Saved shows STREAK and XP EARNED +10 after a stool, meal, heartburn log or check-in, never beside a GP card (water doesn't open Saved) | TC-FR13-06 | Automated | `tests/integration/streak-xp.test.tsx` | ✅ CI |
 | On the phone: log a stool (+10 on Saved and Today), Undo, Delete, water, and Blood (no tiles) | TC-FR13-07 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
 | Streak, XP and water always share one line and one size: they grow with the phone's font size until the line is full (EP: 320, 360 and 412 dp phones, font sizes 0.85 to 3, short to very long numbers); XP is centred when there's room | TC-FR13-09 | Automated | `lib/__tests__/statsBar.test.ts`, `tests/integration/streak-xp.test.tsx` | ✅ CI |
-| On the phone: at the normal font size and near the largest, the three numbers at the top of Today are on one line, lined up and fully visible | TC-FR13-08 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
+| On the phone: at the normal font size and near the largest, the three numbers at the top of Today are on one line, lined up and fully visible | TC-FR13-08 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
+| The numbers are fitted to the room Today's real layout leaves (side padding, icons and gaps) on a 320 dp phone with a double-size font | TC-FR13-10 | Automated | `tests/integration/streak-xp.test.tsx` | ✅ CI |
 
 | Today layout | Test case | Type | Where / how | Result |
 |---|---|---|---|---|

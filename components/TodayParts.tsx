@@ -20,7 +20,7 @@ import { fitStatsBar } from '@/lib/statsBar';
 import { streakLabel } from '@/lib/streak';
 import type { GoalRow } from '@/lib/today';
 import { formatWater } from '@/lib/water';
-import { colors, radii, spacing, touchTarget, type ColorName } from '@/theme';
+import { colors, radii, screenEdge, spacing, touchTarget, type ColorName } from '@/theme';
 
 // ---- Stats bar ---------------------------------------------------------------
 
@@ -37,9 +37,9 @@ type StatsBarProps = {
   waterMl: number | null;
 };
 
-/** The bar's width that isn't text: Today's side edges, three icons with their gaps, and a gap between items. */
 const STATS_ICON = 24;
-const STATS_NOT_TEXT = 2 * (spacing.md + spacing.xs) + 3 * (STATS_ICON + spacing.xs) + 2 * spacing.sm;
+/** The bar's width that isn't text: Today's side edges, three icons with their gaps, and a gap between items. */
+const STATS_NOT_TEXT = 2 * screenEdge + 3 * (STATS_ICON + spacing.xs) + 2 * spacing.sm;
 
 /** Streak, XP and water: always on one line and one size, whatever the font size (lib/statsBar.ts). */
 export function StatsBar({ streak, xp, waterMl }: StatsBarProps) {
