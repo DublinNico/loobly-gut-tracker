@@ -95,6 +95,10 @@ export const radii = { sm: 14, md: 16, lg: 18, progress: 7, confettiStrip: 3, co
 // xxs (2) is for nudging an icon into line with text, not for gaps between things.
 export const spacing = { xxs: 2, xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
+// Today's side edges (20, from the wireframe). Shared, because the stats bar
+// needs it to work out how much room its numbers have.
+export const screenEdge = spacing.md + spacing.xs;
+
 // Font family names. They must exactly match the keys passed to useFonts()
 // in app/_layout.tsx, or the text falls back to the system font.
 export const fonts = {

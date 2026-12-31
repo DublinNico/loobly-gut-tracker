@@ -78,7 +78,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
   - body 16/26: default text, buttons, inputs
   - small 13/20: captions, timestamps, chips
   - tiny 12/16: tab bar labels only
-  - Respect the phone's font size setting: never turn off font scaling, and let text wrap rather than cut off.
+  - Respect the phone's font size setting: never turn off font scaling, and let text wrap rather than cut off. One exception: the streak, XP and water numbers at the top of Today always share one line; they grow with the font size until the line is full (`lib/statsBar.ts`).
 - Touch targets ≥ 44px. Text contrast ≥ 4.5:1.
 - Reference phone: Samsung Galaxy A27 (6.7", 1080×2340, ~412×892 dp). Wireframes are drawn at 412×892. On every screen, the content area scrolls and the action buttons (SAVE, DONE, footers, tab bar) stay pinned and visible; test layouts at this size and at a small phone (360×780).
 

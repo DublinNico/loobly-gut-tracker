@@ -6,7 +6,7 @@
 // =============================================================================
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { withDelay } from 'react-native-reanimated';
 
 import TodayScreen from '@/app/(tabs)/index';
@@ -14,6 +14,7 @@ import SavedScreen from '@/app/saved';
 import { insertMeal, insertReflux, insertStool, insertWater, saveCheckIn } from '@/db/db';
 import { SQL } from '@/db/queries';
 import { useProgress } from '@/hooks/useProgress';
+import { fitStatsBar } from '@/lib/statsBar';
 import { NO_SYMPTOMS } from '@/lib/stool';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
@@ -168,6 +169,33 @@ describe('Today', () => {
     for (const n of numbers) expect(n.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
     expect(new Set(numbers.map((n) => StyleSheet.flatten(n.props.style).fontSize)).size).toBe(1);
     expect(new Set(numbers.map((n) => n.props.maxFontSizeMultiplier)).size).toBe(1);
+  });
+
+  it("TC-FR13-10 the numbers are fitted to the room Today's real layout leaves on a 320 dp phone", async () => {
+    const window = Dimensions.get('window');
+    Dimensions.set({ window: { ...window, width: 320, fontScale: 2 } });
+    try {
+      await addStool(0);
+      await openToday();
+      const bar = screen.getByTestId('stats-bar');
+      // The side padding of everything the bar sits in, as the screen draws it.
+      let edges = 0;
+      for (let box = bar.parent; box; box = box.parent) {
+        const style = StyleSheet.flatten([box.props.style, box.props.contentContainerStyle]);
+        edges += Number(style?.paddingHorizontal ?? 0);
+      }
+      expect(edges).toBeGreaterThan(0);
+      // Three 24 icons each with a gap, and two gaps between the items, as drawn.
+      const itemGap = Number(StyleSheet.flatten(bar.props.style).columnGap);
+      const iconGap = Number(StyleSheet.flatten(screen.getByLabelText('XP, 10').props.style).gap);
+      const room = 320 - 2 * edges - 3 * (24 + iconGap) - 2 * itemGap;
+      const { maxFontSizeMultiplier } = fitStatsBar(['1', '10 XP', '0 ml'], room, 2);
+      expect(maxFontSizeMultiplier).toBeGreaterThan(1);
+      expect(within(bar).getByText('10 XP').props.maxFontSizeMultiplier).toBeCloseTo(maxFontSizeMultiplier);
+    } finally {
+      // Today is still on screen, so its redraw must happen inside act.
+      await act(async () => Dimensions.set({ window }));
+    }
   });
 });
 

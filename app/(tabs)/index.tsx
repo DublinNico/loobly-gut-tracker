@@ -68,10 +68,9 @@ import { takeScrollTodayToTop } from '@/lib/todayScroll';
 import { useProgress } from '@/hooks/useProgress';
 import { useTodayWater } from '@/hooks/useTodayWater';
 import { useWaterGoal } from '@/hooks/useWaterGoal';
-import { colors, spacing, typeScale } from '@/theme';
+import { colors, screenEdge, spacing, typeScale } from '@/theme';
 
 // Layout numbers from the wireframe (Main.png).
-const SCREEN_EDGE = spacing.md + spacing.xs; // 20
 const TILE_GAP = spacing.sm + spacing.xs; // 12
 /** Today's first fade-in (CLAUDE.md: results within 400ms). */
 const FADE_IN_MS = 250;
@@ -415,7 +414,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // Wireframe spacing: 20 at the screen edges, 24 between groups.
   content: {
-    paddingHorizontal: SCREEN_EDGE,
+    paddingHorizontal: screenEdge,
     paddingTop: spacing.md,
     gap: spacing.lg,
     paddingBottom: spacing.xl,
