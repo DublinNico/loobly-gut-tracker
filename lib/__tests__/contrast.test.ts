@@ -86,6 +86,8 @@ const textPairs: [text: ColorName, background: ColorName][] = [
   ['terracottaText', 'bg'],
   ['berryText', 'bg'],
   ['tealShadow', 'bg'],
+  // Stage 8: the XP EARNED number on Saved (its streak number is terracottaText on card, above).
+  ['berryText', 'card'],
 ];
 
 describe('theme text contrast (WCAG AA, >= 4.5:1)', () => {

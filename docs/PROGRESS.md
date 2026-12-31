@@ -42,7 +42,7 @@ One list for everything that must be done before the first Play Store build. Tic
 - **Saved:** STREAK and XP EARNED tiles (`components/RewardTiles.tsx`) pop in after every new log, never beside a GP card.
 - **Nothing is stored:** both are worked out from the live logs (`getProgress` in `db/db.ts`, `lib/streak.ts`, `lib/xp.ts`), so there's no migration.
 - **The git approval hook is removed** (Tony's choice: it asked too often). The rule in CLAUDE.md still applies: no commit, push or pull without Tony's word.
-- Tests: 863 (was 811). Phone tests ✅, except the large font size (TC-FR13-08). Stage review + bug fixer: 3 low findings (stats bar with a large font, "Try again" for water, two missing tests), all fixed.
+- Tests: 864 (was 811). Phone tests ✅, except the large font size (TC-FR13-08). Stage review + bug fixer: 3 low findings (stats bar with a large font, "Try again" for water, two missing tests), all fixed.
 
 **Decisions**
 - A day with nothing logged yet doesn't break the streak until it's over. Any log keeps it, including water, "No heartburn" and "Tried, nothing passed".
