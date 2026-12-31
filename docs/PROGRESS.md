@@ -52,7 +52,9 @@ One list for everything that must be done before the first Play Store build. Tic
 **Left over**
 - Badges and the badge line on Saved (FR-21 #25), streak milestone celebrations, and sounds.
 
-**Next:** the README refresh (its own branch and pull request), then to choose in its briefing.
+**README refresh** (same pull request): new structure, three animated pictures in `docs/readme/` (still with Reduce Motion), and corrected facts (the app exists, encryption comes with the release build, planned features are listed apart). Real phone screenshots can replace the mockups later.
+
+**Next:** to choose in its briefing.
 
 ## Stage 7b — Daily mood check-in (done 2026-12-31, FR-04 #8)
 
