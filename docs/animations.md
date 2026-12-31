@@ -4,7 +4,7 @@ The spec for every animation in the app. Build them with **react-native-reanimat
 
 ## How to build them
 
-- **One mascot component:** `components/Mascot.tsx`, `<Mascot mood="happy | waving | cheering | thinking | onOlive" animation="idle | intro | none" playKey={number} size={number} />`. `onOlive` is a mood (lighter body, white outline, waving arms). An animation plays only while `playKey` is not 0; a new `playKey` replays it. Moods only swap the eyes, mouth and arms; the body is shared. (Still to build: `drop` and `cheer`.)
+- **One mascot component:** `components/Mascot.tsx`, `<Mascot mood="happy | waving | cheering | thinking | onOlive" animation="idle | intro | cheer | none" playKey={number} size={number} />`. `onOlive` is a mood (lighter body, white outline, waving arms). An animation plays only while `playKey` is not 0; a new `playKey` replays it. Moods only swap the eyes, mouth and arms; the body is shared. (Still to build: `drop`.)
 - **Animated parts:** wrap each moving part in its own `<G>` made animatable with `Animated.createAnimatedComponent(G)`. Parts: `shadow`, `gus` (everything except the shadow), `armL`, `armR`, `sprout`, `eyes`, `pupils`.
 - **Pivots:** to rotate or scale a part around a point (x, y), transform it as `translate(x, y)` → rotate/scale → `translate(-x, -y)`. Pivots below are in the Gus SVG's own coordinates.
 - **Hooks:** `useSharedValue`, `useAnimatedProps`, `withTiming`, `withSequence`, `withRepeat`, `withDelay`, `Easing.bezier`.
@@ -89,7 +89,7 @@ Every time Today gains focus.
 
 Plays once when the Saved screen opens after a stool, a meal or "No heartburn" (`app/saved.tsx`). Never with a red flag or a heartburn episode: then Gus is calm, with no confetti or buzz. Keep it short; CONTINUE and Undo work immediately.
 
-Gus uses `<Mascot mood="cheering" animation="cheer" />`, the same cheer as 5b (crouch, jump, land squash, hop, sprout settles after him), plus:
+Gus uses `<Mascot mood="cheering" animation="cheer" playKey={1} />`, the same cheer as 5b (crouch, jump, land squash, hop, sprout settles after him), plus:
 
 | Time | Part | Change | Easing |
 |---|---|---|---|
@@ -106,7 +106,7 @@ Confetti colours: terracotta #E07A4F, teal #5E9AA8, brick #B83A2E, berry #A24C70
 
 Plays when + Glass of water takes today's total to the goal, once a day (`components/GoalCelebration.tsx`). The screen behind dims (scrim, ~200ms fade). "Thanks, Gus", a tap outside or Back closes it at once, even mid-animation.
 
-Gus uses `<Mascot mood="cheering" animation="cheer" />` (CLAUDE.md Motion: Gus).
+Gus uses `<Mascot mood="cheering" animation="cheer" playKey={key} />` (CLAUDE.md Motion: Gus).
 
 | Time | Part | Change | Easing |
 |---|---|---|---|

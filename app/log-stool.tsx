@@ -34,6 +34,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GpCard } from '@/components/GpCard';
 import { getLiveStool, getStool, insertStool, updateStool } from '@/db/db';
 import { BRISTOL_TYPES } from '@/lib/bristol';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { oneParam } from '@/lib/params';
 import {
   EMPTY_STOOL_FORM,
@@ -81,6 +82,7 @@ export default function LogStoolScreen() {
   // A greyed SAVE (no type picked) scrolls to the Bristol types.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const typesYRef = useRef(0);
+  const reduceMotion = useReduceMotion(); // Reduce Motion: jump there, don't glide
   // Has the user changed anything yet? If so, a late pre-fill must not
   // overwrite their taps (review fix C).
   const touchedRef = useRef(false);
@@ -321,7 +323,7 @@ export default function LogStoolScreen() {
             // always shows a result (CLAUDE.md Motion: respond fast).
             onPressDisabled={
               form.bristolType === null && !saving && !editBlocked
-                ? () => scrollRef.current?.scrollTo({ y: typesYRef.current, animated: true })
+                ? () => scrollRef.current?.scrollTo({ y: typesYRef.current, animated: !reduceMotion })
                 : undefined
             }
             accessibilityLabel={form.bristolType === null ? 'Save, pick a type first' : 'Save'}

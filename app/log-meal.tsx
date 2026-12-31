@@ -69,6 +69,7 @@ import {
   type MealTagGroup,
   type MealType,
 } from '@/lib/meal';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
 import { colors, fonts, radii, spacing, touchTarget, typeScale } from '@/theme';
@@ -101,10 +102,15 @@ export default function LogMealScreen() {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const contentsYRef = useRef(0);
   const typesYRef = useRef(0); // ...and with no meal type, to "Which meal was it?"
+  const reduceMotion = useReduceMotion(); // Reduce Motion: jump there, don't glide
 
+  /** Scroll to y: glides, or jumps straight there with Reduce Motion. */
+  function scrollToY(y: number) {
+    scrollRef.current?.scrollTo({ y, animated: !reduceMotion });
+  }
   /** Scroll so the food and drink tags are in view. */
   function scrollToContents() {
-    scrollRef.current?.scrollTo({ y: contentsYRef.current, animated: true });
+    scrollToY(contentsYRef.current);
   }
 
   /**
@@ -561,7 +567,7 @@ export default function LogMealScreen() {
             onPressDisabled={
               saveBlock !== null && showForm && !saving && !editBlocked
                 ? saveBlock === 'type'
-                  ? () => scrollRef.current?.scrollTo({ y: typesYRef.current, animated: true })
+                  ? () => scrollToY(typesYRef.current)
                   : scrollToContents
                 : undefined
             }

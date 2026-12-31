@@ -284,6 +284,22 @@ describe('Log stool -> database -> Saved', () => {
     }
   });
 
+  it('TC-FR01-03 with Reduce Motion, the greyed SAVE jumps to the stool types (no glide)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const R = require('react-native-reanimated') as { useReducedMotion: jest.Mock };
+    R.useReducedMotion.mockReturnValue(true);
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
+    try {
+      await openLogStool();
+      await fireEvent.press(screen.getByRole('button', { name: 'Save, pick a type first' }));
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ animated: false }));
+    } finally {
+      scrollTo.mockRestore();
+      R.useReducedMotion.mockReturnValue(false);
+    }
+  });
+
   it('TC-EN03-02 the X closes the screen and saves nothing', async () => {
     await openLogStool();
     await fireEvent.press(screen.getByRole('button', { name: 'Close without saving' }));

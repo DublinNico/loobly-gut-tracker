@@ -203,6 +203,25 @@ describe('Log meal -> database -> Saved', () => {
     }
   });
 
+  it('TC-FR02-11 with Reduce Motion, the greyed SAVE MEAL jumps to what is missing (no glide)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const R = require('react-native-reanimated') as { useReducedMotion: jest.Mock };
+    R.useReducedMotion.mockReturnValue(true);
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
+    try {
+      await openLogMeal();
+      await fireEvent.press(screen.getByRole('button', { name: 'Save meal, pick a meal type first' }));
+      expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ animated: false }));
+      await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
+      await fireEvent.press(screen.getByRole('button', SAVE));
+      expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ animated: false }));
+    } finally {
+      scrollTo.mockRestore();
+      R.useReducedMotion.mockReturnValue(false);
+    }
+  });
+
   it('TC-FR02-01 meal type is pick-one: choosing Dinner unpicks Lunch', async () => {
     await openLogMeal();
     await fireEvent.press(screen.getByRole('radio', { name: 'Lunch' }));
