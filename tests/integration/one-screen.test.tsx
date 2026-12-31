@@ -9,9 +9,9 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { act, screen } from '@testing-library/react-native';
 import { router, Slot } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
-import { Text } from 'react-native';
 
 import RootLayout from '@/app/_layout';
+import { AppText } from '@/components/AppText';
 
 jest.mock('@expo-google-fonts/nunito', () => ({ useFonts: () => [true, null] }));
 jest.mock('expo-sqlite', () => ({
@@ -26,7 +26,7 @@ jest.mock('@/db/db', () => ({ DB_NAME: 'test.db', initDatabase: jest.fn(), intro
 
 const stub = (name: string) =>
   function Stub() {
-    return <Text>{name}</Text>;
+    return <AppText>{name}</AppText>;
   };
 
 /** Starts the app on Today, with its real layout. */

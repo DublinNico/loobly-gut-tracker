@@ -226,6 +226,25 @@ describe('checking in again', () => {
     expect(await screen.findByText('Change your check-in')).toBeTruthy();
   });
 
+  it('TC-FR04-08 reopened for another entry (Edit, then a fast tap on Mood): no form until its answers are read', async () => {
+    const id = await addToday();
+    await open({ editId: id });
+    await screen.findByText('Change your check-in');
+    // The next read waits, so we can look at the screen in between.
+    const db = mockState.db!.asExpo as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    const real = db.getFirstAsync;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    db.getFirstAsync = (...args) => gate.then(() => real(...args));
+    mockState.params = {};
+    await screen.rerender(<CheckInScreen />);
+    expect(screen.queryByRole('radio', { name: 'Good' })).toBeNull(); // nothing to tap, so no tap gets lost
+    expect(screen.getByRole('button', DONE).props.accessibilityState.disabled).toBe(true);
+    release();
+    expect(await screen.findByText('Change your check-in')).toBeTruthy();
+    expect(radio('Good').props.accessibilityState.checked).toBe(true);
+  });
+
   it('TC-FR04-04 a check-in deleted while it was open is not changed', async () => {
     const id = await addToday();
     await open({ editId: id });

@@ -42,7 +42,7 @@ One list for everything that must be done before the first Play Store build. Tic
 - **Today:** the Mood tile and mood goal (0/1, 1/1) are real; the check-in is in the timeline with Edit and Delete. **"Delete this check-in"** is on the check-in screen too (asked for in the phone test).
 - **Log tab:** Log heartburn (missing since Stage 6) and Mood check-in buttons.
 - **No second copy of a log screen** (`app/_layout.tsx`): a fast double tap could stack two, and the older one could blank today's check-in or log twice. Check-in: one copy; stool, meal, heartburn: one new form, and one edit form per entry.
-- Tests: 810 (was 736). Phone tests ✅. Stage review + bug fixer: 1 medium and 7 low findings, all fixed.
+- Tests: 811 (was 736). Phone tests ✅. Stage review + bug fixer: 1 medium and 7 low findings, all fixed.
 
 **Decisions**
 - A skipped answer is NULL, never 0 or "none" (`docs/data-model.md`). Sleep starts at "–"; the first tap gives 7 h, Clear removes it.

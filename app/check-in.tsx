@@ -72,12 +72,22 @@ type Target =
   | { status: 'missing' }
   | { status: 'failed' };
 
+/**
+ * Reads what the screen was opened for. Only one check-in screen can be open
+ * (app/_layout.tsx), so a fast Edit-then-Mood tap reuses it with other params.
+ * The `key` then starts a fresh CheckInContent (loading, no form), so no tap
+ * can land on the old answers just before they're replaced.
+ */
 export default function CheckInScreen() {
-  const db = useSQLiteContext();
   const params = useLocalSearchParams<{ undoneId?: string | string[]; editId?: string | string[] }>();
   const undoneId = oneParam(params.undoneId);
   const editId = oneParam(params.editId);
+  return <CheckInContent key={`${editId ?? ''}|${undoneId ?? ''}`} editId={editId} undoneId={undoneId} />;
+}
 
+/** The check-in screen itself, for one entry (or a new one). */
+function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId: string | null }) {
+  const db = useSQLiteContext();
   const [target, setTarget] = useState<Target>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0); // + 1 = Try again
   const [form, setForm] = useState<CheckInForm>(EMPTY_CHECK_IN);
