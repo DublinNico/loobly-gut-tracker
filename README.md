@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/readme/hero.svg" width="100%" alt="Loobly: get to know your gut. Gus, a green kidney bean, drops in and waves."></p>
+<p align="center"><img src="docs/readme/hero.svg" width="100%" alt="Loobly: get to know your gut. Gus, a green kidney bean, waves."></p>
 
 <p align="center"><b>A friendly, private poo and gut-health tracker for Android.</b></p>
 
