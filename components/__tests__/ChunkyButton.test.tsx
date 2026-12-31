@@ -32,6 +32,28 @@ describe('ChunkyButton', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('TC-FR02-11 disabled with onPressDisabled: a tap runs only that, and TalkBack still hears "disabled"', async () => {
+    const onPress = jest.fn();
+    const onPressDisabled = jest.fn();
+    await render(<ChunkyButton label="Save" onPress={onPress} disabled onPressDisabled={onPressDisabled} />);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toBeDisabled();
+    await fireEvent.press(button);
+    expect(onPressDisabled).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('onPressDisabled is ignored while enabled', async () => {
+    const onPress = jest.fn();
+    const onPressDisabled = jest.fn();
+    await render(<ChunkyButton label="Save" onPress={onPress} onPressDisabled={onPressDisabled} />);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toBeEnabled();
+    await fireEvent.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onPressDisabled).not.toHaveBeenCalled();
+  });
+
   it('uses accessibilityLabel instead of the label when given', async () => {
     await render(<ChunkyButton label="+" accessibilityLabel="Add a glass of water" onPress={() => {}} />);
     expect(screen.getByRole('button', { name: 'Add a glass of water' })).toBeOnTheScreen();

@@ -13,6 +13,7 @@
 // Facts only, never advice: the UI shows these numbers from the user's own
 // logs and says nothing about what they mean medically.
 import { addDays, localDay } from '@/lib/localDay';
+import { hasContentTag } from '@/lib/meal';
 
 import { dayOf, isLive, msOf, type MealFact, type RefluxFact, type StoolFact } from './facts';
 
@@ -115,6 +116,13 @@ function firstAtOrAfter(values: readonly number[], x: number): number {
   return lo;
 }
 
+/** A meal's tags to compare: "None of these" (#56) means none, so it isn't one of them. */
+function mealTagSet(meal: MealFact): Set<string> {
+  const tags = new Set(meal.tags);
+  tags.delete('none_of_these');
+  return tags;
+}
+
 /**
  * Heartburn after meals, per food tag.
  *
@@ -144,7 +152,10 @@ export function heartburnTriggerStats(
     .sort((a, b) => a - b);
 
   const judged: Judged[] = [];
-  for (const meal of meals.filter(isLive)) {
+  // A meal with no food/drink tag (none at all, or only "Large meal" / "Lay
+  // down") is unknown (#56): left out. "None of these" counts (a known
+  // answer) but isn't a tag to compare (mealTagSet drops it).
+  for (const meal of meals.filter((m) => isLive(m) && hasContentTag(m.tags))) {
     const start = msOf(meal);
     const end = start + windowMs;
     const i = firstAfter(episodes, start); // first episode strictly after the meal
@@ -162,7 +173,7 @@ export function heartburnTriggerStats(
       }
       if (!allLogged) continue; // unknown: left out, not "no heartburn"
     }
-    judged.push({ tags: new Set(meal.tags), hit });
+    judged.push({ tags: mealTagSet(meal), hit });
   }
   return compareTags(judged, opts.minN ?? MIN_SAMPLE);
 }
@@ -190,7 +201,8 @@ export function looseStoolTriggerStats(
   const fromMs = (opts.fromHours ?? TRANSIT_WINDOWS.average.fromHours) * MS_PER_HOUR;
   const toMs = (opts.toHours ?? TRANSIT_WINDOWS.average.toHours) * MS_PER_HOUR;
 
-  const liveMeals = meals.filter(isLive).sort((a, b) => msOf(a) - msOf(b));
+  // Meals with no food/drink tag tell us nothing about the food (#56): as if not logged.
+  const liveMeals = meals.filter((m) => isLive(m) && hasContentTag(m.tags)).sort((a, b) => msOf(a) - msOf(b));
   const mealMs = liveMeals.map(msOf);
 
   const seen = new Set<string>(); // stool ids already counted
@@ -204,7 +216,7 @@ export function looseStoolTriggerStats(
     let mealsInWindow = 0;
     for (let i = firstAtOrAfter(mealMs, at - toMs); i < liveMeals.length && mealMs[i] <= at - fromMs; i++) {
       mealsInWindow++;
-      for (const tag of liveMeals[i].tags) tags.add(tag);
+      for (const tag of mealTagSet(liveMeals[i])) tags.add(tag);
     }
     if (mealsInWindow === 0) continue; // nothing logged to compare: left out
 

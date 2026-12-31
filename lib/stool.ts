@@ -138,6 +138,9 @@ export function hasRedFlag(symptoms: StoolSymptoms): boolean {
 export function toNewStool(form: StoolForm, passed: boolean, now: Date): NewStool {
   const base = { loggedAt: now, symptoms: { ...form.symptoms } };
   if (!passed) return { ...base, passed: false };
+  // Safety net: users never see this, because SAVE is disabled until a type is
+  // picked. Keep it: it also tells TypeScript that bristolType isn't null below,
+  // and it stops a stool with no type if that button is ever broken.
   if (form.bristolType === null) {
     throw new Error('Pick a Bristol type before saving.');
   }

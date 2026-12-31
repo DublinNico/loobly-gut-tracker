@@ -6,6 +6,7 @@
 // =============================================================================
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 
 import TodayScreen from '@/app/(tabs)/index';
 import LogMealScreen from '@/app/log-meal';
@@ -61,6 +62,12 @@ jest.mock('expo-router', () => {
   };
 });
 jest.mock('@/db/key', () => ({ DB_KEY_PATTERN: /^[0-9a-f]{64}$/, getOrCreateDbKey: jest.fn() }));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light' },
+  NotificationFeedbackType: { Success: 'success' },
+}));
 let mockUuid = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `meal-${++mockUuid}` }));
 
@@ -97,6 +104,14 @@ function todayAtNoon(plusMinutes = 0): { iso: string; offset: number } {
   const d = new Date();
   d.setHours(12, plusMinutes, 0, 0);
   return { iso: d.toISOString(), offset: -d.getTimezoneOffset() || 0 };
+}
+
+/** Fires a layout event at y on the group that holds this heading (Jest has no real layout). */
+async function layoutAt(heading: string, y: number) {
+  let node: ReturnType<typeof screen.getByText> | null = screen.getByText(heading);
+  while (node && !node.props.onLayout) node = node.parent;
+  if (!node) throw new Error(`No onLayout above "${heading}"`);
+  await fireEvent(node, 'layout', { nativeEvent: { layout: { x: 0, y, width: 400, height: 100 } } });
 }
 
 async function openLogMeal(params: Record<string, string> = {}) {
@@ -139,15 +154,53 @@ describe('Log meal -> database -> Saved', () => {
     expect(screen.getByRole('button', SAVE)).toBeEnabled();
   });
 
-  it('TC-FR02-01 a greyed-out SAVE MEAL says why: the hint shows until a meal type is picked', async () => {
+  it('TC-FR02-01 a tag alone can\'t be saved: SAVE MEAL stays off, and TalkBack says why, until a meal type is picked', async () => {
     await openLogMeal();
     expect(screen.getByText('Which meal was it?')).toBeTruthy();
-    expect(screen.getByText('Pick Breakfast, Lunch, Dinner or Snack to save.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save meal, pick a meal type first' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' }));
-    expect(screen.getByText('Pick Breakfast, Lunch, Dinner or Snack to save.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save meal, pick a meal type first' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
-    expect(screen.queryByText('Pick Breakfast, Lunch, Dinner or Snack to save.')).toBeNull();
     expect(screen.getByRole('button', SAVE)).toBeEnabled();
+  });
+
+  it('TC-FR02-11 "Dinner" alone, or with only a description or "Large meal", can\'t be saved; a food tag or None of these can', async () => {
+    await openLogMeal();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
+    expect(screen.getByRole('button', { name: 'Save meal, tick what was in it first' })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('Describe it (optional)'), 'pasta');
+    expect(screen.getByRole('button', SAVE)).toBeDisabled(); // a description isn't the contents
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Large meal' }));
+    expect(screen.getByRole('button', SAVE)).toBeDisabled(); // nor is "Large meal"
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Gluten' }));
+    expect(screen.getByRole('button', SAVE)).toBeEnabled();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'None of these' })); // clears Gluten
+    expect(screen.getByRole('checkbox', { name: 'Gluten' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Large meal' })).toBeChecked();
+    expect(screen.getByRole('button', SAVE)).toBeEnabled();
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(tagsOf(meals()[0].id).sort()).toEqual(['large_meal', 'none_of_these']);
+  });
+
+  it('TC-FR02-11 tapping the greyed SAVE MEAL saves nothing and scrolls to what is missing: the meal types, then the food tags', async () => {
+    await openLogMeal();
+    // Where each group sits (Jest has no real layout, so tell the screen).
+    await layoutAt('Which meal was it?', 40);
+    await layoutAt('What was in it? (food and drink)', 300);
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
+    try {
+      await fireEvent.press(screen.getByRole('button', { name: 'Save meal, pick a meal type first' }));
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 40, animated: true });
+      await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
+      await fireEvent.press(screen.getByRole('button', SAVE));
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 300, animated: true });
+      expect(meals()).toHaveLength(0);
+      expect(router.replace).not.toHaveBeenCalled();
+    } finally {
+      scrollTo.mockRestore();
+    }
   });
 
   it('TC-FR02-01 meal type is pick-one: choosing Dinner unpicks Lunch', async () => {
@@ -178,14 +231,16 @@ describe('Log meal -> database -> Saved', () => {
     expect(screen.getByText('What was in it? (food and drink)')).toBeTruthy();
     expect(screen.getByText('Anything else about this meal?')).toBeTruthy();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Lay down within 3 hours after' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'None of these' })); // the contents (#56)
     await fireEvent.press(screen.getByRole('button', SAVE));
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
-    expect(tagsOf(meals()[0].id)).toEqual(['lying_down_3h']);
+    expect(tagsOf(meals()[0].id)).toEqual(expect.arrayContaining(['lying_down_3h', 'none_of_these']));
   });
 
   it('a double tap on SAVE MEAL saves one meal', async () => {
     await openLogMeal();
     await fireEvent.press(screen.getByRole('radio', { name: 'Lunch' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' })); // what was in it (#56)
     // Like the stool test: act() finishes each tap before the next, so this is
     // "tap, tap". The same-instant case is the savingRef guard in log-meal.tsx.
     await fireEvent.press(screen.getByRole('button', SAVE));
@@ -228,14 +283,29 @@ describe('Log meal -> database -> Saved', () => {
 });
 
 describe('Saved and Undo for a meal', () => {
-  it('TC-FR02-04 Saved names the meal, with Gus cheering and no GP card', async () => {
+  it('TC-FR02-04 TC-FR14-01 Saved names the meal, with Gus cheering (confetti, one buzz) and no GP card', async () => {
     const id = await logLunch();
     mockState.params = { id, kind: 'meal' };
+    jest.mocked(Haptics.notificationAsync).mockClear();
     await render(<SavedScreen />);
     expect(await screen.findByText('Lunch saved.')).toBeTruthy();
     expect(screen.getByText('Logging meals helps Gus spot which foods go with how your gut feels.')).toBeTruthy();
     expect(screen.getByLabelText('Gus the bean, cheering')).toBeTruthy();
     expect(screen.queryByTestId('gp-card')).toBeNull();
+    // TC-FR14-01: the cheer plays here too, with confetti and one buzz.
+    expect(screen.getAllByTestId('confetti-piece', { includeHiddenElements: true })).toHaveLength(10);
+    expect(jest.mocked(Haptics.notificationAsync).mock.calls).toEqual([['success']]);
+  });
+
+  it('TC-FR14-01 Undo works straight away, while Gus is still cheering', async () => {
+    const id = await logLunch();
+    mockState.params = { id, kind: 'meal' };
+    await render(<SavedScreen />);
+    expect(await screen.findByLabelText('Gus the bean, cheering')).toBeTruthy();
+    // No timers advanced: the cheer is still mid-way.
+    await fireEvent.press(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(meals()[0].deleted_at).not.toBeNull();
   });
 
   it('TC-FR06-01 Undo soft-deletes the meal (row and tags kept) and reopens Log meal pre-filled', async () => {
@@ -429,6 +499,42 @@ describe('Meal favourites (Stage 5b, FR-02 Scenario 2)', () => {
   }
   const FAV = { name: 'Log Porridge & banana again, as Breakfast, with Dairy, Fruit' };
 
+  it('TC-FR02-13 an old favourite with no food tag: LOG IT fills the form (nothing saved) and scrolls to the tags', async () => {
+    // Saved before #56: only "Large meal", so what was in it is unknown.
+    await insertMeal(
+      mockState.db!.asExpo,
+      { loggedAt: new Date(), mealType: 'breakfast', tags: ['large_meal'], description: 'Toast' },
+      { saveAsFavourite: true },
+    );
+    await openLogMeal();
+    const before = meals().length;
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: () => void }, 'scrollTo').mockImplementation(() => {});
+    const raf = jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0);
+      return 0;
+    });
+    try {
+      await fireEvent.press(
+        screen.getAllByRole('button', { name: 'Fill in Toast, as Breakfast, then tick what was in it' })[0],
+      );
+      expect(meals()).toHaveLength(before); // nothing saved
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(screen.getByRole('radio', { name: 'Breakfast' })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Large meal' })).toBeChecked();
+      expect(screen.getByLabelText('Describe it (optional)').props.value).toBe('Toast');
+      expect(scrollTo).toHaveBeenCalled();
+      // Tick what was in it, and it saves as normal.
+      await fireEvent.press(screen.getByRole('checkbox', { name: 'Gluten' }));
+      await fireEvent.press(screen.getByRole('button', SAVE));
+      await waitFor(() => expect(router.replace).toHaveBeenCalled());
+      expect(meals()).toHaveLength(before + 1);
+    } finally {
+      scrollTo.mockRestore();
+      raf.mockRestore();
+    }
+  });
+
   it('TC-FR02-06 no past meals yet: no lists and no "Log a new meal" heading; the toggle appears once there is a description', async () => {
     await openLogMeal();
     expect(screen.queryByText('Your favourites')).toBeNull();
@@ -517,6 +623,7 @@ describe('Meal favourites (Stage 5b, FR-02 Scenario 2)', () => {
     await openLogMeal();
     expect(await screen.findByText("Couldn't load your past meals.")).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: 'Snack' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Fruit' })); // what was in it (#56)
     expect(screen.getByRole('button', SAVE)).toBeEnabled();
     restore();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
@@ -563,6 +670,7 @@ describe('Meal favourites (Stage 5b, FR-02 Scenario 2)', () => {
   it('TC-FR02-09 a meal with no description is not offered again (nothing to call it)', async () => {
     await openLogMeal();
     await fireEvent.press(screen.getByRole('radio', { name: 'Snack' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Fruit' })); // a tag, but no description
     await fireEvent.press(screen.getByRole('button', SAVE));
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
     await openLogMeal();

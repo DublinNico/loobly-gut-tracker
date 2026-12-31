@@ -57,6 +57,11 @@ type ChunkyButtonProps = {
   size?: 'md' | 'lg';
   /** A disabled button is faded and can't be pressed. */
   disabled?: boolean;
+  /**
+   * Optional: what a tap on the DISABLED button does (e.g. jump to what's
+   * missing). It still looks and reads as disabled, and onPress never runs.
+   */
+  onPressDisabled?: () => void;
   /** Screen-reader text, if it should differ from `label`. */
   accessibilityLabel?: string;
   /** Extra layout styles from the parent, e.g. { flex: 1 } in a row. */
@@ -70,6 +75,7 @@ export function ChunkyButton({
   icon,
   size = 'md',
   disabled = false,
+  onPressDisabled,
   accessibilityLabel,
   style,
 }: ChunkyButtonProps) {
@@ -79,8 +85,11 @@ export function ChunkyButton({
 
   return (
     <Pressable
-      onPress={onPress}
-      disabled={disabled}
+      onPress={disabled ? onPressDisabled : onPress}
+      // Disabled with onPressDisabled: still tappable, but only for that.
+      // (Pressable copies its own `disabled` into the TalkBack state, so we
+      // pass undefined then: TalkBack keeps hearing "disabled" from below.)
+      disabled={disabled && !onPressDisabled ? true : undefined}
       // Accessibility: screen readers announce "Save, button" (or "dimmed").
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
@@ -99,7 +108,7 @@ export function ChunkyButton({
           borderWidth: variant === 'outline' ? 2 : 0,
         },
         // Border, padding and position while held (see chunkyPressStyle).
-        chunkyPressStyle(pressed),
+        chunkyPressStyle(pressed && !disabled),
         disabled && styles.disabled,
         style, // parent's styles go last so they can override layout
       ]}>

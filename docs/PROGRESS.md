@@ -17,6 +17,7 @@ Read this at the start of every session.
 | 6 | Log heartburn or no heartburn (FR-03 #7) + type scale | ✅ Done (2026-12-29) |
 | 7 | Log water + Today in the wireframe layout + Gus's idle animation + first-launch intro (FR-05 #9, FR-12/13, FR-26 #33) | ✅ Done (2026-12-30) |
 | 7c | Water goal: your own daily goal + goal-reached popup with Gus and confetti (#53, FR-05/FR-13) | ✅ Done (2026-12-31) |
+| 7d | Meals need their contents ("None of these" for plain meals) + Gus cheers on Saved (#56 FR-02, FR-14 #18) | ✅ Done (2026-12-31) |
 | 7b+ | Check-in (mood) · streaks/XP · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
@@ -32,6 +33,31 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
 - [ ] Native splash (Gus on olive, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Stage 7d — Meals need their contents + Gus cheers on Saved (done 2026-12-31, #56 FR-02 #6, FR-14 #18)
+
+- **Meals need their contents** (`lib/meal.ts`, `app/log-meal.tsx`): SAVE MEAL needs a meal type and at least one food or drink tag. "Dinner" alone, a description alone, or only "Large meal" / "Lay down within 3 hours after" can't be saved.
+  - New chip **"None of these"** for plain meals. It and the food tags clear each other; "Large meal" and "Lay down" aren't affected. Away from the form it reads **"Nothing listed"** (Today, favourites, TalkBack).
+  - One shared check, `hasContentTag()`, for SAVE MEAL, LOG IT and Insights.
+  - The description box is "Describe it (optional)" again; favourites are unchanged.
+  - Old favourites and recent meals with no food tag: **LOG IT fills the form** and scrolls to the tags, and nothing is saved until a tag is ticked.
+- **Insights** (`lib/insights/triggers.ts`): a meal with no food/drink tag is unknown and left out. "None of these" counts as a known meal but never shows as a tag of its own.
+- **A greyed SAVE always does something you can see** (`ChunkyButton` `onPressDisabled`): Log meal scrolls to the meal types, then to the tags; Log stool scrolls to the stool types. TalkBack still hears it as disabled. The grey hint lines above SAVE on Log stool and Log meal were removed (Tony's change).
+- **Gus cheers on Saved** (`app/saved.tsx`, `components/Mascot.tsx`): after a stool, a meal or "No heartburn", Gus jumps (crouch, squash, arms swing ±15°, sprout settles), 10 confetti pieces and one success buzz. Calm Gus, no confetti and no buzz with a red flag or a heartburn episode. CONTINUE and Undo work straight away. Reduce Motion: no jump or confetti, the buzz stays. The water-goal popup's Gus swings his arms too now.
+- Tests: 734 (was 705). Phone tests ✅. Stage review + bug fixer: 2 medium (LOG IT skipping the rule; Insights counting "Large meal"-only meals) and 5 low findings, all fixed but one (below). Re-check: no other problems.
+
+**Decisions**
+- Only food/drink tags (or "None of these") count as the contents; a description doesn't (#56).
+- The Saved cheer stays short (under a second), not 5 seconds: Saved is the most-seen screen (CLAUDE.md Motion).
+- Format-on-save is off for this project (`.vscode/settings.json`, local only): the project has no Prettier settings, so a formatter rewrote whole files to double quotes.
+
+**Left over**
+- LOG IT on an old favourite with no food tag replaces choices already made on the form, without asking (rare; left for now).
+- STREAK and XP tiles on Saved come with streaks and XP.
+- Food barcode scanning: #55 (Pro, later; needs a network/privacy decision).
+- Projects board: needs `gh auth refresh -s project` before cards can be moved.
+
+**Next:** Stage 7b — mood check-in (to confirm in its briefing).
 
 ## Stage 7c — Water goal and goal-reached popup (done 2026-12-31, #53, FR-05 #9 / FR-13 #17)
 

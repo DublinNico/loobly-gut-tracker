@@ -55,7 +55,7 @@ describe('Mascot', () => {
       R.cancelAnimation.mockClear();
       await view.rerender(<Mascot animation="idle" playKey={0} />);
       expect(R.withRepeat).not.toHaveBeenCalled();
-      expect(R.cancelAnimation).toHaveBeenCalledTimes(10 * 2); // cleanup + reset, all ten values
+      expect(R.cancelAnimation).toHaveBeenCalledTimes(11 * 2); // cleanup + reset, all eleven values (+ the cheer arm swing)
     });
 
     it('TC-FR12-05 Reduce Motion: Gus stays fully still (no drop, bob, sway or blink)', async () => {

@@ -2,7 +2,7 @@
 // and how a timeline row reads. No React, no database.
 import { bristolInfo, ZONE_LABEL } from '@/lib/bristol';
 import { localDay, MAX_UTC_OFFSET_MIN, MIN_UTC_OFFSET_MIN, offsetMinutesAt } from '@/lib/localDay';
-import { MEAL_TYPE_LABEL, mealTagLabel, type MealTag, type MealType } from '@/lib/meal';
+import { MEAL_TYPE_LABEL, mealTagShortLabel, type MealTag, type MealType } from '@/lib/meal';
 import { refluxTagLabel, severityText, type RefluxTag, type Severity } from '@/lib/reflux';
 import { SYMPTOM_LABEL, type BristolType, type StoolSymptoms } from '@/lib/stool';
 import { DEFAULT_WATER_GOAL_ML, formatWater } from '@/lib/water';
@@ -65,7 +65,7 @@ export function entryText(entry: {
 
 /** The words for one meal on the timeline: type as title; tags, then the description. O(k). */
 export function mealEntryText(meal: { mealType: MealType; tags: readonly MealTag[]; description: string | null }): EntryText {
-  const parts = [meal.tags.map(mealTagLabel).join(', '), meal.description ?? ''].filter((p) => p !== '');
+  const parts = [meal.tags.map(mealTagShortLabel).join(', '), meal.description ?? ''].filter((p) => p !== '');
   return { title: MEAL_TYPE_LABEL[meal.mealType], detail: parts.length > 0 ? parts.join(' · ') : null };
 }
 

@@ -70,11 +70,12 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 1. See [Known risks](#known-risks-no-reports-yet): on a new phone the app may also fail to open.
 
 ### "SAVE is greyed out." / "SAVE MEAL is greyed out."
-- **Likely cause:** on Log stool, no stool type is picked yet (`app/log-stool.tsx`). On Log meal, no meal type is picked yet: Breakfast, Lunch, Dinner or Snack (`app/log-meal.tsx`). Tags and the description alone aren't enough. On those two, a grey line just above the button says what's missing. On Log heartburn, no severity (1–5) is picked yet (`app/log-reflux.tsx`); there's no grey line there.
+- **Likely cause:** on Log stool, no stool type is picked yet (`app/log-stool.tsx`). On Log meal, no meal type is picked yet (Breakfast, Lunch, Dinner or Snack), or nothing is ticked under **What was in it? (food and drink)** (`app/log-meal.tsx`, #56). Both are needed: a description, "Large meal" or "Lay down within 3 hours after" alone isn't enough. There's no grey hint line on these screens. On Log heartburn, no severity (1–5) is picked yet (`app/log-reflux.tsx`); there's no grey line there.
 - **Fix:**
-  1. Log stool: tap the type that matches best, or **TRIED, NOTHING PASSED** if nothing came out.
-  2. Log meal: tap the meal type at the top.
+  1. Log stool: tap the type that matches best, or **TRIED, NOTHING PASSED** if nothing came out. Tapping the greyed-out SAVE scrolls to the types.
+  2. Log meal: tap the meal type at the top, then tick what was in it, or **None of these** for a plain meal. Tapping the greyed-out button scrolls to whatever is missing.
   3. Log heartburn: tap how bad it is (1–5), or **NO HEARTBURN** if there was none.
+  4. An old favourite or recent meal saved with no food tag: **LOG IT** fills in the form instead of saving. Tick what was in it, then SAVE MEAL.
 - **Tier:** 1
 
 ### "It says Couldn't load this meal / today's meals / your last choices."
@@ -96,7 +97,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 
 ### "I can't find the food I ate in the tags."
 - **Likely cause:** the tags are fixed groups (dairy, spicy, fried/fatty…), not individual foods (`MEAL_TAGS` in `lib/meal.ts`).
-- **Fix:** tick the groups that fit, and type the food in **Describe it (optional)**. There's no way to add your own tag yet.
+- **Fix:** tick the groups that fit, and tick **None of these** if nothing fits, and type the food in **Describe it (optional)**. There's no way to add your own tag yet.
 - **Tier:** 1
 
 ### "It says Couldn't save. Please try again." / "Couldn't undo. Please try again."

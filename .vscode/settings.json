@@ -3,5 +3,9 @@
     "source.fixAll": "explicit",
     "source.organizeImports": "explicit",
     "source.sortMembers": "explicit"
-  }
+  },
+  // Loobly uses single quotes and long lines, but has no Prettier settings
+  // file, so a formatter would reflow whole files to its own defaults.
+  // Don't format on save in this project.
+  "editor.formatOnSave": false
 }
