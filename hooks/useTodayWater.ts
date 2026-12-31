@@ -33,6 +33,9 @@ import {
   waterChangeText,
 } from '@/lib/water';
 
+/** A saved + that reached the goal: which one (key), on which local day, for which goal. */
+export type GoalReached = { key: number; day: string; goalMl: number };
+
 export function useTodayWater(db: SQLiteDatabase) {
   // Today's total in ml as shown (null = not known: still loading, or the read failed).
   const [ml, setMl] = useState<number | null>(null);
@@ -40,12 +43,17 @@ export function useTodayWater(db: SQLiteDatabase) {
   const [error, setError] = useState<string | null>(null);
   // Bumped once per + tap: QuickLogButton plays its tick and pulse.
   const [confirmKey, setConfirmKey] = useState(0);
-  // Bumped when a + (once saved) took today's total up to the goal (#53):
-  // Today then checks whether the "goal reached" popup has shown today.
-  const [goalReachedKey, setGoalReachedKey] = useState(0);
+  // A + (once saved) took today's SAVED total up to the goal (#53): `key` is
+  // bumped, with the local day and the goal it was for, so Today can ignore a
+  // crossing that's out of date (a new day, or a new goal) before celebrating.
+  const [goalReached, setGoalReached] = useState<GoalReached>({ key: 0, day: '', goalMl: 0 });
   // The total as shown right now (state lands on the next render; this is
   // current at once, so quick taps build on each other).
   const shownRef = useRef<number | null>(null);
+  // The total really SAVED (read from the database, plus each glass once its
+  // save worked; null = not known). "Reached the goal" is decided from this,
+  // never from the shown total, which includes glasses that may still fail.
+  const confirmedRef = useRef<number | null>(null);
   // Which local day that total is for: after midnight it's yesterday's.
   const dayRef = useRef<string | null>(null);
   // Counts every change made on screen. A read that started before a change
@@ -83,9 +91,11 @@ export function useTodayWater(db: SQLiteDatabase) {
         const total = await waterTotalForDay(db, range);
         if (editsRef.current !== seen) continue; // a tap landed meanwhile
         show(total, range.day);
+        confirmedRef.current = total;
         setLoadFailed(false);
       } catch {
         show(null, null); // forget the old total: never add to a stale number
+        confirmedRef.current = null;
         setLoadFailed(true);
       }
       return;
@@ -94,7 +104,10 @@ export function useTodayWater(db: SQLiteDatabase) {
 
   /** After midnight the shown total is yesterday's: forget it. Returns whether it's still known. */
   function totalKnownForToday(): boolean {
-    if (shownRef.current !== null && dayRef.current !== dayRange(new Date()).day) show(null, null);
+    if (shownRef.current !== null && dayRef.current !== dayRange(new Date()).day) {
+      show(null, null);
+      confirmedRef.current = null;
+    }
     return shownRef.current !== null;
   }
 
@@ -114,11 +127,10 @@ export function useTodayWater(db: SQLiteDatabase) {
     setError(null);
     editsRef.current += 1;
     const known = totalKnownForToday();
-    // Did this glass reach the goal? Only when the total before it and the
-    // goal are both known (a goal that couldn't be read never celebrates).
-    let reached = false;
+    // The local day this glass is for (a save that ends after midnight still
+    // belongs to the day it was tapped).
+    const day = dayRef.current;
     if (known) {
-      reached = goalMl !== null && reachedGoal(shownRef.current, (shownRef.current ?? 0) + GLASS_ML, goalMl);
       const total = change(GLASS_ML);
       AccessibilityInfo.announceForAccessibility(waterChangeText('added', GLASS_ML, total));
     }
@@ -131,10 +143,17 @@ export function useTodayWater(db: SQLiteDatabase) {
       await glass;
       // The tick and pulse say "saved", so they wait for the save (a few ms).
       setConfirmKey((n) => n + 1);
-      // Like the tick: only once it's saved. And only if the total is still at
-      // the goal: an earlier glass whose save failed was taken back off, so
-      // this one may not reach it after all.
-      if (reached && goalMl !== null && (shownRef.current ?? 0) >= goalMl) setGoalReachedKey((n) => n + 1);
+      // Like the tick: only once it's saved. Did this SAVED glass take the
+      // saved total up to the goal? (A glass whose save failed never counts,
+      // and one saved after it can still reach the goal.) A goal that couldn't
+      // be read (null) never celebrates.
+      if (known && confirmedRef.current !== null) {
+        const before = confirmedRef.current;
+        confirmedRef.current = before + GLASS_ML;
+        if (goalMl !== null && day !== null && reachedGoal(before, confirmedRef.current, goalMl)) {
+          setGoalReached((g) => ({ key: g.key + 1, day, goalMl }));
+        }
+      }
       // Not known before, or forgotten while saving (a failed read): read the real total.
       if (!known || shownRef.current === null) {
         pendingRef.current.delete(glass);
@@ -167,6 +186,9 @@ export function useTodayWater(db: SQLiteDatabase) {
       } finally {
         removingRef.current = null;
       }
+      // The saved total just changed: unknown until load() reads it again, so a
+      // + saved meanwhile is never judged against the total before the −.
+      confirmedRef.current = null;
       editsRef.current += 1;
       // Read the real total instead of subtracting: an expo-sqlite transaction
       // isn't exclusive, so a reload that ran mid-removal may already have
@@ -186,13 +208,22 @@ export function useTodayWater(db: SQLiteDatabase) {
     return queueRef.current;
   }
 
+  /**
+   * Resolves once no − or "Remove all" transaction is open. Other writes on the
+   * same connection (the water goal, "celebrated today") wait for it, so they
+   * can't be rolled back with a removal (the same rule + follows).
+   */
+  const afterRemoval = useCallback((): Promise<void> => removingRef.current ?? Promise.resolve(), []);
+
   return {
     /** Today's total in ml (null = not known). */
     ml,
     loadFailed,
     error,
     confirmKey,
-    goalReachedKey,
+    /** The last time a saved + reached the goal: a new key each time, with its day and goal. */
+    goalReached,
+    afterRemoval,
     load,
     /** + Glass of water. Pass the user's goal so reaching it can be celebrated. */
     add,

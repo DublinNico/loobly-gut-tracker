@@ -90,22 +90,38 @@ export default function TodayScreen() {
   const water = useTodayWater(db);
   const loadWater = water.load;
   // ---- The water goal (#53): the user's own goal, and the once-a-day popup ----
-  const goal = useWaterGoal(db);
+  // The goal's writes wait for any open water removal (same connection).
+  const goal = useWaterGoal(db, { beforeWrite: water.afterRemoval });
   const loadGoal = goal.load;
   const [goalPickerOpen, setGoalPickerOpen] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   // A + just reached the goal (and was saved): show the popup if it hasn't shown today.
+  // Each crossing carries its day and goal: one that's out of date (midnight
+  // passed, or the goal changed) is ignored, before claiming and again before
+  // opening. A later crossing never cancels an earlier claim's popup (only
+  // leaving the screen does), so the first one that qualifies always shows.
   const { claimCelebration } = goal;
+  const goalNowRef = useRef<number | null>(null);
   useEffect(() => {
-    if (water.goalReachedKey === 0) return;
-    let cancelled = false;
-    claimCelebration(dayRange(new Date()).day).then((show) => {
-      if (show && !cancelled) setCelebrating(true);
-    });
+    goalNowRef.current = goal.goalMl;
+  }, [goal.goalMl]);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      cancelled = true;
+      mountedRef.current = false;
     };
-  }, [water.goalReachedKey, claimCelebration]);
+  }, []);
+  const { goalReached } = water;
+  useEffect(() => {
+    if (goalReached.key === 0) return;
+    const { day, goalMl } = goalReached;
+    const stillCurrent = () => day === dayRange(new Date()).day && goalMl === goalNowRef.current;
+    if (!stillCurrent()) return;
+    claimCelebration(day).then((show) => {
+      if (show && mountedRef.current && stillCurrent()) setCelebrating(true);
+    });
+  }, [goalReached, claimCelebration]);
 
   /** Reads today's entries and water. Today = the phone's local day right now. */
   const load = useCallback(async () => {

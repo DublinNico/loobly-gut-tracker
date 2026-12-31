@@ -14,7 +14,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useReduceMotion } from '@/hooks/useReduceMotion';
-import { colors, type ColorName } from '@/theme';
+import { colors, radii, type ColorName } from '@/theme';
 
 /** How long the burst lasts. */
 export const CONFETTI_MS = 900;
@@ -79,6 +79,6 @@ function ConfettiPiece({ piece }: { piece: Piece }) {
 const styles = StyleSheet.create({
   // A zero-size point the pieces fly out from (centred by the parent).
   origin: { position: 'absolute', width: 0, height: 0, alignItems: 'center', justifyContent: 'center' },
-  strip: { position: 'absolute', width: 12, height: 6, borderRadius: 3 },
-  dot: { position: 'absolute', width: 9, height: 9, borderRadius: 4.5 },
+  strip: { position: 'absolute', width: 12, height: 6, borderRadius: radii.confettiStrip },
+  dot: { position: 'absolute', width: 9, height: 9, borderRadius: radii.confettiDot },
 });

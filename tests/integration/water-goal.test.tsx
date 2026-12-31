@@ -9,6 +9,7 @@ import TodayScreen from '@/app/(tabs)/index';
 import { useTodayWater } from '@/hooks/useTodayWater';
 import { useWaterGoal } from '@/hooks/useWaterGoal';
 import { getWaterGoal, markWaterGoalCelebrated, setWaterGoal } from '@/db/db';
+import { WaterGoalSheet } from '@/components/WaterGoalSheet';
 import { SQL, waterInsertParams } from '@/db/queries';
 import { dayRange } from '@/lib/today';
 import { WATER_GOAL_REACHED, WATER_GOAL_SAFETY } from '@/lib/water';
@@ -188,7 +189,166 @@ describe('"Goal reached" popup', () => {
     });
     raw.runAsync = real;
     expect(result.current.ml).toBe(1750);
-    expect(result.current.goalReachedKey).toBe(0); // no popup
+    expect(result.current.goalReached.key).toBe(0); // no popup
+  });
+
+  it('TC-FR05-13 the glass that would reach the goal fails, the next one is saved: the SAVED total reaches it, so it celebrates', async () => {
+    addGlasses(7); // 1.75 L saved
+    const { result } = await renderHook(() => useTodayWater(db()));
+    await act(() => result.current.load());
+    const raw = db() as unknown as { runAsync: (sql: string, params?: unknown[]) => Promise<unknown> };
+    const real = raw.runAsync.bind(raw);
+    let inserts = 0;
+    raw.runAsync = (sql, params) => {
+      if (!sql.includes('INSERT INTO water_log')) return real(sql, params);
+      inserts += 1;
+      return inserts === 1 ? Promise.reject(new Error('disk I/O error')) : real(sql, params);
+    };
+    await act(async () => {
+      await Promise.all([result.current.add(2000), result.current.add(2000)]); // 2 L fails; 2.25 L shown, saved
+    });
+    raw.runAsync = real;
+    expect(result.current.ml).toBe(2000); // 1.75 L + the one saved glass
+    expect(result.current.goalReached).toMatchObject({ key: 1, day: dayRange(new Date()).day, goalMl: 2000 });
+  });
+
+  it('TC-FR05-13 a crossing keeps the day it was tapped on, even if its save ends after midnight', async () => {
+    jest.setSystemTime(new Date(2026, 5, 15, 23, 59, 59));
+    addGlasses(7);
+    const { result } = await renderHook(() => useTodayWater(db()));
+    await act(() => result.current.load());
+    const raw = db() as unknown as { runAsync: (sql: string, params?: unknown[]) => Promise<unknown> };
+    const real = raw.runAsync.bind(raw);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    raw.runAsync = (sql, params) => (sql.includes('INSERT INTO water_log') ? gate.then(() => real(sql, params)) : real(sql, params));
+    let adding!: Promise<void>;
+    await act(async () => {
+      adding = result.current.add(2000); // started, not awaited: its save waits on the gate
+    });
+    jest.setSystemTime(new Date(2026, 5, 16, 0, 0, 1)); // midnight passes during the save
+    release();
+    await act(() => adding);
+    raw.runAsync = real;
+    expect(result.current.goalReached.day).toBe('2026-06-15'); // Today ignores it: not today any more
+  });
+
+  it('TC-FR05-13 reaching the goal twice while the first claim is still saving shows the popup once (never cancelled)', async () => {
+    addGlasses(7);
+    await openToday();
+    const raw = db() as unknown as { runAsync: (sql: string, params?: unknown[]) => Promise<unknown> };
+    const real = raw.runAsync.bind(raw);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    raw.runAsync = (sql, params) =>
+      sql.includes('water_goal_celebrated_on') ? gate.then(() => real(sql, params)) : real(sql, params);
+    await tapPlus(); // 2 L: the claim waits on its save
+    await fireEvent.press(minus());
+    await act(async () => {});
+    await tapPlus(); // 2 L again, a second crossing
+    expect(popup()).toBeNull();
+    release();
+    await act(async () => {});
+    raw.runAsync = real;
+    expect(popup()).toBeTruthy();
+  });
+
+  it('TC-FR05-13 a + saved during a − is never judged against the total before the −', async () => {
+    addGlasses(7); // 1.75 L
+    const { result } = await renderHook(() => useTodayWater(db()));
+    await act(() => result.current.load());
+    const raw = db() as unknown as { runAsync: (sql: string, params?: unknown[]) => Promise<unknown> };
+    const real = raw.runAsync.bind(raw);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    raw.runAsync = (sql, params) => (sql.includes('SET deleted_at') ? gate.then(() => real(sql, params)) : real(sql, params));
+    let removing!: Promise<void>;
+    let adding!: Promise<void>;
+    await act(async () => {
+      removing = result.current.removeLast(); // its transaction waits on the gate
+      await new Promise((r) => setImmediate(r));
+      adding = result.current.add(2000); // shows 2 L; its save waits for the removal
+    });
+    release();
+    await act(async () => {
+      await Promise.all([removing, adding]);
+    });
+    raw.runAsync = real;
+    expect(result.current.ml).toBe(1750); // 1.75 − 0.25 + 0.25
+    expect(result.current.goalReached.key).toBe(0); // 1.5 L -> 1.75 L never reaches 2 L
+  });
+
+  it('TC-FR05-13 a goal reload while a claim waits can\'t undo "celebrated today"', async () => {
+    const day = dayRange(new Date()).day;
+    let releaseRemoval!: () => void;
+    const removal = new Promise<void>((r) => (releaseRemoval = r));
+    const { result } = await renderHook(() => useWaterGoal(db(), { beforeWrite: () => removal }));
+    await act(() => result.current.load());
+    let first!: Promise<boolean>;
+    await act(async () => {
+      first = result.current.claimCelebration(day); // waits for the removal
+    });
+    await act(() => result.current.load()); // e.g. Today comes back into view meanwhile
+    releaseRemoval();
+    let firstAnswer = false;
+    await act(async () => {
+      firstAnswer = await first;
+    });
+    expect(firstAnswer).toBe(true);
+    let second = true;
+    await act(async () => {
+      second = await result.current.claimCelebration(day);
+    });
+    expect(second).toBe(false);
+  });
+
+  it('TC-FR05-13 Today ignores a crossing from before a goal change', async () => {
+    addGlasses(7);
+    await openToday();
+    const raw = db() as unknown as { runAsync: (sql: string, params?: unknown[]) => Promise<unknown> };
+    const real = raw.runAsync.bind(raw);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    raw.runAsync = (sql, params) => (sql.includes('INSERT INTO water_log') ? gate.then(() => real(sql, params)) : real(sql, params));
+    await fireEvent.press(waterButton()); // 2 L shown; the glass is still saving
+    raw.runAsync = real;
+    await setWaterGoal(db(), 3000); // the goal changes (here straight in the database)...
+    await fireEvent.press(screen.getByRole('button', { name: /^Drink .* water/ })); // ...and Today learns it via the picker
+    await fireEvent.press(screen.getByRole('radio', { name: '3 L' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'SAVE' }));
+    await act(async () => {});
+    release(); // the 2 L crossing lands, for the old 2 L goal
+    await act(async () => {});
+    await act(async () => {});
+    expect(popup()).toBeNull();
+    expect((await getWaterGoal(db())).celebratedOn).toBeNull(); // not claimed either
+  });
+
+  it('TC-FR05-12 a goal read that started before a save can\'t put the old goal back', async () => {
+    await setWaterGoal(db(), 2000);
+    const raw = db() as unknown as { getFirstAsync: (sql: string, ...rest: unknown[]) => Promise<unknown> };
+    const real = raw.getFirstAsync.bind(raw);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let slow = true;
+    raw.getFirstAsync = (sql, ...rest) => {
+      if (slow && sql.includes('water_goal_ml')) {
+        slow = false;
+        const old = real(sql, ...rest); // reads 2 L now...
+        return gate.then(() => old); // ...but answers late
+      }
+      return real(sql, ...rest);
+    };
+    const { result } = await renderHook(() => useWaterGoal(db()));
+    let loading!: Promise<void>;
+    await act(async () => {
+      loading = result.current.load(); // started, not awaited: its read answers late
+    });
+    await act(() => result.current.saveGoal(3000));
+    release();
+    await act(() => loading);
+    raw.getFirstAsync = real;
+    expect(result.current.goalMl).toBe(3000);
   });
 
   it('TC-FR05-12 the goal can\'t be read: the row says "Drink water" with "–", and there is no popup', async () => {
@@ -366,5 +526,39 @@ describe('Daily water goal picker', () => {
     await tapPlus(); // no question at 4 L with a 3 L goal
     expect(screen.queryByText(/Add another glass\?/)).toBeNull();
     expect(screen.getByText('4.25 L today')).toBeTruthy();
+  });
+
+  it('TC-FR05-14 with a 3 L goal and 5 L logged, + asks first and adds nothing until you say so', async () => {
+    await setWaterGoal(db(), 3000);
+    addGlasses(20); // 5 L
+    await openToday();
+    await fireEvent.press(waterButton());
+    expect(screen.getByText("You've logged 5 L today. Add another glass?")).toBeTruthy();
+    expect(screen.getByText('5 L today')).toBeTruthy(); // unchanged
+    await fireEvent.press(screen.getByRole('button', { name: 'Add a glass' }));
+    expect(await screen.findByText('5.25 L today')).toBeTruthy();
+  });
+
+  it('TC-FR05-12 Cancel during a slow save, then reopen: the old save finishing doesn\'t close the new picker', async () => {
+    let finish!: () => void;
+    const onSave = jest.fn((_ml: number) => new Promise<void>((r) => (finish = r)));
+    const onClose = jest.fn();
+    const { rerender } = await render(<WaterGoalSheet visible goalMl={2000} onSave={onSave} onClose={onClose} />);
+    await fireEvent.press(screen.getByRole('radio', { name: '3 L' }));
+    // Start the save without waiting for it (fireEvent would wait, and hold
+    // every later update until it ends): call the button's own press handler.
+    const saveButton = screen.getByRole('button', { name: 'SAVE' });
+    await act(async () => {
+      saveButton.props.onClick?.({ nativeEvent: {} });
+    });
+    expect(onSave.mock.calls).toEqual([[3000]]); // still saving
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await rerender(<WaterGoalSheet visible={false} goalMl={2000} onSave={onSave} onClose={onClose} />);
+    await rerender(<WaterGoalSheet visible goalMl={2000} onSave={onSave} onClose={onClose} />);
+    await fireEvent.press(screen.getByRole('radio', { name: '2.5 L' }));
+    await act(async () => finish());
+    expect(onClose).toHaveBeenCalledTimes(1); // the new picker stays open
+    expect(screen.getByRole('radio', { name: '2.5 L' }).props.accessibilityState).toMatchObject({ checked: true });
   });
 });

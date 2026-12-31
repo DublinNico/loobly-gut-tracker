@@ -81,7 +81,7 @@ export const scrim = 'rgba(59, 42, 32, 0.5)';
 // Corner rounding in dp (density-independent pixels). CLAUDE.md: radius 14–18
 // for cards and buttons. `progress` is half the progress bar's 14dp height,
 // which gives the bar fully rounded ends.
-export const radii = { sm: 14, md: 16, lg: 18, progress: 7 } as const;
+export const radii = { sm: 14, md: 16, lg: 18, progress: 7, confettiStrip: 3, confettiDot: 4.5 } as const;
 
 // Spacing scale in dp. Design principle: use `sm` for gaps INSIDE a group and
 // `lg` for gaps BETWEEN groups, so related things visibly belong together.

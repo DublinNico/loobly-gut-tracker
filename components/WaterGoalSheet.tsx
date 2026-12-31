@@ -13,7 +13,7 @@
 // anyone with a fluid limit to their doctor (CLAUDE.md: never advise).
 // =============================================================================
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -46,14 +46,24 @@ function Sheet({ goalMl, onSave, onClose }: Omit<WaterGoalSheetProps, 'visible'>
   const [picked, setPicked] = useState(goalMl);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // False once this sheet has closed (Cancel during a save). A save that
+  // finishes after that must not close a picker opened again since.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   async function save() {
     setSaving(true);
     setFailed(false);
     try {
       await onSave(picked);
-      onClose();
+      if (mountedRef.current) onClose();
     } catch {
+      if (!mountedRef.current) return;
       setFailed(true);
       setSaving(false);
     }
