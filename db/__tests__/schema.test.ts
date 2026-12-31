@@ -64,7 +64,15 @@ function shape(db: DatabaseSync): string[] {
   const rows = db
     .prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type, name")
     .all() as { sql: string }[];
-  return rows.map((r) => r.sql.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ').trim());
+  // Spaces around commas and brackets are dropped too: SQLite writes a column
+  // added by ALTER TABLE as "updated_at TEXT NOT NULL , water_goal_ml …".
+  return rows.map((r) =>
+    r.sql
+      .replace(/--[^\n]*/g, '')
+      .replace(/\s+/g, ' ')
+      .replace(/\s*([,()])\s*/g, '$1')
+      .trim(),
+  );
 }
 
 /** Inserts one entry with the app's own SQL and values. */
@@ -720,6 +728,37 @@ describe('user_profile (migration v7)', () => {
   it('TC-FR26-01 holds one row only (id = 1)', () => {
     const db = migratedDb();
     expect(() => db.prepare("INSERT INTO user_profile (id, created_at, updated_at) VALUES (2, 'x', 'x')").run()).toThrow(/CHECK/);
+  });
+});
+
+describe('user_profile water goal (migration v8)', () => {
+  it('TC-FR05-12 upgrading a v7 database keeps the profile, and adds an empty goal (NULL = 2 L)', () => {
+    const db = new DatabaseSync(':memory:');
+    for (const m of MIGRATIONS.filter((x) => x.version <= 7)) {
+      db.exec(m.sql);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+    }
+    db.prepare("INSERT INTO user_profile (id, intro_seen_at, created_at, updated_at) VALUES (1, 'seen', 'x', 'x')").run();
+    db.exec(MIGRATIONS.find((x) => x.version === 8)!.sql);
+    expect(db.prepare('SELECT intro_seen_at, water_goal_ml, water_goal_celebrated_on FROM user_profile').get()).toEqual({
+      intro_seen_at: 'seen',
+      water_goal_ml: null,
+      water_goal_celebrated_on: null,
+    });
+  });
+
+  it.each([999, 750, 1100, 4250, 0])('TC-FR05-12 refuses a goal of %i ml (only 1-4 L in 250 ml steps)', (ml) => {
+    const db = migratedDb();
+    expect(() =>
+      db.prepare("INSERT INTO user_profile (id, water_goal_ml, created_at, updated_at) VALUES (1, ?, 'x', 'x')").run(ml),
+    ).toThrow(/CHECK/);
+  });
+
+  it.each([1000, 1250, 2000, 4000])('TC-FR05-12 accepts a goal of %i ml', (ml) => {
+    const db = migratedDb();
+    expect(() =>
+      db.prepare("INSERT INTO user_profile (id, water_goal_ml, created_at, updated_at) VALUES (1, ?, 'x', 'x')").run(ml),
+    ).not.toThrow();
   });
 });
 

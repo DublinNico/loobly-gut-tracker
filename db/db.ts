@@ -45,7 +45,7 @@ import type { NewMeal } from '@/lib/meal';
 import type { NewReflux } from '@/lib/reflux';
 import type { NewStool } from '@/lib/stool';
 import type { DayRange } from '@/lib/today';
-import { GLASS_ML } from '@/lib/water';
+import { DEFAULT_WATER_GOAL_ML, GLASS_ML } from '@/lib/water';
 
 /** The database file name on the phone. */
 export const DB_NAME = 'loobly.db';
@@ -371,6 +371,36 @@ export async function markIntroSeen(db: SQLiteDatabase, now: Date = new Date()):
 /** Development only (the component gallery): the intro plays again on the next launch. */
 export async function resetIntroSeen(db: SQLiteDatabase): Promise<void> {
   await db.runAsync(SQL.resetIntroSeen, [new Date().toISOString()]);
+}
+
+// ---------------------------------------------------------------------------
+// Water goal (#53, FR-05/FR-13)
+// ---------------------------------------------------------------------------
+
+/** The user's water goal (null = never set: use the default) and the day the popup last showed. */
+export type WaterGoalProfile = { goalMl: number | null; celebratedOn: string | null };
+
+export async function getWaterGoal(db: SQLiteDatabase): Promise<WaterGoalProfile> {
+  const row = await db.getFirstAsync<{ water_goal_ml: number | null; water_goal_celebrated_on: string | null }>(
+    SQL.waterGoal,
+  );
+  return { goalMl: row?.water_goal_ml ?? null, celebratedOn: row?.water_goal_celebrated_on ?? null };
+}
+
+/**
+ * Saves the daily water goal (1-4 L in 250 ml steps; the database refuses
+ * anything else). A different goal than before also forgets "already
+ * celebrated today", so reaching the new goal can show the popup again.
+ */
+export async function setWaterGoal(db: SQLiteDatabase, goalMl: number, now: Date = new Date()): Promise<void> {
+  const t = now.toISOString();
+  await db.runAsync(SQL.setWaterGoal, [goalMl, t, t, DEFAULT_WATER_GOAL_ML]);
+}
+
+/** Remembers that the "goal reached" popup showed on this local day (YYYY-MM-DD). */
+export async function markWaterGoalCelebrated(db: SQLiteDatabase, day: string, now: Date = new Date()): Promise<void> {
+  const t = now.toISOString();
+  await db.runAsync(SQL.markWaterGoalCelebrated, [day, t, t]);
 }
 
 /** Glasses taken off by − or "Remove all": their ids and how much water. */

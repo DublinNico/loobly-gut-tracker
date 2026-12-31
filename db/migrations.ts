@@ -159,4 +159,15 @@ CREATE TABLE user_profile (
 );
 `,
   },
+  {
+    // v8 (FR-05/FR-13 #53): the user's own daily water goal, and the local
+    // day the "goal reached" popup last showed (so it shows once a day).
+    // NULL goal = the default 2 L. 1-4 L in 250 ml steps, like the picker.
+    version: 8,
+    sql: `
+ALTER TABLE user_profile ADD COLUMN water_goal_ml INTEGER
+  CHECK (water_goal_ml IS NULL OR (water_goal_ml BETWEEN 1000 AND 4000 AND water_goal_ml % 250 = 0));
+ALTER TABLE user_profile ADD COLUMN water_goal_celebrated_on TEXT;
+`,
+  },
 ];

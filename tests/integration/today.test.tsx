@@ -139,7 +139,8 @@ describe('Today', () => {
     expect(screen.getByText('1 of 4')).toBeTruthy(); // stool done; meals, water, mood not
     expect(screen.getByLabelText('Log a stool, 2/1, done')).toBeTruthy();
     expect(screen.getByLabelText('Log 3 meals, 0/3')).toBeTruthy();
-    expect(screen.getByLabelText('Drink 2 L water, 0 ml / 2 L')).toBeTruthy();
+    // The water row is a button (it opens the goal picker, #53).
+    expect(screen.getByRole('button', { name: 'Drink 2 L water, 0 ml / 2 L' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Add a glass of water/ })).toBeTruthy();
     expect(screen.getByText('+ Glass of water')).toBeTruthy(); // the tile says what a tap adds
     // "–", never a made-up 0 (the Mood tile is a placeholder too, so look inside the goals card).

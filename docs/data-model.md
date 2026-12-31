@@ -120,6 +120,8 @@ A user setting, defaulted from the onboarding gut baseline and changeable in Set
 
 - **One row only** (`id = 1`, CHECK), created the first time something is saved. Not a log table: no `logged_at` or `deleted_at` (nothing to undo; the phone is the user).
 - `intro_seen_at`: when the first-launch intro (FR-26) was first seen or skipped; NULL = not yet, so the next launch plays it. Saving it again keeps the first time (`COALESCE`).
+- `water_goal_ml` (v8, #53): the user's daily water goal; NULL = the default 2 L. CHECK 1000–4000 in steps of 250, the same choices as the picker.
+- `water_goal_celebrated_on` (v8, #53): the local day (`YYYY-MM-DD`, `localDay()`) the "goal reached" popup last showed, so it shows once a day, also after a restart. Saving a different goal clears it (the new goal can celebrate). It's saved before the popup shows; if that fails, the popup doesn't show (better to miss one than repeat it).
 - Onboarding answers will be added as columns here (CLAUDE.md), each in its own migration.
 
 ## `profile_history` (designed now, built with onboarding)

@@ -135,6 +135,14 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   4. The glass size is fixed at 250 ml for now.
 - **Tier:** 1
 
+### "How do I change my water goal?" / "Why did Gus pop up?"
+- **Likely cause:** the goal starts at 2 L. Tapping the **Drink 2 L water** row in Daily goals (it says **Set your water goal**) opens **Daily water goal**: pick 1 L to 4 L, then **SAVE**. When today's water reaches the goal, Gus pops up once that day to say well done (`components/GoalCelebration.tsx`).
+- **Fix:**
+  1. To change the goal: tap the water row, pick an amount, tap **SAVE**. **Cancel** keeps the old one.
+  2. To close Gus's popup: tap **Thanks, Gus** or anywhere outside it. It shows once a day only, even if they remove a glass and add it again; setting a different goal lets it show again when the new goal is reached.
+  3. If a doctor has given them a fluid limit, they should follow it; the app never suggests an amount.
+- **Tier:** 1
+
 ### "It says Couldn't add water / Couldn't load today's water."
 - **Likely cause:** writing or reading the phone's database failed for a moment. A failed add is taken back off the total, so the total stays correct.
 - **Fix:**

@@ -16,6 +16,7 @@ Read this at the start of every session.
 | 5b | Meal favourites and recent meals (FR-02 Scenario 2) | ✅ Done (2026-12-29) |
 | 6 | Log heartburn or no heartburn (FR-03 #7) + type scale | ✅ Done (2026-12-29) |
 | 7 | Log water + Today in the wireframe layout + Gus's idle animation + first-launch intro (FR-05 #9, FR-12/13, FR-26 #33) | ✅ Done (2026-12-30) |
+| 7c | Water goal: your own daily goal + goal-reached popup with Gus and confetti (#53, FR-05/FR-13) | ✅ Done (2026-12-31) |
 | 7b+ | Check-in (mood) · streaks/XP · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
@@ -31,6 +32,29 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
 - [ ] Native splash (Gus on olive, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Stage 7c — Water goal and goal-reached popup (done 2026-12-31, #53, FR-05 #9 / FR-13 #17)
+
+- **Your own goal** (`components/WaterGoalSheet.tsx`, `hooks/useWaterGoal.ts`): the water row in Daily goals says **"Set your water goal"** and opens a picker: 1–4 L in 250 ml steps, default 2 L, with "If a doctor has told you how much to drink, follow their advice." The app never suggests an amount. Saved on the phone (migration v8: `user_profile.water_goal_ml`). Today waits for the goal; if it can't be read, the row shows "Drink water" with "–".
+- **Goal-reached popup** (`components/GoalCelebration.tsx`, `components/Confetti.tsx`): the + that takes today's total to the goal shows cheering Gus (crouch, jump, squash, sprout settles after him: new Mascot `cheer` animation), 10 confetti pieces, "Well done! You've hit your water goal!", the amount and a success buzz. The screen behind dims; Thanks, a tap outside or Back closes it.
+  - Once per local day (`user_profile.water_goal_celebrated_on`). Saving a *different* goal lets it show again.
+  - Reduce Motion: no jump or confetti. TalkBack reads the message and the button.
+- **"Add another glass?"** starts at your goal + 2 L, never below 4 L.
+- Tests: 694 (was 634). Phone test ✅. Stage review + bug fixer: 5 findings, all fixed; re-checks found small doc/test gaps and one more double-popup case (goal unread, then saved), all fixed.
+
+**Decisions**
+- The goal is set by tapping its row now; Settings will open the same picker later.
+- Once a day *per goal*: saving the same goal (including 2 L when none was ever set) keeps "celebrated today".
+- A goal that can't be read shows "–", not a guessed 2 L, and turns off the popup and the question.
+- No sound yet: the goal chime comes with the sounds stage.
+- GitHub: #3 closed; #4 and #33 moved to Sprint 4 (they need a development build); #53 in Sprint 3.
+
+**Left over**
+- The Saved screen can reuse the confetti and the cheer when its celebration is built.
+- TalkBack check on a real phone (Before release).
+- Changing the goal from Settings, when Settings exists.
+
+**Next:** Stage 7b — mood check-in (to confirm in its briefing).
 
 ## Stage 7 — Water, Today layout, Gus's idle animation, first-launch intro (done 2026-12-30, FR-05 #9, FR-12/FR-13, FR-26 #33)
 

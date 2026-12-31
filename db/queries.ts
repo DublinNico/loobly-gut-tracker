@@ -220,6 +220,23 @@ export const SQL = {
     ON CONFLICT (id) DO UPDATE SET
       intro_seen_at = COALESCE(user_profile.intro_seen_at, excluded.intro_seen_at),
       updated_at = excluded.updated_at`,
+  // Water goal (#53): the user's goal and the day the popup last showed.
+  waterGoal: `SELECT water_goal_ml, water_goal_celebrated_on FROM user_profile WHERE id = 1`,
+  // Creates the one row the first time (like markIntroSeen). A DIFFERENT goal
+  // also forgets "already celebrated today", so reaching the new goal can
+  // celebrate again; saving the same goal keeps it. Never set (NULL) counts
+  // as the default (the 4th parameter), so saving 2 L then is "the same".
+  setWaterGoal: `
+    INSERT INTO user_profile (id, water_goal_ml, created_at, updated_at) VALUES (1, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET
+      water_goal_celebrated_on = CASE WHEN COALESCE(user_profile.water_goal_ml, ?) = excluded.water_goal_ml
+        THEN user_profile.water_goal_celebrated_on ELSE NULL END,
+      water_goal_ml = excluded.water_goal_ml,
+      updated_at = excluded.updated_at`,
+  markWaterGoalCelebrated: `
+    INSERT INTO user_profile (id, water_goal_celebrated_on, created_at, updated_at) VALUES (1, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET
+      water_goal_celebrated_on = excluded.water_goal_celebrated_on, updated_at = excluded.updated_at`,
   // Development only (gallery): show the intro again on the next launch.
   resetIntroSeen: `UPDATE user_profile SET intro_seen_at = NULL, updated_at = ? WHERE id = 1`,
   // The day's total in ml (0 when nothing was logged): live glasses only.

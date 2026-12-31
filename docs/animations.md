@@ -103,6 +103,31 @@ Confetti colours: terracotta #E07A4F, teal #5E9AA8, brick #B83A2E, berry #A24C70
 
 **Reduce Motion:** no jump or confetti; tiles fade in over 200ms.
 
+## 5b. Water goal reached: cheering Gus popup (#53)
+
+Plays when + Glass of water takes today's total to the goal, once a day (`components/GoalCelebration.tsx`). The screen behind dims (scrim, ~200ms fade). "Thanks, Gus", a tap outside or Back closes it at once, even mid-animation.
+
+Gus uses `<Mascot mood="cheering" animation="cheer" />` (CLAUDE.md Motion: Gus).
+
+| Time | Part | Change | Easing |
+|---|---|---|---|
+| 0ms | — | `Haptics.notificationAsync(Success)` | — |
+| 0–100ms | `gus` | crouch: scaleX 1.08, scaleY 0.9 | `out` |
+| 100–250ms | `gus` | jump: translateY 0 → −24, stretched (scaleX 0.94, scaleY 1.08) | `out` |
+| 250–400ms | `gus` | down to 0 | `in` |
+| 400–450ms | `gus` | land squash: scaleX 1.12, scaleY 0.86 | `out` |
+| 400–520ms | `gus` | hop up 10 | `out` |
+| 450–570ms | `gus` | rebound: scaleX 0.97, scaleY 1.04 | `gentle` |
+| 520–700ms | `gus` | settle to 0 | `gentle` |
+| 570–700ms | `gus` | scale back to 1 | `gentle` |
+| 100–250ms | `sprout` | lags: tips back −10° as he rises | `out` |
+| 250–400ms | `sprout` | swings forward to 8° as he lands, and holds there | `gentle` |
+| 700–900ms | `sprout` | settles to 0°, after his body has settled | `gentle` |
+| 0–900ms | confetti (`components/Confetti.tsx`) | the §5 burst: 10 pieces from behind Gus | `out` |
+
+**Reduce Motion:** the popup fades in; no jump or confetti. The haptic stays.
+**TalkBack:** reads the message and the Thanks button (the dimmed area isn't a stop; Back closes it).
+
 ## 6. Thinking Gus (empty states, e.g. "No logs yet")
 
 | Part | Change | Timing |

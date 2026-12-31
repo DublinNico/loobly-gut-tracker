@@ -52,6 +52,9 @@ const textPairs: [text: ColorName, background: ColorName][] = [
   ['ink', 'oliveTint'],
   ['ink', 'terracottaTint'],
   ['ink', 'tealTint'],
+  // #53: the water goal row while pressed (tealTint): its number and "Set your water goal".
+  ['muted', 'tealTint'],
+  ['tealShadow', 'tealTint'],
   ['ink', 'berryTint'],
   ['ink', 'brickTint'],
   ['ink', 'mustardTint'],
