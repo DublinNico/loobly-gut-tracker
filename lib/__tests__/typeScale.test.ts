@@ -41,8 +41,15 @@ describe('type scale', () => {
   });
 
   it('font scaling is never turned off, and text is never cut to a fixed number of lines', () => {
+    // One exception, asked for by Tony (2026-12-31): the streak, XP and water
+    // numbers at the top of Today always share one line. They still grow with
+    // the font size until that line is full, and are never cut off
+    // (lib/statsBar.ts). Only the StatsBar function is skipped, not its file.
+    const withoutStatsBar = (code: string) => code.replace(/export function StatsBar\([\s\S]*?\n\}\r?\n/, '');
     const offenders = files.filter((f) =>
-      /allowFontScaling=\{false\}|maxFontSizeMultiplier|adjustsFontSizeToFit|numberOfLines/.test(readFileSync(f, 'utf8')),
+      /allowFontScaling=\{false\}|maxFontSizeMultiplier|adjustsFontSizeToFit|numberOfLines/.test(
+        withoutStatsBar(readFileSync(f, 'utf8')),
+      ),
     );
     expect(offenders.map((f) => path.relative(root, f))).toEqual([]);
   });
