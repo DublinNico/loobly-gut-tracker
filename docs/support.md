@@ -1,6 +1,6 @@
 # Loobly support playbook
 
-How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–7b, as of 2026-12-31). Planned features are listed under [To write later](#to-write-later).
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–8, as of 2026-12-31). Planned features are listed under [To write later](#to-write-later).
 
 The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
 
@@ -154,6 +154,16 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   3. If a doctor has given them a fluid limit, they should follow it; the app never suggests an amount.
 - **Tier:** 1
 
+### "How do the streak and XP work?" / "My streak or XP went down."
+- **Likely cause:** both are counted from the entries that are there now (`lib/streak.ts`, `lib/xp.ts`), so **Undo** or **Delete** takes that entry's XP back, and can lower the streak.
+- **Fix:**
+  1. **Streak** (flame): days in a row with at least one log of any kind, water included. Today doesn't break it until the day is over; a whole day with no log starts it again.
+  2. **XP** (star): 10 for each stool, meal, heartburn log and check-in. Water gives 10 once a day, not per glass. Changing an entry doesn't change it.
+  3. Saved shows no streak or XP beside a GP card. That's by design; the entry still counts.
+  4. "–" means the numbers couldn't be read. Leave Today and come back; if it stays, close Loobly fully and reopen it.
+  5. A missed day can't be filled in afterwards: entries are saved at the time SAVE is tapped.
+- **Tier:** 1
+
 ### "It says Couldn't add water / Couldn't load today's water."
 - **Likely cause:** writing or reading the phone's database failed for a moment. A failed add is taken back off the total, so the total stays correct.
 - **Fix:**
@@ -244,7 +254,7 @@ Add a section for each of these when its stage is built:
 - Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Hiding tags by diet (onboarding); renaming a favourite
 - Removing water from an earlier day, and a custom glass size
-- Streaks, XP, daily goals and badges
+- Badges
 - Medicines and dose reminders (never comment on doses)
 - Insights and "days since your last logged poo"
 - Reminders, quiet hours and the notification permission

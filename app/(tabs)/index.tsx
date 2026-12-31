@@ -4,7 +4,7 @@
 // -----------------------------------------------------------------------------
 // Layout, top to bottom, as in the wireframe (Main.png). All inside the
 // ScrollView; the tab bar stays pinned:
-//   (flame) –   (star) – XP   (drop) 1.2 L   <- stats bar
+//   (flame) 5   (star) 240 XP   (drop) 1.2 L   <- stats bar
 //   Gus  [ a full sentence about today ]     <- speech bubble
 //   Daily goals  2 of 4                      <- stool, 3 meals, 2 L water, mood
 //   [ Stool ] [ Meal ] [ Heartburn ]         <- coloured log tiles
@@ -13,8 +13,10 @@
 //   Today's log                              <- timeline: Edit / Delete
 //
 // PLACEHOLDERS (dimmed, not tappable, TalkBack says "not built yet"; never a
-// made-up number): streak and XP ("–"), and the
-// Cigarette / Vape / Drink chips (smoking and drinking stage).
+// made-up number): the Cigarette / Vape / Drink chips (smoking and drinking stage).
+//
+// Streak and XP (Stage 8): worked out from the live logs (hooks/useProgress.ts),
+// and read again after each glass of water too, since water never leaves Today.
 //
 // Mood (Stage 7b): one check-in per day, so the tile opens today's check-in
 // again if there is one, and the goal is 0/1 or 1/1.
@@ -63,6 +65,7 @@ import {
 import { dailyGoals, dayRange, todayGreeting } from '@/lib/today';
 import { DEFAULT_WATER_GOAL_ML } from '@/lib/water';
 import { takeScrollTodayToTop } from '@/lib/todayScroll';
+import { useProgress } from '@/hooks/useProgress';
 import { useTodayWater } from '@/hooks/useTodayWater';
 import { useWaterGoal } from '@/hooks/useWaterGoal';
 import { colors, spacing, typeScale } from '@/theme';
@@ -114,6 +117,9 @@ export default function TodayScreen() {
   // The goal's writes wait for any open water removal (same connection).
   const goal = useWaterGoal(db, { beforeWrite: water.afterRemoval });
   const loadGoal = goal.load;
+  // ---- Streak and XP (Stage 8) ----
+  const progress = useProgress(db);
+  const loadProgress = progress.load;
   const [goalPickerOpen, setGoalPickerOpen] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   // A + just reached the goal (and was saved): show the popup if it hasn't shown today.
@@ -144,16 +150,23 @@ export default function TodayScreen() {
     });
   }, [goalReached, claimCelebration]);
 
-  /** Reads today's entries and water. Today = the phone's local day right now. */
+  /** Reads today's entries, water, and the streak and XP. Today = the phone's local day right now. */
   const load = useCallback(async () => {
     loadWater();
     loadGoal();
+    loadProgress();
     try {
       setList({ status: 'loaded', ...(await listDayEntries(db, dayRange(new Date()))) });
     } catch {
       setList({ status: 'failed' });
     }
-  }, [db, loadWater, loadGoal]);
+  }, [db, loadWater, loadGoal, loadProgress]);
+
+  /** A water change, then the streak and XP again: the day's first glass can raise both. */
+  async function changeWater(change: Promise<void>) {
+    await change; // saved or removed (it shows its own error if that failed)
+    await loadProgress();
+  }
 
   // Gus's idle animation (docs/animations.md 3): a new key on every focus
   // replays his drop-in; 0 while Today is out of view stops him.
@@ -206,9 +219,13 @@ export default function TodayScreen() {
   // goals and Gus's bubble popping in one by one and pushing the tiles down.
   // Local reads take a few ms, so this is a fade, never a spinner. Later
   // visits are already shown, so they don't fade again.
-  // Also waits for the water goal, so the goal row never flashes a guessed 2 L.
+  // Also waits for the water goal, so the goal row never flashes a guessed 2 L,
+  // and for the streak and XP, so they don't flash "–".
   const ready =
-    list.status !== 'loading' && (water.ml !== null || water.loadFailed) && (goal.goalMl !== null || goal.loadFailed);
+    list.status !== 'loading' &&
+    progress.settled &&
+    (water.ml !== null || water.loadFailed) &&
+    (goal.goalMl !== null || goal.loadFailed);
   // Once shown, Today stays shown (a later reload that briefly forgets the
   // water total mustn't hide it or replay Gus).
   const [shownOnce, setShownOnce] = useState(false);
@@ -242,7 +259,7 @@ export default function TodayScreen() {
       <Animated.View style={[styles.fill, fadeIn]}>
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
           {/* Group 1: streak, XP and water today. */}
-          <StatsBar waterMl={waterMl} />
+          <StatsBar streak={progress.streak} xp={progress.xp} waterMl={waterMl} />
 
           {/* Group 2: Gus says how today is going. */}
           <View style={styles.hero}>
@@ -301,10 +318,10 @@ export default function TodayScreen() {
                 error={water.error}
                 loadFailed={water.loadFailed}
                 goalMl={goal.goalMl}
-                onAdd={() => water.add(goal.goalMl)}
-                onRemoveLast={water.removeLast}
-                onRemoveAll={water.removeAll}
-                onRetryLoad={water.load}
+                onAdd={() => changeWater(water.add(goal.goalMl))}
+                onRemoveLast={() => changeWater(water.removeLast())}
+                onRemoveAll={() => changeWater(water.removeAll())}
+                onRetryLoad={load} // everything, so the streak and XP come back too
                 style={styles.tile}
               />
             </View>

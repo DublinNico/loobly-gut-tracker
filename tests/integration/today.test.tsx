@@ -150,8 +150,6 @@ describe('Today', () => {
   it('TC-FR13-01 placeholders: no made-up numbers, dimmed, and not tappable', async () => {
     await openToday();
     await screen.findByTestId('daily-goals');
-    expect(screen.getByLabelText('Streak, not built yet')).toBeTruthy();
-    expect(screen.getByLabelText('XP, not built yet')).toBeTruthy();
     for (const name of ['Cigarette, not built yet', 'Vape, not built yet', 'Drink, not built yet']) {
       const el = screen.getByRole('button', { name });
       expect(el.props.accessibilityState.disabled).toBe(true);

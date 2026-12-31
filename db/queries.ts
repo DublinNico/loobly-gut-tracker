@@ -23,6 +23,23 @@ export const LOCAL_DAY_SQL = "date(logged_at, COALESCE(utc_offset_min, 0) || ' m
  * The SQL text of each query, exported so the schema test can run them.
  */
 export const SQL = {
+  // Streak (Stage 8): every local day with at least one live log of any kind,
+  // newest first. UNION (not UNION ALL) drops repeated days.
+  loggedDays: `
+    SELECT ${LOCAL_DAY_SQL} AS day FROM stool_log WHERE deleted_at IS NULL
+    UNION SELECT ${LOCAL_DAY_SQL} FROM meal_log WHERE deleted_at IS NULL
+    UNION SELECT ${LOCAL_DAY_SQL} FROM reflux_log WHERE deleted_at IS NULL
+    UNION SELECT ${LOCAL_DAY_SQL} FROM check_in_log WHERE deleted_at IS NULL
+    UNION SELECT ${LOCAL_DAY_SQL} FROM water_log WHERE deleted_at IS NULL
+    ORDER BY day DESC`,
+  // XP (Stage 8): live logs of each kind, ever. Water counts local DAYS, not glasses.
+  logCounts: `
+    SELECT
+      (SELECT COUNT(*) FROM stool_log WHERE deleted_at IS NULL) AS stools,
+      (SELECT COUNT(*) FROM meal_log WHERE deleted_at IS NULL) AS meals,
+      (SELECT COUNT(*) FROM reflux_log WHERE deleted_at IS NULL) AS heartburn,
+      (SELECT COUNT(*) FROM check_in_log WHERE deleted_at IS NULL) AS checkIns,
+      (SELECT COUNT(DISTINCT ${LOCAL_DAY_SQL}) FROM water_log WHERE deleted_at IS NULL) AS waterDays`,
   insertStool: `
     INSERT INTO stool_log (
       id, logged_at, passed, bristol_type,

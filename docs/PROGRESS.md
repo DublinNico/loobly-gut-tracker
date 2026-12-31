@@ -19,7 +19,8 @@ Read this at the start of every session.
 | 7c | Water goal: your own daily goal + goal-reached popup with Gus and confetti (#53, FR-05/FR-13) | ✅ Done (2026-12-31) |
 | 7d | Meals need their contents ("None of these" for plain meals) + Gus cheers on Saved (#56 FR-02, FR-14 #18) | ✅ Done (2026-12-31) |
 | 7b | Daily mood check-in (FR-04 #8) | ✅ Done (2026-12-31) |
-| 8+ | Streaks/XP · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
+| 8 | Streaks and XP on Today and Saved (FR-13 #17, part of FR-14 #18) | ✅ Done (2026-12-31) |
+| 9+ | Badges · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
 
@@ -34,6 +35,24 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
 - [ ] Native splash (Gus on olive, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Stage 8 — Streaks and XP (done 2026-12-31, FR-13 #17, part of FR-14 #18)
+
+- **Today:** the flame and star show the real streak and total XP (`hooks/useProgress.ts`, `components/TodayParts.tsx`). They change after a log, Undo, Delete or a glass of water.
+- **Saved:** STREAK and XP EARNED tiles (`components/RewardTiles.tsx`) pop in after every new log, never beside a GP card.
+- **Nothing is stored:** both are worked out from the live logs (`getProgress` in `db/db.ts`, `lib/streak.ts`, `lib/xp.ts`), so there's no migration.
+- **The git approval hook is removed** (Tony's choice: it asked too often). The rule in CLAUDE.md still applies: no commit, push or pull without Tony's word.
+- Tests: 863 (was 811). Phone tests ✅, except the large font size (TC-FR13-08). Stage review + bug fixer: 3 low findings (stats bar with a large font, "Try again" for water, two missing tests), all fixed.
+
+**Decisions**
+- A day with nothing logged yet doesn't break the streak until it's over. Any log keeps it, including water, "No heartburn" and "Tried, nothing passed".
+- 10 XP for each stool, meal, heartburn log and check-in; changing an entry earns nothing. Water gives 10 XP once a day, not per glass, so the app never rewards drinking more and more.
+- Numbers that can't be read show "–", never 0. Logs from before this stage count.
+
+**Left over**
+- Badges and the badge line on Saved (FR-21 #25), streak milestone celebrations, and sounds.
+
+**Next:** the README refresh (its own branch and pull request), then to choose in its briefing.
 
 ## Stage 7b — Daily mood check-in (done 2026-12-31, FR-04 #8)
 

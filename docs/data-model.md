@@ -66,6 +66,12 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 - A change keeps `logged_at` and `utc_offset_min`: the check-in stays on the day it was first saved, even if it's changed after midnight.
 - "Sleep last night" belongs to the night before the check-in's local day.
 
+## Streak and XP (Stage 8)
+
+- **Never stored.** Both are worked out from the live logs each time (`getProgress` in `db/db.ts`, `lib/streak.ts`, `lib/xp.ts`), so Undo and Delete correct them.
+- **Streak:** local days in a row with at least one live log of any kind (water, "No heartburn" and "Tried, nothing passed" included). It counts back from today, or from yesterday while today has no log.
+- **XP:** 10 for each stool, meal, heartburn log and check-in, plus 10 for each local day with water (not per glass).
+
 ## Insight counting rules
 
 1. **Deleted rows never count.** The pure insight functions check `deletedAt` themselves, so a caller that forgets to filter can't change a stat.
