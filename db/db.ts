@@ -52,6 +52,7 @@ import type { NewReflux } from '@/lib/reflux';
 import type { NewStool } from '@/lib/stool';
 import { dayRange, type DayRange } from '@/lib/today';
 import { DEFAULT_WATER_GOAL_ML, GLASS_ML } from '@/lib/water';
+import type { LogCounts } from '@/lib/xp';
 
 /** The database file name on the phone. */
 export const DB_NAME = 'loobly.db';
@@ -615,4 +616,20 @@ export async function listDayEntries(db: SQLiteDatabase, range: DayRange): Promi
     refluxFailed: reflux === null,
     checkInsFailed: checkIns === null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Streak and XP (Stage 8, FR-13)
+// ---------------------------------------------------------------------------
+
+/**
+ * What the streak and XP are worked out from: the local days with a live log
+ * (newest first, no repeats) and how many live logs there are of each kind.
+ * O(n) for n logs.
+ */
+export async function getProgress(db: SQLiteDatabase): Promise<{ days: string[]; counts: LogCounts }> {
+  const rows = await db.getAllAsync<{ day: string }>(SQL.loggedDays);
+  const counts = await db.getFirstAsync<LogCounts>(SQL.logCounts);
+  if (!counts) throw new Error('The log counts could not be read.'); // this query always gives one row
+  return { days: rows.map((r) => r.day), counts };
 }

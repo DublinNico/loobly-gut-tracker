@@ -1,13 +1,12 @@
 // =============================================================================
 // components/TodayParts.tsx: the parts of the Today screen (wireframe Main.png)
 // -----------------------------------------------------------------------------
-//   StatsBar      (flame) –    (star) – XP    (drop) 1.2 L    <- top bar
+//   StatsBar      (flame) 5    (star) 240 XP    (drop) 1.2 L    <- top bar
 //   SpeechBubble  Gus says a full sentence about today
 //   DailyGoals    "Daily goals  2 of 4" with a bar per goal
 //   HabitChips    Cigarette · Vape · Drink                      <- placeholders
 //
 // PLACEHOLDERS (shown, but not working yet; no made-up numbers):
-// - Streak and XP show "–" until the streak/XP stage.
 // - Cigarette, Vape and Drink are dimmed and can't be tapped until the
 //   smoking/drinking stage (consumption_log). TalkBack says "not built yet".
 // =============================================================================
@@ -17,6 +16,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { ProgressBar } from '@/components/ProgressBar';
+import { streakLabel } from '@/lib/streak';
 import type { GoalRow } from '@/lib/today';
 import { formatWater } from '@/lib/water';
 import { colors, radii, spacing, touchTarget, type ColorName } from '@/theme';
@@ -28,26 +28,35 @@ function statsWater(ml: number | null): string {
   return ml === null ? '–' : formatWater(ml);
 }
 
-export function StatsBar({ waterMl }: { waterMl: number | null }) {
+type StatsBarProps = {
+  /** Days in a row with a log. null (here and below) = not known, shown as "–". */
+  streak: number | null;
+  /** All the XP earned so far. */
+  xp: number | null;
+  waterMl: number | null;
+};
+
+export function StatsBar({ streak, xp, waterMl }: StatsBarProps) {
   return (
-    <View style={styles.stats}>
-      {/* PLACEHOLDER: streak (streak stage). */}
-      <View style={styles.stat} accessible accessibilityLabel="Streak, not built yet">
+    <View style={styles.stats} testID="stats-bar">
+      <View
+        style={styles.stat}
+        accessible
+        accessibilityLabel={`Streak, ${streak === null ? 'not loaded' : streakLabel(streak)}`}>
         <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
           <Path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill={colors.terracotta} />
           <Path d="M12 13c1 2 3 3 3 5a3 3 0 0 1-6 0c0-2 2-3 3-5z" fill={colors.mustardTint} />
         </Svg>
         <AppText weight="black" color="terracottaText" variant="title">
-          –
+          {streak ?? '–'}
         </AppText>
       </View>
-      {/* PLACEHOLDER: XP (XP stage). */}
-      <View style={styles.stat} accessible accessibilityLabel="XP, not built yet">
+      <View style={styles.stat} accessible accessibilityLabel={`XP, ${xp ?? 'not loaded'}`}>
         <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
           <Path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill={colors.berry} />
         </Svg>
         <AppText weight="black" color="berryText" variant="title">
-          – XP
+          {xp ?? '–'} XP
         </AppText>
       </View>
       <View
@@ -256,8 +265,11 @@ function HabitChip({ label, children }: { label: string; children: React.ReactNo
 }
 
 const styles = StyleSheet.create({
+  // Wraps onto a second line when a large font makes the numbers too wide.
   stats: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingBottom: spacing.sm + spacing.xs,

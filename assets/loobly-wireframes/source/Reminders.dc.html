@@ -68,7 +68,7 @@ constructor(p) {
   super(p);
   this.state = {
     on: { meds: true, stool: true, meals: false, reflux: false, checkin: true, water: false },
-    v: { medsList: { 'Amgevita injection': true, 'Iron tablet': true }, medsNag: '30 min', stoolFreq: 'Once a day', stoolTime: '8pm', mealsFreq: 'After each meal', refluxTime: '9pm', checkinTime: '9pm', checkinDays: 'Every day', waterFreq: 'Every 2 hours' }
+    v: { medsList: { 'Injection': true, 'Iron tablet': true }, medsNag: '30 min', stoolFreq: 'Once a day', stoolTime: '8pm', mealsFreq: 'After each meal', refluxTime: '9pm', checkinTime: '9pm', checkinDays: 'Every day', waterFreq: 'Every 2 hours' }
   };
 }
 renderVals() {
@@ -81,7 +81,7 @@ renderVals() {
   const defs = [
     { key: 'meds', col: 'berry', title: 'Take your medicines', icon: 'M10.5 4.5a4.2 4.2 0 0 1 6 6l-6 6a4.2 4.2 0 0 1-6-6zM7.5 7.5l6 6',
       summary: 'Follows each medicine\'s own schedule',
-      groups: [many('medsList', 'Remind me for', ['Amgevita injection', 'Iron tablet', 'Antacid'], 'berry'), one('medsNag', 'If I haven\'t marked it done, remind again after', ['Don\'t', '30 min', '1 hour'], 'berry')] },
+      groups: [many('medsList', 'Remind me for', ['Injection', 'Iron tablet', 'Antacid'], 'berry'), one('medsNag', 'If I haven\'t marked it done, remind again after', ['Don\'t', '30 min', '1 hour'], 'berry')] },
     { key: 'stool', col: 'olive', title: 'Log your poos', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8',
       summary: v.stoolFreq + (v.stoolFreq === 'After each meal' ? '' : ' · ' + v.stoolTime),
       groups: [one('stoolFreq', 'How often', ['Once a day', 'Twice a day', 'Every other day'], 'olive'), one('stoolTime', 'What time', ['8am', '1pm', '8pm'], 'olive')] },

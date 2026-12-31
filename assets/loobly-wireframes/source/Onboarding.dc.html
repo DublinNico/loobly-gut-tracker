@@ -180,7 +180,7 @@ renderVals() {
                many('intol', 'Known intolerances or allergies', '', ['Lactose', 'Gluten', 'Nuts', 'Eggs', 'Soy', 'None'], 'terra', ['None'])] },
     { q: 'Any health stuff to know?', sub: 'Optional. You can add exact medicines and reminders later in Meds.',
       groups: [many('cond', 'Diagnosed conditions', 'pick as many as apply', ['IBS', "Crohn's or colitis", 'Coeliac', 'GERD or reflux', 'None', 'Prefer not to say'], 'teal', ['None', 'Prefer not to say']),
-               many('meds', 'Regular medicines', 'pick as many as apply', ['Amgevita injection', 'Antacids or PPIs', 'Laxatives', 'Iron', 'Ibuprofen or aspirin', 'Antibiotics lately', 'Other'], 'teal', [])] },
+               many('meds', 'Regular medicines', 'pick as many as apply', ['Injection', 'Antacids or PPIs', 'Laxatives', 'Iron', 'Ibuprofen or aspirin', 'Antibiotics lately', 'Other'], 'teal', [])] },
     { q: "What's your main goal?", sub: 'Gus will put this first on your Today screen.',
       groups: [one('goal', '', '', ['Find my trigger foods', 'Be more regular', 'Less heartburn', 'Less bloating', 'Just curious'], 'olive', true)] },
     { q: 'Last bit: reminders and privacy', sub: 'Small nudges help you build the habit.',

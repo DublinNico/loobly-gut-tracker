@@ -6,8 +6,8 @@
 //   GP card (blood or black stool, FR-17; trouble swallowing or vomiting
 //   with heartburn, FR-03 Scenario 3)
 //   pinned: CONTINUE (olive) + "Logged by mistake? Undo"
-// Not yet: streak and XP cards, badge progress, confetti and the cheer
-// animation. They arrive with streaks and XP, so no made-up numbers now.
+//   STREAK and XP EARNED tiles (Stage 8, FR-13), never beside a GP card
+// Not yet: badge progress (with badges, FR-21), so no made-up numbers now.
 //
 // Route params:
 //   id=<the entry just saved>. With no usable id, or an id that isn't a live
@@ -33,6 +33,7 @@ import { ChunkyButton } from '@/components/ChunkyButton';
 import { Confetti } from '@/components/Confetti';
 import { GpCard } from '@/components/GpCard';
 import { Mascot } from '@/components/Mascot';
+import { RewardTiles } from '@/components/RewardTiles';
 import {
   getLiveCheckIn,
   getLiveMeal,
@@ -44,11 +45,13 @@ import {
   softDeleteStool,
 } from '@/db/db';
 import type { SavedCheckIn, SavedMeal, SavedReflux, SavedStool } from '@/db/queries';
+import { useProgress } from '@/hooks/useProgress';
 import { checkInSavedCopy, cheersFor } from '@/lib/checkIn';
 import { mealSavedCopy } from '@/lib/meal';
 import { oneParam } from '@/lib/params';
 import { hasRefluxRedFlag, REFLUX_GP_MESSAGE, REFLUX_GP_TITLE, refluxSavedCopy } from '@/lib/reflux';
 import { hasRedFlag, savedCopy } from '@/lib/stool';
+import { XP_PER_LOG } from '@/lib/xp';
 import { colors, spacing, touchTarget, typeScale } from '@/theme';
 
 export default function SavedScreen() {
@@ -97,6 +100,12 @@ type LoadState =
 /** The Saved screen itself, only rendered with a real id. */
 function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKind; redFlagFromLog: boolean }) {
   const db = useSQLiteContext();
+
+  // The streak, with this entry already in it (it was saved before Saved opened).
+  const { streak, settled: streakSettled, load: loadProgress } = useProgress(db);
+  useEffect(() => {
+    loadProgress();
+  }, [loadProgress]);
 
   // The entry, read back from the database (the database is the truth).
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
@@ -196,6 +205,9 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
       (reflux !== null && reflux.severity === 0) ||
       (checkIn !== null && cheersFor(checkIn.mood))) &&
     !redFlag;
+  // Tiles only when we KNOW there's no red flag: a reward beside a health
+  // warning would feel wrong. A heartburn episode still earns its XP.
+  const showRewards = (entry ?? meal ?? reflux ?? checkIn) !== null && !redFlag && streakSettled;
   // The cheer's success buzz, once (docs/animations.md 5). Also with Reduce
   // Motion: haptics have their own setting. Never with a red flag.
   useEffect(() => {
@@ -235,6 +247,7 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
             </AppText>
           ) : null}
         </View>
+        {showRewards ? <RewardTiles streak={streak} xpEarned={XP_PER_LOG} /> : null}
         {redFlag ? kind === 'reflux' ? <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} /> : <GpCard /> : null}
       </ScrollView>
 

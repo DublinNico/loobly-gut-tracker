@@ -196,7 +196,7 @@ The "Drink 2 L water" goal bar shows in Daily goals (TC-FR13-01). Glasses aren't
 | Delete from the Today timeline: "Delete this entry?" → Keep it changes nothing; Delete soft-deletes (row kept) and the entry leaves the list | TC-FR06-04 | Automated | `tests/integration/today.test.tsx` | ✅ CI |
 | 2. On the phone: log, edit to Type 6, delete; the Database card count follows | TC-FR06-05 | Manual | Phone (Today, then Gallery) | ✅ 2026-12-26 |
 
-Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-second Undo toast comes with the first quick log (+ Glass of water).
+Scenario 1's "XP or streak removed" is traced with FR-13 (TC-FR13-04 and TC-FR13-05). The 5-second Undo toast comes with the first quick log (+ Glass of water).
 
 ## FR-14 — Saved screen with Gus (#18, in progress)
 
@@ -204,7 +204,7 @@ Scenario 1's "XP or streak removed" is traced when streaks and XP exist. The 5-s
 |---|---|---|---|---|
 | Saved after a stool, meal or "No heartburn": cheering Gus jumps (crouch, squash, arms swing, sprout settles), 10 confetti pieces, one success buzz; CONTINUE works at once | TC-FR14-01 | Automated | `tests/integration/log-stool.test.tsx` | ✅ CI |
 | A red flag or a heartburn episode: calm Gus, no confetti, no buzz | TC-FR14-02 | Automated | `tests/integration/log-stool.test.tsx`, `tests/integration/log-reflux.test.tsx` | ✅ CI |
-| Reduce Motion: no jump or confetti; the buzz stays | TC-FR14-03 | Automated | `tests/integration/log-stool.test.tsx` | ✅ CI |
+| Reduce Motion: no jump, confetti or tile pop; the buzz stays | TC-FR14-03 | Automated | `tests/integration/log-stool.test.tsx`, `tests/integration/streak-xp.test.tsx` | ✅ CI |
 | On the phone: the cheer after a stool, a meal and No heartburn; calm Gus after Blood; CONTINUE taps straight away | TC-FR14-04 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
 
 ---
@@ -235,9 +235,21 @@ Scenarios 2 (diarrhoea 3 days) and 3 (heartburn 3+ weeks) come with Today's and 
 
 Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13 and FR-05.
 
+## FR-13 — Streaks, XP and daily goals (#17)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| 1 and 2. Streak = local days in a row with a log; today not logged yet doesn't break it; a missed day does (EP: none / in a row / gap / future day; BVA: today, yesterday, the day before; month, year, leap day and clock changes) | TC-FR13-02 | Automated | `lib/__tests__/streak.test.ts` | ✅ CI |
+| 3. XP: 10 for each stool, meal, heartburn log and check-in, and 10 per day with water | TC-FR13-03 | Automated | `lib/__tests__/xp.test.ts` | ✅ CI |
+| What they're counted from: every log type, on its LOCAL day (BVA: 23:59 / 00:00); deleted rows never count; "Tried, nothing passed" and "No heartburn" do | TC-FR13-04 | Automated | `db/__tests__/streakXp.test.ts` | ✅ CI |
+| Today shows them; Undo, Delete and the first / last glass of water change them; a failed read shows "–", never 0; the water "Try again" button (shown only when the water read failed) reloads them too; the bar's style allows wrapping (`flexWrap: wrap`; the real large-font layout is the pending phone check below); a slow old read never replaces a newer one | TC-FR13-05 | Automated | `tests/integration/streak-xp.test.tsx` | ✅ CI |
+| 3. Saved shows STREAK and XP EARNED +10 after a stool, meal, heartburn log or check-in, never beside a GP card (water doesn't open Saved) | TC-FR13-06 | Automated | `tests/integration/streak-xp.test.tsx` | ✅ CI |
+| On the phone: log a stool (+10 on Saved and Today), Undo, Delete, water, and Blood (no tiles) | TC-FR13-07 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
+| On the phone: with the font size near its largest, all three numbers at the top of Today are fully visible | TC-FR13-08 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
+
 | Today layout | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
-| Today follows the wireframe: stats bar (streak and XP are placeholders showing "–"; water is real), Gus in a speech bubble, Daily goals (stool incl. "nothing passed", 3 meals, 2 L water, mood) counted only from the user's logs, with "–" when a count failed to load (BVA at each target); placeholder Cigarette / Vape / Drink chips are dimmed, not tappable, and read "not built yet" | TC-FR13-01 | Automated | `lib/__tests__/today.test.ts`, `tests/integration/today.test.tsx`, `tests/integration/log-meal.test.tsx` | ✅ CI |
+| Today follows the wireframe: stats bar (streak, XP and water), Gus in a speech bubble, Daily goals (stool incl. "nothing passed", 3 meals, 2 L water, mood) counted only from the user's logs, with "–" when a count failed to load (BVA at each target); placeholder Cigarette / Vape / Drink chips are dimmed, not tappable, and read "not built yet" | TC-FR13-01 | Automated | `lib/__tests__/today.test.ts`, `tests/integration/today.test.tsx`, `tests/integration/log-meal.test.tsx` | ✅ CI |
 
 ---
 
