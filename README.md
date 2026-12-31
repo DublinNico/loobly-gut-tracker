@@ -86,8 +86,15 @@ These are the design mockups, so the real screens may differ a little.
 
 - **On your phone only.** There's no server and no account, and nothing you log is sent anywhere.
 - **No analytics or tracking.**
-- **Encryption (before release).** Release builds will use SQLCipher, and the app already refuses to open its database in a release build without it. Development builds aren't encrypted.
 - **Optional AI insights (planned)** will be off until you turn them on, and will send summary numbers, never your raw logs.
+
+## Security
+
+- **Encryption key kept safe.** A random 256-bit key is made on first launch and saved with Android's secure storage. It never goes in a file, a log or the code.
+- **No encryption, no health data.** Release builds will use SQLCipher, and the app already refuses to open its database in a release build without it. Development builds aren't encrypted, so use made-up entries.
+- **Checked on every pull request.** CI fails if a package the app depends on has a known high or critical vulnerability, unless it's a reviewed exception with a reason and an expiry date.
+- **Secrets stay out of the repo.** GitHub secret scanning and push protection are on, and Dependabot opens security updates.
+- **Found a problem?** Please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
 ## Tech stack
 
