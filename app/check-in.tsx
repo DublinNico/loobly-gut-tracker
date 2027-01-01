@@ -13,6 +13,8 @@
 //   no params       (Mood tile) today's check-in if there is one,
 //                   with its answers filled in; otherwise an empty form.
 //   editId=<id>     Edit on Today or in History: that check-in.
+//   day=<YYYY-MM-DD>  "+ Add to this day" in History: that day's check-in,
+//                   or a new one for it (saved at midday: no time is asked).
 //   undoneId=<id>   Undo on Saved: a new form with the undone answers.
 //
 // DONE on a NEW check-in opens Saved (with Undo). DONE on an existing one goes
@@ -55,11 +57,12 @@ import {
   toNewCheckIn,
   type CheckInForm,
 } from '@/lib/checkIn';
+import { dayParam, MIDDAY, momentOn } from '@/lib/backdate';
 import { dayLabel } from '@/lib/calendar';
 import { localDay } from '@/lib/localDay';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
-import { dayRange } from '@/lib/today';
+import { dayRange, dayRangeFor } from '@/lib/today';
 import { colors, spacing, touchTarget } from '@/theme';
 
 /**
@@ -70,7 +73,7 @@ import { colors, spacing, touchTarget } from '@/theme';
  */
 type Target =
   | { status: 'loading' }
-  | { status: 'new'; start: CheckInForm; prefilled: boolean }
+  | { status: 'new'; start: CheckInForm; prefilled: boolean; pastDay: string | null }
   | { status: 'existing'; id: string; start: CheckInForm; pastDay: string | null }
   | { status: 'missing' }
   | { status: 'failed' };
@@ -82,14 +85,17 @@ type Target =
  * can land on the old answers just before they're replaced.
  */
 export default function CheckInScreen() {
-  const params = useLocalSearchParams<{ undoneId?: string | string[]; editId?: string | string[] }>();
+  const params = useLocalSearchParams<Record<'undoneId' | 'editId' | 'day' | 'time', string | string[] | undefined>>();
   const undoneId = oneParam(params.undoneId);
   const editId = oneParam(params.editId);
-  return <CheckInContent key={`${editId ?? ''}|${undoneId ?? ''}`} editId={editId} undoneId={undoneId} />;
+  // "+ Add to this day" in History. Kept even when it's today: if midnight passes
+  // before DONE, the check-in still belongs to the day that was picked.
+  const day = dayParam(oneParam(params.day), dayRange(new Date()).day);
+  return <CheckInContent key={`${editId ?? ''}|${undoneId ?? ''}|${day ?? ''}`} editId={editId} undoneId={undoneId} day={day} />;
 }
 
 /** The check-in screen itself, for one entry (or a new one). */
-function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId: string | null }) {
+function CheckInContent({ editId, undoneId, day }: { editId: string | null; undoneId: string | null; day: string | null }) {
   const db = useSQLiteContext();
   const [target, setTarget] = useState<Target>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0); // + 1 = Try again
@@ -105,23 +111,29 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
   useEffect(() => {
     let cancelled = false;
     async function read(): Promise<Target> {
+      const now = dayRange(new Date());
+      // The day in words, or null for today.
+      const inWords = (d: string) => (d === now.day ? null : dayLabel(d, now.day));
+      const pastDay = day ? inWords(day) : null;
       if (editId) {
         const entry = await getLiveCheckIn(db, editId);
         if (!entry) return { status: 'missing' };
-        const day = localDay(entry.loggedAt, entry.offsetMin);
-        const today = dayRange(new Date()).day;
-        const pastDay = day === today ? null : dayLabel(day, today);
-        return { status: 'existing', id: entry.id, start: checkInFormOf(entry), pastDay };
+        return {
+          status: 'existing',
+          id: entry.id,
+          start: checkInFormOf(entry),
+          pastDay: inWords(localDay(entry.loggedAt, entry.offsetMin)),
+        };
       }
       if (undoneId) {
         const entry = await getCheckIn(db, undoneId);
         // Only an UNDONE entry is copied, never a live one.
-        if (entry?.deleted) return { status: 'new', start: checkInFormOf(entry), prefilled: true };
+        if (entry?.deleted) return { status: 'new', start: checkInFormOf(entry), prefilled: true, pastDay };
       }
-      const today = await getCheckInForDay(db, dayRange(new Date()));
-      return today
-        ? { status: 'existing', id: today.id, start: checkInFormOf(today), pastDay: null }
-        : { status: 'new', start: EMPTY_CHECK_IN, prefilled: false };
+      const found = await getCheckInForDay(db, day ? dayRangeFor(day) : now);
+      return found
+        ? { status: 'existing', id: found.id, start: checkInFormOf(found), pastDay }
+        : { status: 'new', start: EMPTY_CHECK_IN, prefilled: false, pastDay };
     }
     read()
       .then((found) => {
@@ -135,7 +147,7 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
     return () => {
       cancelled = true;
     };
-  }, [db, editId, undoneId, attempt]);
+  }, [db, editId, undoneId, day, attempt]);
 
   // ---- "Discard this log?" guard (same rules as the other log screens) ----
   const [pendingLeave, setPendingLeave] = useState<{ repeat: () => void } | null>(null);
@@ -170,7 +182,10 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
 
   /** DONE: one save at a time. New -> Saved; existing -> back where you were. */
   async function save() {
-    const checkIn = toNewCheckIn(form, new Date());
+    const now = new Date();
+    // Midday for a picked day that's over (decided now: midnight may have passed).
+    const pickedIsPast = day !== null && day !== dayRange(now).day;
+    const checkIn = toNewCheckIn(form, pickedIsPast ? momentOn(day, MIDDAY) : now);
     if (!checkIn || !ready || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
@@ -191,7 +206,7 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
       }
       setSaved(true);
       disablePrevention();
-      if (createdId) router.replace({ pathname: '/saved', params: { id: createdId, kind: 'checkin' } });
+      if (createdId) router.replace({ pathname: '/saved', params: { id: createdId, kind: 'checkin', ...(day ? { day } : {}) } });
       else router.back();
     } catch {
       savingRef.current = false;
@@ -219,7 +234,7 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
     }
   }
 
-  const pastDay = target.status === 'existing' ? target.pastDay : null;
+  const pastDay = target.status === 'existing' || target.status === 'new' ? target.pastDay : null;
   const canSave = ready && form.mood !== null && !saving;
 
   return (
@@ -240,7 +255,7 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <View style={styles.heading}>
           <AppText weight="black" variant="title" accessibilityRole="header">
-            {target.status === 'existing' ? 'Change your check-in' : 'How are you feeling?'}
+            {target.status === 'existing' ? 'Change your check-in' : pastDay ? 'How were you feeling?' : 'How are you feeling?'}
           </AppText>
           {pastDay ? <AppText weight="extraBold">{pastDay}</AppText> : null}
           {ready ? <AppText color="muted">Only your mood is needed. The rest is optional.</AppText> : null}

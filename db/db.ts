@@ -238,27 +238,28 @@ export async function listFavourites(db: SQLiteDatabase, limit = FAVOURITES_SHOW
 }
 
 /**
- * One tap: logs a favourite as a new meal at `now`. Copies its type, tags
+ * One tap: logs a favourite as a new meal at `loggedAt`. Copies its type, tags
  * and name (as the description) into meal_log + meal_tag and moves it to the
  * top of the list, all in one transaction. Returns the new meal's id, or null
  * (and saves nothing) if the favourite was removed meanwhile.
  */
-export async function logFavourite(db: SQLiteDatabase, favId: string, now: Date = new Date()): Promise<string | null> {
+export async function logFavourite(db: SQLiteDatabase, favId: string, loggedAt: Date = new Date()): Promise<string | null> {
   let mealId: string | null = null;
   await db.withTransactionAsync(async () => {
     const row = await db.getFirstAsync<FavouriteRow>(SQL.getLiveFavourite, [favId]);
     if (!row) return;
-    mealId = await copyIntoNewMeal(db, favouriteFromRow(row), now);
+    mealId = await copyIntoNewMeal(db, favouriteFromRow(row), loggedAt);
+    const now = new Date(); // "last used" is when it was tapped, also for a past day
     await db.runAsync(SQL.touchFavourite, [now.toISOString(), now.toISOString(), favId]);
   });
   return mealId;
 }
 
-/** Inside a transaction: a new meal at `now` with the template's type, tags and name. O(k). */
-async function copyIntoNewMeal(db: SQLiteDatabase, t: MealTemplate, now: Date): Promise<string> {
+/** Inside a transaction: a new meal at `loggedAt` with the template's type, tags and name. O(k). */
+async function copyIntoNewMeal(db: SQLiteDatabase, t: MealTemplate, loggedAt: Date): Promise<string> {
   const id = Crypto.randomUUID();
-  const meal: NewMeal = { loggedAt: now, mealType: t.mealType, tags: t.tags, description: t.name };
-  await db.runAsync(SQL.insertMeal, mealInsertParams(id, meal, now));
+  const meal: NewMeal = { loggedAt, mealType: t.mealType, tags: t.tags, description: t.name };
+  await db.runAsync(SQL.insertMeal, mealInsertParams(id, meal, new Date()));
   for (const tag of t.tags) await db.runAsync(SQL.insertMealTag, [id, tag]);
   return id;
 }
@@ -270,18 +271,18 @@ export async function listRecentMeals(db: SQLiteDatabase, limit = RECENT_SHOWN):
 }
 
 /**
- * One tap on a recent meal: logs it again at `now` (one transaction).
+ * One tap on a recent meal: logs it again at `loggedAt` (one transaction).
  * Returns the new meal's id, or null (saving nothing) if that meal was
  * undone or deleted meanwhile.
  */
-export async function logMealAgain(db: SQLiteDatabase, mealId: string, now: Date = new Date()): Promise<string | null> {
+export async function logMealAgain(db: SQLiteDatabase, mealId: string, loggedAt: Date = new Date()): Promise<string | null> {
   let newId: string | null = null;
   await db.withTransactionAsync(async () => {
     const row = await db.getFirstAsync<MealRow>(SQL.getLiveMeal, [mealId]);
     if (!row) return;
     const past = mealFromRow(row);
     if (!past.description) return; // recent meals always have one; stay safe
-    newId = await copyIntoNewMeal(db, { id: past.id, name: past.description, mealType: past.mealType, tags: past.tags }, now);
+    newId = await copyIntoNewMeal(db, { id: past.id, name: past.description, mealType: past.mealType, tags: past.tags }, loggedAt);
   });
   return newId;
 }

@@ -10,6 +10,9 @@
 //
 // Route params, same as Log stool:
 //   undoneId=<id>  Opened by Undo on Saved: pre-fill with that undone meal.
+//   day=<YYYY-MM-DD>  "+ Add to this day" in History: a new log for that day,
+//                  once its time is chosen (hooks/useEntryTime.ts). Undo on
+//                  Saved also sends time=<HH:MM>.
 //   editId=<id>    Opened by Edit on Today or in History: load that live meal; SAVE MEAL
 //                  updates it (same time) and goes back there.
 //
@@ -39,6 +42,7 @@ import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { MealPickRow } from '@/components/MealPickRow';
+import { TimeField } from '@/components/TimeField';
 import {
   favouriteFromMeal,
   getLiveMeal,
@@ -70,6 +74,7 @@ import {
   type MealType,
 } from '@/lib/meal';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useEntryTime } from '@/hooks/useEntryTime';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
 import { colors, fonts, radii, spacing, touchTarget, typeScale } from '@/theme';
@@ -89,9 +94,10 @@ const formOf = (m: SavedMeal): MealForm => ({
 
 export default function LogMealScreen() {
   const db = useSQLiteContext();
-  const params = useLocalSearchParams<{ undoneId?: string | string[]; editId?: string | string[] }>();
+  const params = useLocalSearchParams<Record<'undoneId' | 'editId' | 'day' | 'time', string | string[] | undefined>>();
   const undoneId = oneParam(params.undoneId);
   const editId = oneParam(params.editId);
+  const when = useEntryTime(params); // now, or a day and time (History's "+ Add to this day")
 
   const [form, setForm] = useState<MealForm>(EMPTY_MEAL_FORM);
   const [saving, setSaving] = useState(false);
@@ -149,7 +155,7 @@ export default function LogMealScreen() {
   const [saved, setSaved] = useState(false);
   const unsavedChoices = editId
     ? edit.status === 'ready' && !sameMealForm(form, edit.original)
-    : hasUnsavedMealChoices(form);
+    : hasUnsavedMealChoices(form) || when.changed;
   const decision = leaveDecision({ unsavedChoices, prefilled, saving, saved, discarding });
   const disablePrevention = usePreventRemove(decision !== 'leave', ({ repeat }) => {
     if (decision === 'wait' || savingRef.current) return; // saving: ignore
@@ -253,11 +259,16 @@ export default function LogMealScreen() {
   }
 
   /**
-   * LOG IT: log a favourite or a recent meal now, then open Saved (whose
+   * LOG IT: log a favourite or a recent meal (now, or at the chosen time), then open Saved (whose
    * Undo catches mistakes). `log` returns null if it was removed meanwhile.
    */
   async function logPick(log: () => Promise<string | null>, goneMessage: string) {
     if (savingRef.current) return; // double tap, or a SAVE MEAL already running
+    if (when.missing) {
+      when.ask();
+      scrollToY(0);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError(null);
@@ -273,7 +284,7 @@ export default function LogMealScreen() {
       }
       setSaved(true);
       disablePrevention();
-      router.replace({ pathname: '/saved', params: { id, kind: 'meal' } });
+      router.replace({ pathname: '/saved', params: { id, kind: 'meal', ...when.params } });
     } catch {
       savingRef.current = false;
       setSaving(false);
@@ -335,7 +346,7 @@ export default function LogMealScreen() {
     setSaving(true);
     setError(null);
     try {
-      const meal = toNewMeal(form, new Date());
+      const meal = toNewMeal(form, when.moment());
       if (editId) {
         if (!(await updateMeal(db, editId, meal))) {
           // Deleted meanwhile: trying again can't help.
@@ -353,7 +364,7 @@ export default function LogMealScreen() {
       const id = await insertMeal(db, meal, { saveAsFavourite });
       setSaved(true);
       disablePrevention();
-      router.replace({ pathname: '/saved', params: { id, kind: 'meal' } });
+      router.replace({ pathname: '/saved', params: { id, kind: 'meal', ...when.params } });
     } catch {
       savingRef.current = false;
       setSaving(false);
@@ -368,7 +379,7 @@ export default function LogMealScreen() {
   // SAVE MEAL needs a meal type AND a food/drink tag or "None of these" (#56);
   // a description or "Large meal" alone isn't enough.
   const saveBlock = mealSaveBlock(form);
-  const canSave = saveBlock === null && !saving && !editBlocked;
+  const canSave = saveBlock === null && !when.missing && !saving && !editBlocked;
   const hasDescription = form.description.trim() !== '';
   const favList = favs.status === 'loaded' ? favs.list : [];
   const recentList = favs.status === 'loaded' ? favs.recent : [];
@@ -412,6 +423,8 @@ export default function LogMealScreen() {
             </View>
           ) : null}
 
+          <TimeField when={when} />
+
           {/* Past meals first: the quickest way to log (new logs only). */}
           {!editId && favList.length > 0 ? (
             <View style={styles.group}>
@@ -425,7 +438,7 @@ export default function LogMealScreen() {
                   disabled={saving}
                   onLog={() =>
                     hasContentTag(f.tags)
-                      ? logPick(() => logFavourite(db, f.id), 'That favourite was removed, so nothing was saved.')
+                      ? logPick(() => logFavourite(db, f.id, when.moment()), 'That favourite was removed, so nothing was saved.')
                       : fillFromPick(f)
                   }
                   secondary={{
@@ -450,7 +463,7 @@ export default function LogMealScreen() {
                   disabled={saving}
                   onLog={() =>
                     hasContentTag(m.tags)
-                      ? logPick(() => logMealAgain(db, m.id), 'That meal was deleted, so nothing was saved.')
+                      ? logPick(() => logMealAgain(db, m.id, when.moment()), 'That meal was deleted, so nothing was saved.')
                       : fillFromPick(m)
                   }
                   secondary={{
@@ -565,18 +578,22 @@ export default function LogMealScreen() {
             // Greyed out for want of a meal type or the contents: a tap scrolls
             // to what's missing, so it always shows a result (CLAUDE.md Motion).
             onPressDisabled={
-              saveBlock !== null && showForm && !saving && !editBlocked
-                ? saveBlock === 'type'
-                  ? () => scrollToY(typesYRef.current)
-                  : scrollToContents
-                : undefined
+              when.missing && !saving
+                ? () => scrollToY(0)
+                : saveBlock !== null && showForm && !saving && !editBlocked
+                  ? saveBlock === 'type'
+                    ? () => scrollToY(typesYRef.current)
+                    : scrollToContents
+                  : undefined
             }
             accessibilityLabel={
-              saveBlock === 'type'
-                ? 'Save meal, pick a meal type first'
-                : saveBlock === 'contents'
-                  ? 'Save meal, tick what was in it first'
-                  : 'Save meal'
+              when.missing
+                ? 'Save meal, choose a time first'
+                : saveBlock === 'type'
+                  ? 'Save meal, pick a meal type first'
+                  : saveBlock === 'contents'
+                    ? 'Save meal, tick what was in it first'
+                    : 'Save meal'
             }
           />
         </View>

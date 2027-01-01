@@ -272,7 +272,7 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | On the phone: fresh install (or cleared app data) shows the intro once; the next launch goes straight to Today; no sound | TC-FR26-07 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
 | 2 and 5. Native splash (Gus on olive) and no white flash: needs `app.json` splash settings and a development build (Expo Go shows its own splash) | TC-FR26-06 | Manual | Development build | ⏳ later (first development build) |
 
-## FR-29 — History: look back at any day (#63, 9a built)
+## FR-29 — History: look back at any day, and add to it (#63)
 
 | Scenario | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
@@ -287,6 +287,14 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | Editing a past day's check-in names the day and asks about "that day" and "the night before"; today's still says "today" | TC-FR29-09 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
 | Every day in the calendar is at least 44 dp wide (BVA: 320, 347, 348, 360 and 412 dp phones) | TC-FR29-11 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
 | On the phone: open an old check-in from History and read its questions | TC-FR29-10 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
+| 9b. A day and a clock time make the right moment (BVA: 00:00, 23:59, the minute before, at and after now, leap day, both clock changes); broken or future days and times are ignored | TC-FR29-12 | Automated | `lib/__tests__/backdate.test.ts` | ✅ CI |
+| 9b. "+ Add to this day" opens each log screen for the chosen day; Cancel opens nothing | TC-FR29-13 | Automated | `tests/integration/add-to-day.test.tsx` | ✅ CI |
+| 9b. Stool, "nothing passed", heartburn, "No heartburn", a meal and LOG IT wait for a time, then save on that day at that time; a future time is refused; an ordinary log is unchanged | TC-FR29-14 | Automated | `tests/integration/add-to-day.test.tsx` | ✅ CI |
+| 9b. Undo on Saved brings back the same choices, day and time (stool, meal, heartburn, mood) | TC-FR29-15 | Automated | `tests/integration/add-to-day.test.tsx` | ✅ CI |
+| 9b. Mood: a new one is saved at midday with past wording; a day that has one opens it, never a second; the picked day is kept past midnight (BVA: 23:58 / 00:01) | TC-FR29-16 | Automated | `tests/integration/add-to-day.test.tsx` | ✅ CI |
+| 9b. Filling a missed day joins the streak back together, and adds its XP | TC-FR29-17 | Automated | `tests/integration/add-to-day.test.tsx` | ✅ CI |
+| 9b. On the phone: add a meal to yesterday with the phone's clock, Undo, add it again, then check Today's streak and XP; a normal log from Today asks for no time | TC-FR29-18 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
+| 9b. A double tap opens one form for that day, and a new log from Today never reuses it | TC-FR29-19 | Automated | `tests/integration/one-screen.test.tsx` | ✅ CI |
 
 ## Not yet traced
 

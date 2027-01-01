@@ -18,6 +18,8 @@
 //     even if reading the entry back fails (PR #42 review).
 //   kind=meal | reflux | checkin  The other log screens set this; without it the
 //     entry is a stool. Undo then reopens that log screen.
+//   day, time  Set for an entry added to a past day (Stage 9b), so Undo reopens
+//     the form for that same day and time.
 // =============================================================================
 
 import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
@@ -51,18 +53,27 @@ import { mealSavedCopy } from '@/lib/meal';
 import { oneParam } from '@/lib/params';
 import { hasRefluxRedFlag, REFLUX_GP_MESSAGE, REFLUX_GP_TITLE, refluxSavedCopy } from '@/lib/reflux';
 import { hasRedFlag, savedCopy } from '@/lib/stool';
+import { dayRange } from '@/lib/today';
 import { XP_PER_LOG } from '@/lib/xp';
 import { colors, spacing, touchTarget, typeScale } from '@/theme';
 
 export default function SavedScreen() {
-  const params = useLocalSearchParams<{ id?: string | string[]; redFlag?: string | string[]; kind?: string | string[] }>();
+  const params = useLocalSearchParams<Record<'id' | 'redFlag' | 'kind' | 'day' | 'time', string | string[] | undefined>>();
   const id = oneParam(params.id);
   // No usable id (e.g. /saved opened directly on web): go to the tabs.
   // Redirect is a component that navigates as soon as it renders.
   if (!id) return <Redirect href="/" />;
   const kindParam = oneParam(params.kind);
   const kind: EntryKind = kindParam === 'meal' || kindParam === 'reflux' || kindParam === 'checkin' ? kindParam : 'stool';
-  return <SavedContent id={id} kind={kind} redFlagFromLog={oneParam(params.redFlag) === '1'} />;
+  return (
+    <SavedContent
+      id={id}
+      kind={kind}
+      redFlagFromLog={oneParam(params.redFlag) === '1'}
+      day={oneParam(params.day)}
+      time={oneParam(params.time)}
+    />
+  );
 }
 
 /**
@@ -97,8 +108,17 @@ type LoadState =
   | { status: 'missing' } // unknown id, or already undone
   | { status: 'failed' };
 
+type SavedContentProps = {
+  id: string;
+  kind: EntryKind;
+  redFlagFromLog: boolean;
+  /** Set when the entry was added to a past day; Undo hands them back. */
+  day: string | null;
+  time: string | null;
+};
+
 /** The Saved screen itself, only rendered with a real id. */
-function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKind; redFlagFromLog: boolean }) {
+function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps) {
   const db = useSQLiteContext();
 
   // The streak, with this entry already in it (it was saved before Saved opened).
@@ -170,7 +190,7 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
       // Let this screen go now, so the hand-over to the form isn't blocked.
       setHandedOff(true);
       disablePrevention();
-      router.replace({ pathname: LOG_SCREEN[kind], params: { undoneId: id } });
+      router.replace({ pathname: LOG_SCREEN[kind], params: { undoneId: id, ...(day ? { day } : {}), ...(time ? { time } : {}) } });
     } catch {
       undoingRef.current = false;
       setUndoing(false);
@@ -192,7 +212,7 @@ function SavedContent({ id, kind, redFlagFromLog }: { id: string; kind: EntryKin
     : reflux
       ? refluxSavedCopy(reflux.severity, redFlag)
       : checkIn
-        ? checkInSavedCopy(checkIn.mood)
+        ? checkInSavedCopy(checkIn.mood, day !== null && day !== dayRange(new Date()).day)
         : entry
           ? savedCopy(entry, redFlag)
           : { heading: redFlag ? 'Logged.' : 'Saved.', message: '' };

@@ -26,6 +26,9 @@
 //
 // Route params, same as Log meal:
 //   undoneId=<id>  Opened by Undo on Saved: pre-fill with that undone entry.
+//   day=<YYYY-MM-DD>  "+ Add to this day" in History: a new log for that day,
+//                  once its time is chosen (hooks/useEntryTime.ts). Undo on
+//                  Saved also sends time=<HH:MM>.
 //   editId=<id>    Opened by Edit on Today or in History: load that live entry; SAVE (or
 //                  NO HEARTBURN) updates it (same time) and goes back there.
 //
@@ -36,7 +39,7 @@
 
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -48,7 +51,10 @@ import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GpCard } from '@/components/GpCard';
 import { SeverityOption } from '@/components/SeverityOption';
+import { TimeField } from '@/components/TimeField';
 import { getLiveReflux, getReflux, insertReflux, updateReflux } from '@/db/db';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useEntryTime } from '@/hooks/useEntryTime';
 import { oneParam } from '@/lib/params';
 import {
   EMPTY_REFLUX_FORM,
@@ -84,14 +90,17 @@ const STACK_ABOVE_FONT_SCALE = 1.6;
 export default function LogRefluxScreen() {
   const stacked = useWindowDimensions().fontScale > STACK_ABOVE_FONT_SCALE;
   const db = useSQLiteContext();
-  const params = useLocalSearchParams<{ undoneId?: string | string[]; editId?: string | string[] }>();
+  const params = useLocalSearchParams<Record<'undoneId' | 'editId' | 'day' | 'time', string | string[] | undefined>>();
   const undoneId = oneParam(params.undoneId);
   const editId = oneParam(params.editId);
+  const when = useEntryTime(params); // now, or a day and time (History's "+ Add to this day")
 
   const [form, setForm] = useState<RefluxForm>(EMPTY_REFLUX_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false); // instant double-tap guard
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const reduceMotion = useReduceMotion();
   const touchedRef = useRef(false); // a late pre-fill must not overwrite taps
   // Edit mode: loading until the entry is read; missing if undone or unknown;
   // failed if the read itself went wrong (the entry may still exist: Try again).
@@ -111,7 +120,7 @@ export default function LogRefluxScreen() {
   const [saved, setSaved] = useState(false);
   const unsavedChoices = editId
     ? edit.status === 'ready' && !sameRefluxForm(form, edit.original)
-    : hasUnsavedRefluxChoices(form);
+    : hasUnsavedRefluxChoices(form) || when.changed;
   const decision = leaveDecision({ unsavedChoices, prefilled, saving, saved, discarding });
   const disablePrevention = usePreventRemove(decision !== 'leave', ({ repeat }) => {
     if (decision === 'wait' || savingRef.current) return; // saving: ignore
@@ -211,7 +220,7 @@ export default function LogRefluxScreen() {
       setSaved(true);
       disablePrevention();
       const redFlag = entry.severity > 0 && hasRefluxRedFlag(entry.tags);
-      router.replace({ pathname: '/saved', params: { id, kind: 'reflux', ...(redFlag ? { redFlag: '1' } : {}) } });
+      router.replace({ pathname: '/saved', params: { id, kind: 'reflux', ...when.params, ...(redFlag ? { redFlag: '1' } : {}) } });
     } catch {
       savingRef.current = false;
       setSaving(false);
@@ -226,13 +235,15 @@ export default function LogRefluxScreen() {
       setConfirmNone(true);
       return;
     }
-    saveEntry(noHeartburn(new Date()));
+    saveEntry(noHeartburn(when.moment()));
   }
 
   const editBlocked = editId !== null && edit.status !== 'ready';
   const showForm = editId === null || edit.status === 'ready';
-  const canSave = form.severity !== null && !saving && !editBlocked;
-  const canSaveNone = !saving && !editBlocked;
+  const canSave = form.severity !== null && !when.missing && !saving && !editBlocked;
+  const canSaveNone = !when.missing && !saving && !editBlocked;
+  /** A greyed button for want of a time: a tap scrolls up to "When was it?". */
+  const scrollToTime = when.missing && !saving ? () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion }) : undefined;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -249,7 +260,7 @@ export default function LogRefluxScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <AppText weight="black" style={styles.title} accessibilityRole="header">
           {editId ? 'Change this heartburn log' : 'Heartburn or reflux?'}
         </AppText>
@@ -269,6 +280,8 @@ export default function LogRefluxScreen() {
             <ChunkyButton label="Try again" variant="outline" onPress={retryPrefill} />
           </View>
         ) : null}
+
+        <TimeField when={when} />
 
         {showForm ? (
           <>
@@ -345,15 +358,19 @@ export default function LogRefluxScreen() {
             size="besideSave"
             onPress={tapNoHeartburn}
             disabled={!canSaveNone}
-            accessibilityLabel="No heartburn"
+            onPressDisabled={scrollToTime}
+            accessibilityLabel={when.missing ? 'No heartburn, choose a time first' : 'No heartburn'}
             style={stacked ? undefined : styles.buttonWide}
           />
           <ChunkyButton
             label="SAVE"
             size="lg"
-            onPress={() => saveEntry(toNewReflux(form, new Date()))}
+            onPress={() => saveEntry(toNewReflux(form, when.moment()))}
             disabled={!canSave}
-            accessibilityLabel={form.severity === null ? 'Save, pick how bad it was first' : 'Save'}
+            onPressDisabled={scrollToTime}
+            accessibilityLabel={
+              when.missing ? 'Save, choose a time first' : form.severity === null ? 'Save, pick how bad it was first' : 'Save'
+            }
             style={stacked ? undefined : styles.button}
           />
         </View>
@@ -377,7 +394,7 @@ export default function LogRefluxScreen() {
         onCancel={() => setConfirmNone(false)}
         onConfirm={() => {
           setConfirmNone(false);
-          saveEntry(noHeartburn(new Date()));
+          saveEntry(noHeartburn(when.moment()));
         }}
       />
     </SafeAreaView>
