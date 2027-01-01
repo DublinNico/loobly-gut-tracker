@@ -7,7 +7,7 @@
 //   │     cheering Gus (jumps)     │
 //   │ Well done! You've hit your   │
 //   │ water goal!                  │
-//   │ 2 L today                    │
+//   │ 8 glasses today              │
 //   │ [ Thanks, Gus ]              │
 //   └──────────────────────────────┘
 //
@@ -29,13 +29,13 @@ import { AppText } from '@/components/AppText';
 import { PillButton } from '@/components/PillButton';
 import { Confetti } from '@/components/Confetti';
 import { Mascot } from '@/components/Mascot';
-import { formatWater, WATER_GOAL_REACHED } from '@/lib/water';
+import { formatGlasses, WATER_GOAL_REACHED } from '@/lib/water';
 import { makeStyles } from '@/hooks/useTheme';
 import { radii, spacing } from '@/theme';
 
 type GoalCelebrationProps = {
   visible: boolean;
-  /** Today's total, for the "2 L today" line (left out if not known). */
+  /** Today's total, for the "8 glasses today" line (left out if not known). */
   totalMl: number | null;
   onClose: () => void;
 };
@@ -75,7 +75,7 @@ export function GoalCelebration({ visible, totalMl, onClose }: GoalCelebrationPr
           </AppText>
           {totalMl !== null ? (
             <AppText color="muted" style={styles.center}>
-              {formatWater(totalMl)} today
+              {formatGlasses(totalMl)} today
             </AppText>
           ) : null}
           <PillButton size="lg" label="Thanks, Gus" onPress={onClose} style={styles.button} />
@@ -90,7 +90,7 @@ const useStyles = makeStyles((colors, scrim) => ({
   card: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: colors.card,
+    backgroundColor: colors.raised,
     borderRadius: radii.card,
     padding: spacing.lg,
     gap: spacing.sm,

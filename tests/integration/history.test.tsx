@@ -53,6 +53,9 @@ const stool = (type: number, day: number, hour?: number, month?: number) =>
 const water = (day: number) => add('water_log', 'amount_ml', '250', day);
 const press = (name: string | RegExp, role: 'button' | 'radio' = 'button') =>
   fireEvent.press(screen.getByRole(role, { name }));
+/** A row of the day's log, by what TalkBack reads: "09:30, Type 4: Smooth and soft". A tap shows its Edit and Delete. */
+const logRow = (title: string) => new RegExp(`^\\d\\d:\\d\\d.*${title}`);
+const openRow = async (title: string) => fireEvent.press(await screen.findByRole('button', { name: logRow(title) }));
 const day = (name: RegExp) => screen.getByRole('button', { name });
 
 /** Makes reads fail when their SQL is this one. */
@@ -78,17 +81,37 @@ afterEach(() => {
 });
 
 describe('History', () => {
+  it('TC-FR29-20 each day has the colour of its stools: one stripe per kind, a sign for hard and loose, a dot for other logs only', async () => {
+    stool(4, 28);
+    stool(1, 29);
+    stool(6, 29);
+    water(30);
+    add('stool_log', 'passed, bristol_type', '0, NULL', 31); // tried, nothing passed
+    await render(<HistoryScreen />);
+    await screen.findByText('Tried, nothing passed');
+    const shown = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true }) !== null;
+    const colours = (d: number) => ['hard', 'healthy', 'loose'].filter((r) => shown(`day-2026-12-${d}-${r}`));
+    const signs = (d: number) => ['hard', 'loose', 'other'].filter((r) => shown(`sign-2026-12-${d}-${r}`));
+    expect([28, 29, 30, 31].map(colours)).toEqual([['healthy'], ['hard', 'loose'], [], []]);
+    expect([28, 29, 30, 31].map(signs)).toEqual([[], ['hard', 'loose'], ['other'], ['other']]);
+    // TalkBack hears the same.
+    expect(day(/^Monday 28 December, healthy stool logged$/)).toBeTruthy();
+    expect(day(/^Tuesday 29 December, hard and loose stools logged$/)).toBeTruthy();
+    expect(day(/^Thursday 31 December, today, tried, nothing passed logged$/)).toBeTruthy();
+  });
+
   it('TC-FR29-03 opens on this week with today chosen, its entries and one line for water', async () => {
     stool(4, 31);
     water(31);
     water(31);
     stool(3, 30);
     await render(<HistoryScreen />);
-    expect(await screen.findByText(/Type 4:/)).toBeTruthy();
-    expect(screen.queryByText(/Type 3:/)).toBeNull();
+    expect(await screen.findByLabelText(logRow('Type 4:'))).toBeTruthy();
+    expect(screen.queryByLabelText(logRow('Type 3:'))).toBeNull();
+    expect(screen.getByRole('header', { name: 'December' })).toBeTruthy();
     expect(screen.getByText('28 Dec to 3 Jan')).toBeTruthy();
-    expect(screen.getByText('500 ml of water')).toBeTruthy();
-    expect(day(/^Thursday 31 December, today, stool, water logged$/)).toBeSelected();
+    expect(screen.getByText('2 glasses of water')).toBeTruthy();
+    expect(day(/^Thursday 31 December, today, healthy stool, water logged$/)).toBeSelected();
     expect(screen.queryByRole('button', { name: 'Back to today' })).toBeNull();
   });
 
@@ -96,13 +119,13 @@ describe('History', () => {
     stool(4, 31);
     stool(3, 30);
     await render(<HistoryScreen />);
-    await screen.findByText(/Type 4:/);
+    await screen.findByLabelText(logRow('Type 4:'));
     await press(/^Wednesday 30 December/);
-    expect(await screen.findByText(/Type 3:/)).toBeTruthy();
-    expect(screen.queryByText(/Type 4:/)).toBeNull();
+    expect(await screen.findByLabelText(logRow('Type 3:'))).toBeTruthy();
+    expect(screen.queryByLabelText(logRow('Type 4:'))).toBeNull();
     expect(screen.getByText('Yesterday')).toBeTruthy();
     await press('Back to today');
-    expect(await screen.findByText(/Type 4:/)).toBeTruthy();
+    expect(await screen.findByLabelText(logRow('Type 4:'))).toBeTruthy();
   });
 
   it('TC-FR29-04 days to come cannot be tapped, and there is no next week', async () => {
@@ -112,16 +135,17 @@ describe('History', () => {
     expect(day(/^Next week$/)).toBeDisabled();
   });
 
-  it('TC-FR29-04 Month, then back a month: the same day there, with its dots', async () => {
+  it('TC-FR29-04 Month, then back a month: the same day there, in its colour', async () => {
     stool(5, 30, 9, 11);
     await render(<HistoryScreen />);
     await screen.findByText('Nothing logged yet today.');
     await press('Month', 'radio');
-    expect(await screen.findByText('December 2026')).toBeTruthy();
+    expect(screen.queryByText('28 Dec to 3 Jan')).toBeNull();
     await press('Previous month');
-    expect(await screen.findByText('November 2026')).toBeTruthy();
-    expect(await screen.findByText(/Type 5:/)).toBeTruthy(); // 31 Dec becomes 30 Nov
-    expect(screen.getByTestId('dot-2026-11-30-stool', { includeHiddenElements: true })).toBeTruthy();
+    expect(await screen.findByText('November')).toBeTruthy(); // the title alone, its year under it
+    expect(screen.getByText('2026')).toBeTruthy();
+    expect(await screen.findByLabelText(logRow('Type 5:'))).toBeTruthy(); // 31 Dec becomes 30 Nov
+    expect(screen.getByTestId('day-2026-11-30-loose', { includeHiddenElements: true })).toBeTruthy();
     expect(day(/^Next month$/)).toBeEnabled();
   });
 
@@ -132,16 +156,17 @@ describe('History', () => {
     await press(/^Wednesday 30 December/);
     expect(await screen.findByText('Nothing was logged on this day.')).toBeTruthy();
     await press(/^Tuesday 29 December/);
-    expect(await screen.findByText('250 ml of water')).toBeTruthy();
+    expect(await screen.findByText('1 glass of water')).toBeTruthy();
     expect(screen.queryByText('Nothing was logged on this day.')).toBeNull();
   });
 
-  it('TC-FR29-05 Edit opens that entry; Delete asks, hides it and clears its dot', async () => {
+  it('TC-FR29-05 Edit opens that entry; Delete asks, hides it and clears its colour', async () => {
     const id = stool(3, 30);
     await render(<HistoryScreen />);
     await screen.findByText('Nothing logged yet today.');
     await press(/^Wednesday 30 December/);
-    await screen.findByText(/Type 3:/);
+    await screen.findByLabelText(logRow('Type 3:'));
+    await openRow('Type 3:');
     await press(/^Edit /);
     expect(router.push).toHaveBeenCalledWith({ pathname: '/log-stool', params: { editId: id } });
     await press(/^Delete /);
@@ -160,17 +185,17 @@ describe('History', () => {
     expect(screen.queryByText('Nothing logged yet today.')).toBeNull();
     repair();
     await press('Try again');
-    expect(await screen.findByText(/Type 4:/)).toBeTruthy();
+    expect(await screen.findByLabelText(logRow('Type 4:'))).toBeTruthy();
   });
 
-  it('TC-FR29-06 water or dots that fail leave the entries showing', async () => {
+  it('TC-FR29-06 water or colours that fail leave the entries showing', async () => {
     stool(4, 31);
     failRead('getFirstAsync', SQL.waterTotalForDay);
     failRead('getAllAsync', SQL.dayMarks);
     await render(<HistoryScreen />);
-    expect(await screen.findByText(/Type 4:/)).toBeTruthy();
+    expect(await screen.findByLabelText(logRow('Type 4:'))).toBeTruthy();
     expect(screen.getByText("Couldn't load this day's water.")).toBeTruthy();
-    expect(screen.getByText("Couldn't load the dots.")).toBeTruthy();
+    expect(screen.getByText("Couldn't load the calendar's colours.")).toBeTruthy();
     // TalkBack isn't told "nothing logged" about days we couldn't read.
     expect(day(/^Thursday 31 December, today$/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /nothing logged/ })).toBeNull();
@@ -192,23 +217,23 @@ describe('History', () => {
     };
     await press(/^Wednesday 30 December/);
     await press(/^Tuesday 29 December/);
-    expect(await screen.findByText(/Type 2:/)).toBeTruthy();
+    expect(await screen.findByLabelText(logRow('Type 2:'))).toBeTruthy();
     await act(async () => release());
-    expect(screen.getByText(/Type 2:/)).toBeTruthy();
-    expect(screen.queryByText(/Type 3:/)).toBeNull();
+    expect(screen.getByLabelText(logRow('Type 2:'))).toBeTruthy();
+    expect(screen.queryByLabelText(logRow('Type 3:'))).toBeNull();
   });
 
   it.each([
-    ['another day', () => press(/^Tuesday 29 December/), /Type 2:/, 'dot-2026-12-29-stool'],
-    ['Month', () => press('Month', 'radio'), 'December 2026', 'dot-2026-12-05-stool'],
-  ])('TC-FR29-07 a delete that finishes after choosing %s leaves that on screen', async (_name, choose, shown, dot) => {
+    ['another day', () => press(/^Tuesday 29 December/), 'Lumpy sausage', 'day-2026-12-29-hard'],
+    ['Month', () => press('Month', 'radio'), 'December', 'day-2026-12-05-hard'],
+  ])('TC-FR29-07 a delete that finishes after choosing %s leaves that on screen', async (_name, choose, shown, colour) => {
     stool(3, 30);
     stool(2, 29);
     stool(1, 5);
     await render(<HistoryScreen />);
     await screen.findByText('Nothing logged yet today.');
     await press(/^Wednesday 30 December/);
-    await screen.findByText(/Type 3:/);
+    await screen.findByLabelText(logRow('Type 3:'));
     // Hold back the delete's write.
     const db = mockState.db!.asExpo as unknown as { runAsync: (s: string, p: unknown[]) => Promise<unknown> };
     const real = db.runAsync;
@@ -218,6 +243,7 @@ describe('History', () => {
       await gate;
       return real(s, p);
     };
+    await openRow('Type 3:');
     await press(/^Delete /);
     const confirm = screen.getByRole('button', { name: 'Delete' });
     // Not awaited to the end: the delete is still waiting at the gate.
@@ -225,20 +251,22 @@ describe('History', () => {
       confirm.props.onClick({ stopPropagation: () => {}, preventDefault: () => {} });
     });
     await choose();
+    await screen.findByTestId(colour, { includeHiddenElements: true });
     await screen.findByText(shown);
     await act(async () => release());
-    await waitFor(() => expect(screen.queryByTestId('dot-2026-12-30-stool', { includeHiddenElements: true })).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('day-2026-12-30-healthy', { includeHiddenElements: true })).toBeNull());
     expect(screen.getByText(shown)).toBeTruthy();
-    expect(screen.getByTestId(dot, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId(colour, { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('TC-FR29-05 deleting the middle of a 3-day streak: Today then shows 1 day and 20 XP', async () => {
     for (const d of [29, 30, 31]) stool(4, d);
     await render(<HistoryScreen />);
-    await screen.findByText(/Type 4:/);
+    await screen.findByLabelText(logRow('Type 4:'));
     await press(/^Wednesday 30 December/);
     await screen.findByText('Yesterday');
-    await screen.findByText(/Type 4:/);
+    await screen.findByLabelText(logRow('Type 4:'));
+    await openRow('Type 4:');
     await press(/^Delete /);
     await press('Delete');
     await screen.findByText('Nothing was logged on this day.');
@@ -260,7 +288,7 @@ describe('History', () => {
     await render(<HistoryScreen />);
     await screen.findByText('Nothing logged yet today.');
     await press(/^Wednesday 30 December/);
-    expect(await screen.findByText(/Type 6:/)).toBeTruthy();
+    expect(await screen.findByLabelText(logRow('Type 6:'))).toBeTruthy();
   });
 
   it.each([

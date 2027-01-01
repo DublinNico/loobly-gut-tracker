@@ -12,14 +12,14 @@
 // name, so the two can't be confused. Each is a separate button for TalkBack.
 // =============================================================================
 
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { Card } from '@/components/Card';
 import { PillButton } from '@/components/PillButton';
+import { TextLink } from '@/components/TextLink';
 import type { MealTemplate } from '@/db/queries';
 import { favouriteDetail, logAgainLabel } from '@/lib/meal';
-import { spacing, touchTarget } from '@/theme';
+import { spacing } from '@/theme';
 
 type MealPickRowProps = {
   meal: MealTemplate;
@@ -33,7 +33,7 @@ type MealPickRowProps = {
 
 export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPickRowProps) {
   return (
-    <Card shape="row" style={styles.row}>
+    <View style={styles.row}>
       <View style={styles.text}>
         <AppText weight="extraBold">
           {meal.name}
@@ -41,18 +41,14 @@ export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPi
         <AppText color="muted" variant="small">
           {favouriteDetail(meal.mealType, meal.tags)}
         </AppText>
-        <Pressable
+        <TextLink
+          label={secondary.label}
+          size="sm"
+          accessibilityLabel={secondary.accessibilityLabel}
           onPress={secondary.onPress}
           disabled={disabled}
-          accessibilityRole="button"
-          accessibilityLabel={secondary.accessibilityLabel}
-          accessibilityState={{ disabled }}
-          hitSlop={spacing.sm}
-          style={styles.link}>
-          <AppText variant="small" style={styles.linkText}>
-            {secondary.label}
-          </AppText>
-        </Pressable>
+          style={styles.link}
+        />
       </View>
       <PillButton
         label="Log it"
@@ -61,15 +57,12 @@ export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPi
         disabled={disabled}
         accessibilityLabel={logAgainLabel(meal.name, meal.mealType, meal.tags)}
       />
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center' },
-  text: { flex: 1, gap: spacing.xs },
-  // The link is small to look at, but its tap area reaches the 44px target
-  // (minHeight plus hitSlop).
-  link: { alignSelf: 'flex-start', minHeight: touchTarget - spacing.md, justifyContent: 'center' },
-  linkText: { textDecorationLine: 'underline' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.gap },
+  text: { flex: 1, },
+  link: { alignSelf: 'flex-start', paddingHorizontal: 0 }, // in line with the words above it
 });

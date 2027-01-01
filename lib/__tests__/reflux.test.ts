@@ -2,16 +2,20 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
-  CHEST_PAIN_WARNING,
   EMPTY_REFLUX_FORM,
   EPISODE_SEVERITIES,
-  hasRefluxRedFlag,
+  CHEST_PAIN_MESSAGE,
+  CHEST_PAIN_TITLE,
   hasUnsavedRefluxChoices,
   isRefluxTag,
   isSeverity,
   noHeartburn,
+  notesOfFlag,
+  REFLUX_GP_TITLE,
   REFLUX_TAGS,
+  refluxFlag,
   refluxFormOf,
+  refluxNotes,
   refluxSavedCopy,
   refluxTagsInGroup,
   sameRefluxForm,
@@ -47,6 +51,7 @@ describe('tags (TC-FR03-01)', () => {
   it('three groups, in wireframe order, with unique keys', () => {
     expect(refluxTagsInGroup('feel').map((t) => t.label)).toEqual([
       'Burning chest',
+      'Chest pain',
       'Sour taste',
       'Food coming up',
       'Burping',
@@ -127,17 +132,30 @@ describe('red flags (TC-FR03-03)', () => {
     [['trouble_swallowing', 'vomiting'], true],
     [['nausea', 'burping', 'food_coming_up'], false],
   ] as [RefluxTag[], boolean][])('%j -> %s', (tags, expected) => {
-    expect(hasRefluxRedFlag(tags)).toBe(expected);
+    expect(refluxNotes(tags).length > 0).toBe(expected);
   });
 });
 
-describe('the words', () => {
-  it('TC-FR03-04 the chest-pain line is exactly the CLAUDE.md sentence', () => {
-    expect(CHEST_PAIN_WARNING).toBe(
+describe('chest pain', () => {
+  it('TC-FR03-04 the card is exactly the CLAUDE.md sentence', () => {
+    expect(CHEST_PAIN_MESSAGE).toBe(
       "Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn. Call 112 or 999.",
     );
   });
 
+  // Decision table: chest pain x a GP red flag. "Burning chest" is ordinary heartburn.
+  it.each([
+    [['burning_chest'], []],
+    [['chest_pain'], [CHEST_PAIN_TITLE]],
+    [['vomiting'], [REFLUX_GP_TITLE]],
+    [['vomiting', 'chest_pain', 'trouble_swallowing'], [CHEST_PAIN_TITLE, REFLUX_GP_TITLE]], // it can't wait: first
+  ] as [RefluxTag[], string[]][])('TC-FR03-04 %j shows %j, also through the flag sent to Saved', (tags, titles) => {
+    expect(refluxNotes(tags).map((n) => n.title)).toEqual(titles);
+    expect(notesOfFlag(refluxFlag(tags) ?? null).map((n) => n.title)).toEqual(titles);
+  });
+});
+
+describe('the words', () => {
   it('Saved: calm for an episode, a red flag says to read the card, "No heartburn" is upbeat', () => {
     expect(refluxSavedCopy(3, false).heading).toBe('Heartburn logged.');
     expect(refluxSavedCopy(5, true).heading).toBe('Logged.');
@@ -148,10 +166,12 @@ describe('the words', () => {
     expect(refluxEntryText({ severity: 3, tags: ['burning_chest', 'antacid'] })).toEqual({
       title: 'Heartburn 3 · Uncomfortable',
       detail: 'Burning chest, Antacid',
+      name: 'Heartburn 3 · Uncomfortable',
+      more: 'Burning chest, Antacid',
     });
-    expect(refluxEntryText({ severity: 1, tags: [] })).toEqual({ title: 'Heartburn 1 · Mild', detail: null });
+    expect(refluxEntryText({ severity: 1, tags: [] })).toMatchObject({ title: 'Heartburn 1 · Mild', detail: null, more: null });
     // Without its heading, the help tag still says what it means.
     expect(refluxEntryText({ severity: 3, tags: ['burning_chest', 'nothing_helped'] }).detail).toBe('Burning chest, Nothing helped');
-    expect(refluxEntryText({ severity: 0, tags: [] })).toEqual({ title: 'No heartburn', detail: null });
+    expect(refluxEntryText({ severity: 0, tags: [] })).toMatchObject({ title: 'No heartburn', detail: null, name: 'No heartburn', more: null });
   });
 });

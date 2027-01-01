@@ -9,10 +9,11 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { PillButton } from '@/components/PillButton';
+import { TextLink } from '@/components/TextLink';
 import { TimelineItem } from '@/components/TimelineItem';
 import {
   softDeleteCheckIn,
@@ -130,7 +131,9 @@ export function LoadError({ text, onRetry }: { text: string; onRetry: () => void
   return (
     <>
       <AppText color="brickText">{text}</AppText>
-      <PillButton label="Try again" variant="second" onPress={onRetry} />
+      <TextLink label="Try again" onPress={onRetry} style={styles.retry} />
     </>
   );
 }
+
+const styles = StyleSheet.create({ retry: { alignSelf: 'flex-start', paddingHorizontal: 0 } });

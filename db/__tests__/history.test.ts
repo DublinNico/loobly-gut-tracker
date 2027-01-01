@@ -2,10 +2,10 @@
  * @jest-environment node
  */
 /// <reference types="node" />
-// History's dots, through the real db.ts on SQLite (Stage 9a, FR-29).
+// History's dots and colours, through the real db.ts on SQLite (Stage 9a, FR-29).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { getDayMarks } from '@/db/db';
+import { getDayMarks, getStoolDays } from '@/db/db';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
 jest.mock('@/db/key', () => ({ DB_KEY_PATTERN: /^[0-9a-f]{64}$/, getOrCreateDbKey: jest.fn() }));
@@ -70,5 +70,45 @@ describe('getDayMarks', () => {
 
   it('TC-FR29-02 nothing logged: an empty map', async () => {
     expect(await marks('2027-06-14', '2027-06-20')).toEqual({});
+  });
+});
+
+describe('getStoolDays (the calendar\'s colours)', () => {
+  function stool(iso: string, type: number | null, offset = 0, deleted = false) {
+    t.raw
+      .prepare(
+        `INSERT INTO stool_log (id, logged_at, created_at, updated_at, utc_offset_min, deleted_at, passed, bristol_type)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(`row-${++n}`, iso, iso, iso, offset, deleted ? iso : null, type === null ? 0 : 1, type);
+  }
+  const days = async (first: string, last: string) =>
+    Object.fromEntries(
+      [...(await getStoolDays(t.asExpo, first, last))].map(([day, { results, tried }]) => [day, { results: [...results].sort(), tried }]),
+    );
+
+  it('TC-FR29-20 every kind of a day once; deleted stools never; "nothing passed" has no colour', async () => {
+    stool('2027-06-15T08:00:00.000Z', 1);
+    stool('2027-06-15T09:00:00.000Z', 2); // hard again
+    stool('2027-06-15T10:00:00.000Z', 7);
+    stool('2027-06-15T11:00:00.000Z', 4, 0, true); // undone
+    stool('2027-06-16T08:00:00.000Z', null);
+    expect(await days('2027-06-14', '2027-06-20')).toEqual({
+      '2027-06-15': { results: ['hard', 'loose'], tried: false },
+      '2027-06-16': { results: [], tried: true },
+    });
+  });
+
+  it('TC-FR29-20 days are local, and only those asked for: 23:59 and 00:00 in Dublin summer, and UTC+14 / UTC-12', async () => {
+    stool('2027-06-30T22:59:00.000Z', 1, 60); // 23:59 on 30 June
+    stool('2027-06-30T23:00:00.000Z', 4, 60); // 00:00 on 1 July
+    stool('2027-06-30T10:00:00.000Z', 1, 840); // 00:00 on 1 July, UTC+14
+    stool('2027-07-02T11:59:00.000Z', 6, -720); // 23:59 on 1 July, UTC-12
+    stool('2027-07-01T23:00:00.000Z', 1, 60); // 00:00 on 2 July
+    expect(await days('2027-07-01', '2027-07-01')).toEqual({ '2027-07-01': { results: ['hard', 'healthy', 'loose'], tried: false } });
+  });
+
+  it('TC-FR29-20 nothing logged: an empty map', async () => {
+    expect(await days('2027-06-14', '2027-06-20')).toEqual({});
   });
 });

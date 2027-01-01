@@ -1,8 +1,8 @@
 // =============================================================================
-// components/TabButton.tsx: one tab in the floating bottom menu
+// components/TabButton.tsx: one tab in the bottom menu
 // -----------------------------------------------------------------------------
-// An outline icon with its name under it; the open tab gets a tint. All four
-// look the same (docs/REDESIGN.md). With a very large font the names no longer
+// An outline icon with its name under it; the open tab is bolder and darker
+// (yellow in dark mode). All four look the same (docs/REDESIGN.md). With a very large font the names no longer
 // fit, so only the icons show. TalkBack always says "Today, tab, selected".
 // =============================================================================
 
@@ -35,7 +35,7 @@ type TabButtonProps = {
 
 export function TabButton({ tab, selected, height, showName, onPress, onLongPress }: TabButtonProps) {
   const { colors } = useTheme();
-  const color = selected ? 'text' : 'muted';
+  const color = selected ? 'tabOpen' : 'tab';
   return (
     <Pressable
       onPress={onPress ?? undefined}
@@ -46,14 +46,14 @@ export function TabButton({ tab, selected, height, showName, onPress, onLongPres
       style={({ pressed }) => [
         styles.button,
         { height },
-        // Under a finger the tint shows straight away, before the tab opens.
-        (selected || pressed) && { backgroundColor: colors.selected },
+        // Under a finger it changes straight away, before the tab opens.
+        pressed && { backgroundColor: colors.quiet },
       ]}>
       <Svg width={TAB_ICON} height={TAB_ICON} viewBox="0 0 24 24" aria-hidden>
-        <Path d={ICON[tab]} stroke={colors[color]} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <Path d={ICON[tab]} stroke={colors[color]} strokeWidth={selected ? 3 : 2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
       </Svg>
       {showName ? (
-        <AppText weight="extraBold" variant="label" color={color}>
+        <AppText weight={selected ? 'black' : 'extraBold'} variant="label" color={color}>
           {tab}
         </AppText>
       ) : null}
@@ -62,5 +62,5 @@ export function TabButton({ tab, selected, height, showName, onPress, onLongPres
 }
 
 const styles = StyleSheet.create({
-  button: { alignItems: 'center', justifyContent: 'center', gap: spacing.xxs, borderRadius: radii.tab },
+  button: { alignItems: 'center', justifyContent: 'center', gap: spacing.xxs, borderRadius: radii.chip },
 });

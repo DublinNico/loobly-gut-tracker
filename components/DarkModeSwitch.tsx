@@ -12,13 +12,13 @@ import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { makeStyles, useTheme } from '@/hooks/useTheme';
-import { edge, radii, touchTarget } from '@/theme';
+import { radii, touchTarget } from '@/theme';
 
-export const SWITCH_WIDTH = 50;
-const KNOB = 24;
-const PAD = 2;
-/** How far the knob slides: the track, less the knob, its padding and the outline. */
-const TRAVEL = SWITCH_WIDTH - KNOB - 2 * (PAD + edge.card);
+export const SWITCH_WIDTH = 60;
+const KNOB = 28;
+const PAD = 4;
+/** How far the knob slides: the track, less the knob and its padding. */
+const TRAVEL = SWITCH_WIDTH - KNOB - 2 * PAD;
 
 /** `onNotSaved`: told after each tap whether the choice could NOT be kept for next time. */
 export function DarkModeSwitch({ onNotSaved }: { onNotSaved: (failed: boolean) => void }) {
@@ -27,7 +27,7 @@ export function DarkModeSwitch({ onNotSaved }: { onNotSaved: (failed: boolean) =
   const dark = mode === 'dark';
   // 150ms, and no slide at all with the phone's Reduce Motion (Reanimated's default).
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: withTiming(dark ? TRAVEL : 0, { duration: 150 }) }] }));
-  const line = { stroke: colors.onColour, strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  const line = { stroke: colors.topPill, strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
   return (
     <Pressable
       onPress={() => onNotSaved(!setChoice(dark ? 'light' : 'dark'))}
@@ -39,10 +39,10 @@ export function DarkModeSwitch({ onNotSaved }: { onNotSaved: (failed: boolean) =
         <Animated.View style={[styles.knob, slide]}>
           <Svg width={16} height={16} viewBox="0 0 24 24" aria-hidden>
             {dark ? (
-              <Path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill={colors.onColour} />
+              <Path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill={colors.topPill} />
             ) : (
               <>
-                <Circle cx={12} cy={12} r={4.5} fill={colors.onColour} />
+                <Circle cx={12} cy={12} r={4.5} fill={colors.topPill} />
                 <Path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5" {...line} fill="none" />
               </>
             )}
@@ -58,9 +58,7 @@ const useStyles = makeStyles((colors) => ({
   track: {
     padding: PAD,
     borderRadius: radii.pill,
-    borderWidth: edge.card,
-    borderColor: colors.muted,
-    backgroundColor: colors.card,
+    backgroundColor: colors.topPill,
   },
   knob: {
     width: KNOB,
@@ -68,6 +66,6 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.gold,
+    backgroundColor: colors.text,
   },
 }));

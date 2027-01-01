@@ -1,26 +1,18 @@
 // =============================================================================
-// components/choiceStyle.ts: how anything you can pick looks
+// components/choiceStyle.ts: how a chip looks, picked or not
 // -----------------------------------------------------------------------------
-// Chips, rows, faces and numbers all share it: a card with a thin line, and when
-// picked a tint with a 2px outline (never a solid fill). `warning` (Blood and
-// Black only) picks in brick instead.
-// The padding makes up for the thicker line, so nothing moves when it's picked.
+// A 2px outline; picked = a tint and a strong outline. `warning` (Blood and Black
+// only) picks in brick instead. Settings' rows share it. Choices with a picture
+// are components/PictureTile.tsx.
 // =============================================================================
 import type { ViewStyle } from 'react-native';
 
 import { edge, type Palette } from '@/theme';
 
-export function choiceStyle(
-  colors: Palette,
-  selected: boolean,
-  { warning = false, paddingHorizontal = 0, paddingVertical = 0 } = {},
-): ViewStyle {
-  const line = selected ? edge.selected : edge.card;
+export function choiceStyle(colors: Palette, selected: boolean, { warning = false } = {}): ViewStyle {
   return {
-    backgroundColor: selected ? (warning ? colors.brickTint : colors.selected) : colors.card,
-    borderColor: selected ? (warning ? colors.brick : colors.selectedEdge) : colors.cardEdge,
-    borderWidth: line,
-    paddingHorizontal: Math.max(0, paddingHorizontal - line),
-    paddingVertical: Math.max(0, paddingVertical - line),
+    borderWidth: edge.chip,
+    backgroundColor: selected ? (warning ? colors.brickTint : colors.selected) : colors.page,
+    borderColor: selected ? (warning ? colors.brick : colors.selectedEdge) : colors.chipEdge,
   };
 }

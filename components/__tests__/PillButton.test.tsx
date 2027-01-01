@@ -66,16 +66,16 @@ describe('PillButton', () => {
 describe('how it looks (docs/REDESIGN.md)', () => {
   const box = (name: string) => StyleSheet.flatten(screen.getByRole('button', { name }).props.style);
 
-  it('TC-EN02-07 big buttons are 60 high, smaller ones 44, both with fully round ends', async () => {
+  it('TC-EN02-07 big buttons are 64 high, smaller ones 44, both with fully round ends', async () => {
     await render(
       <>
         <PillButton label="Save" size="lg" onPress={() => {}} />
         <PillButton label="Edit" variant="second" onPress={() => {}} />
       </>,
     );
-    expect(box('Save').minHeight).toBe(60);
+    expect(box('Save').minHeight).toBe(64);
     expect(box('Edit').minHeight).toBe(44);
-    for (const name of ['Save', 'Edit']) expect(box(name).borderRadius).toBeGreaterThanOrEqual(30);
+    for (const name of ['Save', 'Edit']) expect(box(name).borderRadius).toBeGreaterThanOrEqual(32);
   });
 
   it('TC-EN02-04 pressed = another shade only: nothing moves or changes size', async () => {

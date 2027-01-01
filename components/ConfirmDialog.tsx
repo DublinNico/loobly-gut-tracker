@@ -9,7 +9,7 @@
 //     title="Discard this log?"
 //     message="You haven't saved these choices yet."
 //     cancelLabel="Keep editing"   // the main button: the SAFE choice, on top
-//     confirmLabel="Discard"       // the second button
+//     confirmLabel="Discard"       // the link under it
 //     onCancel={() => setOpen(false)}
 //     onConfirm={leave}
 //   />
@@ -19,6 +19,7 @@
 import { AppText } from '@/components/AppText';
 import { PillButton } from '@/components/PillButton';
 import { PopUp } from '@/components/PopUp';
+import { TextLink } from '@/components/TextLink';
 
 type ConfirmDialogProps = {
   visible: boolean;
@@ -43,7 +44,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, cancelLab
       footer={
         <>
           <PillButton label={cancelLabel} size="lg" onPress={onCancel} />
-          <PillButton label={confirmLabel} size="lg" variant="second" onPress={onConfirm} />
+          <TextLink label={confirmLabel} onPress={onConfirm} />
         </>
       }>
       <AppText weight="black" variant="heading" accessibilityRole="header">

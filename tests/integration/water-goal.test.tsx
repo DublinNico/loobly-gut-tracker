@@ -47,7 +47,17 @@ function addGlasses(n: number) {
   for (let i = 0; i < n; i++) mockState.db!.raw.prepare(SQL.insertWater).run(...waterInsertParams(`g${i}`, 250, new Date()));
 }
 const waterButton = () => screen.getByRole('button', { name: /^Add a glass of water/ });
-const minus = () => screen.getByRole('button', { name: 'Remove the last glass of water' });
+/** The sheet behind the amount under the Water circle. */
+const openSheet = () => fireEvent.press(screen.getByRole('button', { name: /^Today's water/ }));
+async function removeOne() {
+  await openSheet();
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove the last glass of water' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+}
+async function openPicker() {
+  await openSheet();
+  await fireEvent.press(screen.getByRole('button', { name: 'Change your goal' }));
+}
 const popup = () => screen.queryByText(WATER_GOAL_REACHED);
 async function openToday() {
   await render(<TodayScreen />);
@@ -84,7 +94,7 @@ describe('"Goal reached" popup', () => {
     expect(popup()).toBeNull();
     await tapPlus(); // 2 L
     expect(popup()).toBeTruthy();
-    expect(within(screen.getByTestId('goal-celebration')).getByText('2 L today')).toBeTruthy();
+    expect(within(screen.getByTestId('goal-celebration')).getByText('8 glasses today')).toBeTruthy();
     expect(screen.getAllByTestId('confetti-piece', { includeHiddenElements: true })).toHaveLength(10);
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
     expect((await getWaterGoal(db())).celebratedOn).toBe(dayRange(new Date()).day); // remembered
@@ -111,7 +121,7 @@ describe('"Goal reached" popup', () => {
     await openToday();
     await tapPlus();
     await fireEvent.press(screen.getByRole('button', { name: 'Thanks, Gus' }));
-    await fireEvent.press(minus());
+    await removeOne();
     await act(async () => {});
     await tapPlus(); // 2 L again
     expect(popup()).toBeNull();
@@ -170,7 +180,7 @@ describe('"Goal reached" popup', () => {
     expect(screen.getByRole('button', { name: 'Thanks, Gus' })).toBeTruthy();
   });
 
-  it('TC-FR05-13 an earlier glass that fails to save stops the popup (Gus never celebrates 1.75 L)', async () => {
+  it('TC-FR05-13 an earlier glass that fails to save stops the popup (Gus never celebrates 7 glasses)', async () => {
     addGlasses(6); // 1.5 L
     const { result } = await renderHook(() => useTodayWater(db()));
     await act(() => result.current.load());
@@ -243,7 +253,7 @@ describe('"Goal reached" popup', () => {
     raw.runAsync = (sql, params) =>
       sql.includes('water_goal_celebrated_on') ? gate.then(() => real(sql, params)) : real(sql, params);
     await tapPlus(); // 2 L: the claim waits on its save
-    await fireEvent.press(minus());
+    await removeOne();
     await act(async () => {});
     await tapPlus(); // 2 L again, a second crossing
     expect(popup()).toBeNull();
@@ -313,8 +323,8 @@ describe('"Goal reached" popup', () => {
     await fireEvent.press(waterButton()); // 2 L shown; the glass is still saving
     raw.runAsync = real;
     await setWaterGoal(db(), 3000); // the goal changes (here straight in the database)...
-    await fireEvent.press(screen.getByRole('button', { name: /^Drink .* water/ })); // ...and Today learns it via the picker
-    await fireEvent.press(screen.getByRole('radio', { name: '3 L' }));
+    await openPicker(); // ...and Today learns it via the picker
+    await fireEvent.press(screen.getByRole('radio', { name: '12 glasses' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await act(async () => {});
     release(); // the 2 L crossing lands, for the old 2 L goal
@@ -351,25 +361,26 @@ describe('"Goal reached" popup', () => {
     expect(result.current.goalMl).toBe(3000);
   });
 
-  it('TC-FR05-12 the goal can\'t be read: the row says "Drink water" with "–", and there is no popup', async () => {
+  it('TC-FR05-12 the goal can\'t be read: only the amount shows, never a guessed 8 glasses, and there is no popup', async () => {
     addGlasses(7);
     const raw = db() as unknown as { getFirstAsync: (sql: string, ...rest: unknown[]) => Promise<unknown> };
     const real = raw.getFirstAsync.bind(raw);
     raw.getFirstAsync = (sql, ...rest) =>
       sql.includes('water_goal_ml') ? Promise.reject(new Error('disk I/O error')) : real(sql, ...rest);
     await openToday();
-    expect(screen.getByRole('button', { name: "Drink water, couldn't load" })).toBeTruthy();
-    expect(screen.queryByText(/\/ 2 L/)).toBeNull(); // never a guessed 2 L
+    expect(screen.getByRole('button', { name: "Today's water, 7 glasses" })).toBeTruthy();
+    expect(screen.queryByText(/of 8/)).toBeNull(); // never a guessed 2 L
+    expect(screen.getByText("Some of today's log couldn't be loaded.")).toBeTruthy();
     await tapPlus(); // 2 L
     expect(popup()).toBeNull();
     // The picker still opens, starting at the default 2 L.
-    await fireEvent.press(screen.getByRole('button', { name: "Drink water, couldn't load" }));
+    await openPicker();
     const sheet = within(screen.getByTestId('water-goal-sheet'));
-    expect(sheet.getByRole('radio', { name: '2 L' }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(sheet.getByRole('radio', { name: '8 glasses' }).props.accessibilityState).toMatchObject({ checked: true });
     raw.getFirstAsync = real;
   });
 
-  it('TC-FR05-13 goal couldn\'t be read, then the same 3 L is saved: no second popup today', async () => {
+  it('TC-FR05-13 goal couldn\'t be read, then the same 12 glasses is saved: no second popup today', async () => {
     const today = dayRange(new Date()).day;
     await setWaterGoal(db(), 3000);
     await markWaterGoalCelebrated(db(), today);
@@ -420,7 +431,7 @@ describe('"Goal reached" popup', () => {
     expect(claimed).toBe(true);
   });
 
-  it('TC-FR05-14 the goal can\'t be read: "Add another glass?" never asks (even at 4 L)', async () => {
+  it('TC-FR05-14 the goal can\'t be read: "Add another glass?" never asks (even at 16 glasses)', async () => {
     addGlasses(16); // 4 L
     const raw = db() as unknown as { getFirstAsync: (sql: string, ...rest: unknown[]) => Promise<unknown> };
     const real = raw.getFirstAsync.bind(raw);
@@ -429,7 +440,7 @@ describe('"Goal reached" popup', () => {
     await openToday();
     await tapPlus();
     expect(screen.queryByText(/Add another glass\?/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add a glass of water, 4.25 L today' })).toBeTruthy(); // added straight away
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 17 glasses today' })).toBeTruthy(); // added straight away
     raw.getFirstAsync = real;
   });
 
@@ -441,7 +452,7 @@ describe('"Goal reached" popup', () => {
     expect(screen.queryByText(/today$/)).toBeNull();
   });
 
-  it('TC-FR05-13 the user\'s own goal: celebrates at 2.5 L, not at 2 L', async () => {
+  it('TC-FR05-13 the user\'s own goal: celebrates at 10 glasses, not at 8 glasses', async () => {
     await setWaterGoal(db(), 2500);
     addGlasses(7);
     await openToday();
@@ -456,25 +467,27 @@ describe('"Goal reached" popup', () => {
 describe('Daily water goal picker', () => {
   const row = (name: string) => screen.getByRole('button', { name });
 
-  it('TC-FR05-12 tap the water row, pick 2.5 L, SAVE: the row, the bar and the database follow', async () => {
+  it('TC-FR05-12 tap the amount, Change your goal, pick 10 glasses, Save: Today and the database follow', async () => {
     await openToday();
-    await fireEvent.press(row('Drink 2 L water, 0 ml / 2 L'));
+    await openPicker();
     const sheet = within(screen.getByTestId('water-goal-sheet'));
     expect(sheet.getByText('Daily water goal')).toBeTruthy();
     expect(sheet.getByText(WATER_GOAL_SAFETY)).toBeTruthy(); // the safety line
-    expect(sheet.getByRole('radio', { name: '2 L' }).props.accessibilityState).toMatchObject({ checked: true });
-    await fireEvent.press(sheet.getByRole('radio', { name: '2.5 L' }));
+    expect(sheet.getByRole('radio', { name: '8 glasses' }).props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(sheet.getByRole('radio', { name: '10 glasses' }));
     await fireEvent.press(sheet.getByRole('button', { name: 'Save' }));
     await act(async () => {});
     expect(screen.queryByTestId('water-goal-sheet')).toBeNull();
-    expect(row('Drink 2.5 L water, 0 ml / 2.5 L')).toBeTruthy();
+    expect(row("Today's water, 0 of 10 glasses")).toBeTruthy();
     expect((await getWaterGoal(db())).goalMl).toBe(2500);
   });
 
-  it('TC-FR05-12 the water row says plainly that the goal can be set (and only that row)', async () => {
+  it('TC-FR05-12 TalkBack hears what the amount opens, and the sheet makes way for the picker', async () => {
     await openToday();
-    expect(screen.getAllByText('Set your water goal')).toHaveLength(1);
-    expect(row('Drink 2 L water, 0 ml / 2 L').props.accessibilityHint).toBe('Set your water goal');
+    expect(row("Today's water, 0 of 8 glasses").props.accessibilityHint).toBe('Remove water or change your goal');
+    await openPicker();
+    expect(screen.queryByTestId('water-sheet')).toBeNull();
+    expect(screen.getByTestId('water-goal-sheet')).toBeTruthy();
   });
 
   it('TC-FR05-13 after celebrating, a new goal can celebrate again the same day when it\'s reached', async () => {
@@ -482,8 +495,8 @@ describe('Daily water goal picker', () => {
     await openToday();
     await tapPlus(); // 2 L: popup
     await fireEvent.press(screen.getByRole('button', { name: 'Thanks, Gus' }));
-    await fireEvent.press(row('Drink 2 L water, 2 L / 2 L, done'));
-    await fireEvent.press(screen.getByRole('radio', { name: '2.5 L' }));
+    await openPicker();
+    await fireEvent.press(screen.getByRole('radio', { name: '10 glasses' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await act(async () => {});
     await tapPlus(); // 2.25 L
@@ -494,49 +507,49 @@ describe('Daily water goal picker', () => {
 
   it('TC-FR05-12 Cancel changes nothing', async () => {
     await openToday();
-    await fireEvent.press(row('Drink 2 L water, 0 ml / 2 L'));
-    await fireEvent.press(screen.getByRole('radio', { name: '3 L' }));
+    await openPicker();
+    await fireEvent.press(screen.getByRole('radio', { name: '12 glasses' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-    expect(row('Drink 2 L water, 0 ml / 2 L')).toBeTruthy();
+    expect(row("Today's water, 0 of 8 glasses")).toBeTruthy();
     expect((await getWaterGoal(db())).goalMl).toBeNull();
   });
 
   it('TC-FR05-12 the saved goal is there after a restart', async () => {
     await setWaterGoal(db(), 3000);
     await openToday();
-    expect(row('Drink 3 L water, 0 ml / 3 L')).toBeTruthy();
+    expect(row("Today's water, 0 of 12 glasses")).toBeTruthy();
   });
 
   it('TC-FR05-12 a failed save says so and keeps the picker open (nothing changes)', async () => {
     await openToday();
-    await fireEvent.press(row('Drink 2 L water, 0 ml / 2 L'));
+    await openPicker();
     mockState.db!.raw.exec('DROP TABLE user_profile');
-    await fireEvent.press(screen.getByRole('radio', { name: '3 L' }));
+    await fireEvent.press(screen.getByRole('radio', { name: '12 glasses' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await act(async () => {});
     expect(screen.getByText("Couldn't save your goal. Please try again.")).toBeTruthy();
     expect(screen.getByTestId('water-goal-sheet')).toBeTruthy();
-    expect(row('Drink 2 L water, 0 ml / 2 L')).toBeTruthy();
+    expect(row("Today's water, 0 of 8 glasses")).toBeTruthy();
   });
 
-  it('TC-FR05-14 "Add another glass?" follows the goal: with 3 L it asks from 5 L, not 4 L', async () => {
+  it('TC-FR05-14 "Add another glass?" follows the goal: with 12 glasses it asks from 20 glasses, not 16 glasses', async () => {
     await setWaterGoal(db(), 3000);
     addGlasses(16); // 4 L
     await openToday();
     await tapPlus(); // no question at 4 L with a 3 L goal
     expect(screen.queryByText(/Add another glass\?/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add a glass of water, 4.25 L today' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 17 glasses today' })).toBeTruthy();
   });
 
-  it('TC-FR05-14 with a 3 L goal and 5 L logged, + asks first and adds nothing until you say so', async () => {
+  it('TC-FR05-14 with a 12 glasses goal and 20 glasses logged, + asks first and adds nothing until you say so', async () => {
     await setWaterGoal(db(), 3000);
     addGlasses(20); // 5 L
     await openToday();
     await fireEvent.press(waterButton());
-    expect(screen.getByText("You've logged 5 L today. Add another glass?")).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add a glass of water, 5 L today' })).toBeTruthy(); // unchanged
+    expect(screen.getByText("You've logged 20 glasses today. Add another glass?")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 20 glasses today' })).toBeTruthy(); // unchanged
     await fireEvent.press(screen.getByRole('button', { name: 'Add a glass' }));
-    expect(await screen.findByRole('button', { name: 'Add a glass of water, 5.25 L today' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 21 glasses today' })).toBeTruthy();
   });
 
   it('TC-FR05-12 Cancel during a slow save, then reopen: the old save finishing doesn\'t close the new picker', async () => {
@@ -544,7 +557,7 @@ describe('Daily water goal picker', () => {
     const onSave = jest.fn((_ml: number) => new Promise<void>((r) => (finish = r)));
     const onClose = jest.fn();
     const { rerender } = await render(<WaterGoalSheet visible goalMl={2000} onSave={onSave} onClose={onClose} />);
-    await fireEvent.press(screen.getByRole('radio', { name: '3 L' }));
+    await fireEvent.press(screen.getByRole('radio', { name: '12 glasses' }));
     // Start the save without waiting for it (fireEvent would wait, and hold
     // every later update until it ends): call the button's own press handler.
     const saveButton = screen.getByRole('button', { name: 'Save' });
@@ -556,9 +569,9 @@ describe('Daily water goal picker', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     await rerender(<WaterGoalSheet visible={false} goalMl={2000} onSave={onSave} onClose={onClose} />);
     await rerender(<WaterGoalSheet visible goalMl={2000} onSave={onSave} onClose={onClose} />);
-    await fireEvent.press(screen.getByRole('radio', { name: '2.5 L' }));
+    await fireEvent.press(screen.getByRole('radio', { name: '10 glasses' }));
     await act(async () => finish());
     expect(onClose).toHaveBeenCalledTimes(1); // the new picker stays open
-    expect(screen.getByRole('radio', { name: '2.5 L' }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByRole('radio', { name: '10 glasses' }).props.accessibilityState).toMatchObject({ checked: true });
   });
 });

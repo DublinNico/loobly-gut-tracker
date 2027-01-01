@@ -26,7 +26,7 @@ export function SegmentedSwitch<T extends string>({ options, value, onChange }: 
             accessibilityRole="radio"
             accessibilityLabel={label}
             accessibilityState={{ checked: selected }}
-            style={({ pressed }) => [styles.side, (selected || pressed) && styles.active]}>
+            style={({ pressed }) => [styles.side, pressed && styles.pressed, selected && styles.active]}>
             <AppText weight="extraBold" variant="small" color={selected ? 'text' : 'muted'}>
               {label}
             </AppText>
@@ -40,18 +40,18 @@ export function SegmentedSwitch<T extends string>({ options, value, onChange }: 
 const useStyles = makeStyles((colors) => ({
   pill: {
     flexDirection: 'row',
-    padding: spacing.xs,
     borderRadius: radii.pill,
-    borderWidth: edge.card,
-    borderColor: colors.cardEdge,
-    backgroundColor: colors.card,
+    backgroundColor: colors.quiet,
   },
   side: {
     minHeight: touchTarget,
+    borderWidth: edge.chip,
+    borderColor: 'transparent', // always there, so nothing moves when it's picked
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  active: { backgroundColor: colors.selected },
+  pressed: { backgroundColor: colors.track },
+  active: { backgroundColor: colors.selected, borderColor: colors.selectedEdge },
 }));

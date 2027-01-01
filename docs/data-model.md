@@ -47,15 +47,15 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 
 - `reflux_log`: one row per entry; follows the log-table rule. `severity` 0–5 (CHECK): 1–5 is an episode (Mild, Annoying, Uncomfortable, Bad, Severe); **0 = "No heartburn"**, which logs the day as checked (so symptom-free days count in insights) but is never counted as an episode.
 - `reflux_tag`: one row per tag (`reflux_id`, `tag`, primary key on both), like `meal_tag`. Three groups share it: what you felt, when it started, what helped (`REFLUX_TAGS`, `lib/reflux.ts`). No CHECK on `tag`; unknown tags are skipped when read. "No heartburn" never has tags (`insertReflux` / `updateReflux` skip them).
-- Red flags (a GP card, never a diagnosis): `trouble_swallowing` or `vomiting`.
+- Red flags (never a diagnosis): `trouble_swallowing` or `vomiting` shows a GP card, `chest_pain` shows when to call 112 or 999.
 - Food triggers are **not** stored here: they're meal tags (FR-02), and insights link them to heartburn in the 3 hours after a meal (below).
 - Saving, editing (tags replaced), Undo and Delete work like meals: one transaction, soft delete only, time never changes on edit.
 
 ## Water (Stage 7)
 
-- `water_log`: **one row per glass** tapped on the Water tile (250 ml), not a running total; follows the log-table rule. `amount_ml` is stored (CHECK 1–2000) so a custom glass size later needs no migration.
+- `water_log`: **one row per glass** tapped on the Water circle (250 ml), not a running total; follows the log-table rule. `amount_ml` is stored (CHECK 1–2000) so a custom glass size later needs no migration.
 - The day's total is `SUM(amount_ml)` of live rows on the local day (`waterTotalForDay`), 0 if none.
-- No Undo toast: − soft-deletes today's newest live glass and a long press on the tile ("Remove all water today", after a confirm) every live glass of today, any time, each in one transaction. Glasses aren't listed in Today's timeline; the total is shown on the Water tile.
+- No Undo toast: in the sheet under the circle, "Remove a glass" soft-deletes today's newest live glass and "Remove all water today" (after a confirm; also a long press on the circle) every live glass of today, any time, each in one transaction. Glasses aren't listed in Today's timeline; the total is shown under the Water circle.
 - Insights (later): a day counts as "water logged" only if it has at least one live glass; a day with none is unlogged, not "0 ml drunk".
 
 ## Daily mood check-in (Stage 7b)

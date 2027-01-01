@@ -1,11 +1,12 @@
 // =============================================================================
 // app/log-meal.tsx: the Log meal modal (Stage 5 and 5b, FR-02 #6)
 // -----------------------------------------------------------------------------
-// Layout (the same as Log stool):
+// Layout (docs/REDESIGN.md, Log meal):
 //   top     "What did you eat?" + X (close, saves nothing)              <- pinned
+//   coral   a plate and Gus · which meal it was (pick one)              <- scrolls
 //   middle  your favourites · recent meals (Stage 5b, below) ·
-//           meal type (pick one) · description (optional) ·
-//           what was in it (food and drink) · anything else about it  <- scrolls
+//           description (optional) · what was in it (food and drink) ·
+//           anything else about it                                      <- scrolls
 //   footer  Save meal                                                   <- pinned
 //
 // Route params, same as Log stool:
@@ -33,15 +34,20 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Chip } from '@/components/Chip';
+import { ColourTop } from '@/components/ColourTop';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { logContent, LogFooter, LogHeader, Section } from '@/components/LogScreenParts';
+import { LoadError } from '@/components/DayLog';
+import { LogBody, LogFooter, LogHeader, Section, useLogPictureHeight } from '@/components/LogScreenParts';
+import { ASPECT, Mascot } from '@/components/Mascot';
 import { PillButton } from '@/components/PillButton';
 import { MealPickRow } from '@/components/MealPickRow';
+import { MealOption, Plate } from '@/components/MealPictures';
+import { PictureRow } from '@/components/PictureTile';
 import { TimeField } from '@/components/TimeField';
 import {
   favouriteFromMeal,
@@ -78,13 +84,18 @@ import { useEntryTime } from '@/hooks/useEntryTime';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
-import { buttonHeight, edge, fonts, radii, spacing, typeScale } from '@/theme';
+import { fonts, radii, rowHeight, screenEdge, spacing, typeScale } from '@/theme';
 
 /** The two tag headings, in screen order. */
 const TAG_SECTIONS: readonly { group: MealTagGroup; title: string }[] = [
-  { group: 'contents', title: 'What was in it? (food and drink)' },
+  { group: 'contents', title: 'What was in it?' },
   { group: 'about', title: 'Anything else about this meal?' },
 ];
+
+/** Gus's height at most, and what the rest of the screen needs. */
+const PICTURE = { max: 150, rest: 590 };
+/** "Breakfast" under its tile, at the normal font size. */
+const WIDEST_MEAL = 72;
 
 /** A saved meal's choices as a form. */
 const formOf = (m: SavedMeal): MealForm => ({
@@ -97,6 +108,8 @@ export default function LogMealScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const db = useSQLiteContext();
+  const { width } = useWindowDimensions();
+  const pictureHeight = useLogPictureHeight(PICTURE);
   const params = useLocalSearchParams<Record<'undoneId' | 'editId' | 'day' | 'time', string | string[] | undefined>>();
   const undoneId = oneParam(params.undoneId);
   const editId = oneParam(params.editId);
@@ -110,7 +123,7 @@ export default function LogMealScreen() {
   // A greyed Save meal (no contents ticked) scrolls to the food and drink tags (#56).
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const contentsYRef = useRef(0);
-  const typesYRef = useRef(0); // ...and with no meal type, to "Which meal was it?"
+  const bodyYRef = useRef(0); // where the form under the coloured top starts
   const reduceMotion = useReduceMotion(); // Reduce Motion: jump there, don't glide
 
   /** Scroll to y: glides, or jumps straight there with Reduce Motion. */
@@ -119,7 +132,7 @@ export default function LogMealScreen() {
   }
   /** Scroll so the food and drink tags are in view. */
   function scrollToContents() {
-    scrollToY(contentsYRef.current);
+    scrollToY(bodyYRef.current + contentsYRef.current);
   }
 
   /**
@@ -269,11 +282,11 @@ export default function LogMealScreen() {
     if (savingRef.current) return; // double tap, or a Save meal already running
     if (when.missing) {
       when.ask();
-      scrollToY(0);
+      scrollToY(bodyYRef.current);
       return;
     }
     if (!when.stillPast()) {
-      scrollToY(0);
+      scrollToY(bodyYRef.current);
       return;
     }
     savingRef.current = true;
@@ -350,7 +363,7 @@ export default function LogMealScreen() {
   async function save() {
     if (savingRef.current) return;
     if (!when.stillPast()) {
-      scrollToY(0);
+      scrollToY(bodyYRef.current);
       return;
     }
     savingRef.current = true;
@@ -397,152 +410,147 @@ export default function LogMealScreen() {
   const hasPicks = !editId && (favList.length > 0 || recentList.length > 0);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
       {/* iOS: lift the content above the keyboard. Android resizes the window itself. */}
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <LogHeader title={editId ? 'Change this meal' : 'What did you eat?'} onClose={() => router.back()} />
+        <LogHeader color="topMeal" title={editId ? 'Change this meal' : 'What did you eat?'} onClose={() => router.back()} />
 
-        <ScrollView ref={scrollRef} contentContainerStyle={logContent} keyboardShouldPersistTaps="handled">
-          {editId && edit.status === 'loading' ? <AppText color="muted">Loading this meal…</AppText> : null}
-          {editId && edit.status === 'missing' ? (
-            <AppText color="brickText">This meal was deleted, so it can&apos;t be changed.</AppText>
-          ) : null}
-          {editId && edit.status === 'failed' ? (
-            <View style={styles.group}>
-              <AppText color="brickText">Couldn&apos;t load this meal.</AppText>
-              <PillButton label="Try again" variant="second" onPress={retryEdit} />
-            </View>
-          ) : null}
-          {prefillFailed ? (
-            <View style={styles.group}>
-              <AppText color="brickText">Couldn&apos;t bring back your last choices.</AppText>
-              <PillButton label="Try again" variant="second" onPress={retryPrefill} />
-            </View>
-          ) : null}
-
-          <TimeField when={when} />
-
-          {/* Past meals first: the quickest way to log (new logs only). */}
-          {!editId && favList.length > 0 ? (
-            <Section title="Your favourites">
-              {favList.map((f) => (
-                <MealPickRow
-                  key={f.id}
-                  meal={f}
-                  disabled={saving}
-                  onLog={() =>
-                    hasContentTag(f.tags)
-                      ? logPick(() => logFavourite(db, f.id, when.moment()), 'That favourite was removed, so nothing was saved.')
-                      : fillFromPick(f)
-                  }
-                  secondary={{
-                    label: 'Remove',
-                    // The type is in the label: two favourites can share a name.
-                    accessibilityLabel: `Remove ${f.name}, ${MEAL_TYPE_LABEL[f.mealType]}, from favourites`,
-                    onPress: () => setPendingRemove(f),
-                  }}
-                />
-              ))}
-            </Section>
-          ) : null}
-          {!editId && recentList.length > 0 ? (
-            <Section title="Recent meals">
-              {recentList.map((m) => (
-                <MealPickRow
-                  key={m.id}
-                  meal={m}
-                  disabled={saving}
-                  onLog={() =>
-                    hasContentTag(m.tags)
-                      ? logPick(() => logMealAgain(db, m.id, when.moment()), 'That meal was deleted, so nothing was saved.')
-                      : fillFromPick(m)
-                  }
-                  secondary={{
-                    label: 'Save as favourite',
-                    accessibilityLabel: `Save ${m.name}, ${MEAL_TYPE_LABEL[m.mealType]}, as a favourite`,
-                    onPress: () => saveRecentAsFavourite(m),
-                  }}
-                />
-              ))}
-            </Section>
-          ) : null}
-          {!editId && favs.status === 'failed' ? (
-            <View style={styles.group}>
-              <AppText color="brickText">Couldn&apos;t load your past meals.</AppText>
-              <PillButton label="Try again" variant="second" onPress={() => reloadFavourites({ showLoading: true })} />
-            </View>
-          ) : null}
-          {hasPicks && showForm ? (
-            <AppText weight="extraBold" variant="heading" accessibilityRole="header">
-              Log a new meal
-            </AppText>
-          ) : null}
-
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled">
+          {/* Group 1: which meal it was, pick one. */}
           {showForm ? (
-            <>
-              {/* Group 1: meal type, pick one. Labelled, so it's clearly a step. */}
-              <Section title="Which meal was it?" onLayout={(e) => (typesYRef.current = e.nativeEvent.layout.y)}>
-                <View accessibilityRole="radiogroup" style={styles.chips}>
-                  {MEAL_TYPES.map((t) => (
-                    <Chip
+            <ColourTop color="topMeal">
+              <View style={styles.pictures} aria-hidden>
+                <Plate width={Math.min(pictureHeight * 1.4, (width - 2 * screenEdge) * 0.54)} />
+                <Mascot mood="happy" size={pictureHeight / ASPECT} />
+              </View>
+              <PictureRow label="Which meal was it?" count={MEAL_TYPES.length} wordWidth={WIDEST_MEAL}>
+                {(tile) =>
+                  MEAL_TYPES.map((t) => (
+                    <MealOption
                       key={t.key}
-                      label={t.label}
-                      role="radio"
+                      type={t.key}
+                      width={tile}
                       selected={form.mealType === t.key}
-                      onToggle={() => changeForm((f) => ({ ...f, mealType: t.key }))}
+                      onSelect={(mealType) => changeForm((f) => ({ ...f, mealType }))}
                     />
-                  ))}
-                </View>
-              </Section>
-
-              {/* Group 2: an optional short description. */}
-              <TextInput
-                value={form.description}
-                onChangeText={(text) => changeForm((f) => ({ ...f, description: text }))}
-                placeholder="Describe it (optional)"
-                placeholderTextColor={colors.muted}
-                maxLength={MAX_DESCRIPTION}
-                accessibilityLabel="Describe it (optional)"
-                style={styles.input}
-              />
-
-              {/* Save as a favourite: needs a description, which becomes its name. */}
-              {!editId ? (
-                hasDescription ? (
-                  <View style={styles.chips}>
-                    <Chip
-                      label="Save as a favourite too"
-                      selected={saveAsFavourite}
-                      onToggle={setSaveAsFavourite}
-                    />
-                  </View>
-                ) : (
-                  <AppText color="muted">Add a description to save this meal as a favourite.</AppText>
-                )
-              ) : null}
-
-              {/* Groups 3 and 4: tags, tick any. Food and drink first, then facts
-                  about the meal itself (they're reflux triggers, not ingredients). */}
-              {TAG_SECTIONS.map((section) => (
-                <Section
-                  key={section.group}
-                  title={section.title}
-                  // Where the food and drink tags start: a greyed Save meal scrolls here (#56).
-                  onLayout={section.group === 'contents' ? (e) => (contentsYRef.current = e.nativeEvent.layout.y) : undefined}>
-                  <View style={styles.chips}>
-                    {tagsInGroup(section.group).map((t) => (
-                      <Chip
-                        key={t.key}
-                        label={t.label}
-                        selected={form.tags.has(t.key)}
-                        onToggle={(on) => changeForm((f) => toggleTag(f, t.key, on))}
-                      />
-                    ))}
-                  </View>
-                </Section>
-              ))}
-            </>
+                  ))
+                }
+              </PictureRow>
+            </ColourTop>
           ) : null}
+
+          <LogBody onLayout={(e) => (bodyYRef.current = e.nativeEvent.layout.y)}>
+            {editId && edit.status === 'loading' ? <AppText color="muted">Loading this meal…</AppText> : null}
+            {editId && edit.status === 'missing' ? (
+              <AppText color="brickText">This meal was deleted, so it can&apos;t be changed.</AppText>
+            ) : null}
+            {editId && edit.status === 'failed' ? <LoadError text="Couldn't load this meal." onRetry={retryEdit} /> : null}
+            {prefillFailed ? <LoadError text="Couldn't bring back your last choices." onRetry={retryPrefill} /> : null}
+
+            <TimeField when={when} />
+
+            {/* Past meals first: the quickest way to log (new logs only). */}
+            {!editId && favList.length > 0 ? (
+              <Section title="Your favourites">
+                {favList.map((f) => (
+                  <MealPickRow
+                    key={f.id}
+                    meal={f}
+                    disabled={saving}
+                    onLog={() =>
+                      hasContentTag(f.tags)
+                        ? logPick(() => logFavourite(db, f.id, when.moment()), 'That favourite was removed, so nothing was saved.')
+                        : fillFromPick(f)
+                    }
+                    secondary={{
+                      label: 'Remove',
+                      // The type is in the label: two favourites can share a name.
+                      accessibilityLabel: `Remove ${f.name}, ${MEAL_TYPE_LABEL[f.mealType]}, from favourites`,
+                      onPress: () => setPendingRemove(f),
+                    }}
+                  />
+                ))}
+              </Section>
+            ) : null}
+            {!editId && recentList.length > 0 ? (
+              <Section title="Recent meals">
+                {recentList.map((m) => (
+                  <MealPickRow
+                    key={m.id}
+                    meal={m}
+                    disabled={saving}
+                    onLog={() =>
+                      hasContentTag(m.tags)
+                        ? logPick(() => logMealAgain(db, m.id, when.moment()), 'That meal was deleted, so nothing was saved.')
+                        : fillFromPick(m)
+                    }
+                    secondary={{
+                      label: 'Save as favourite',
+                      accessibilityLabel: `Save ${m.name}, ${MEAL_TYPE_LABEL[m.mealType]}, as a favourite`,
+                      onPress: () => saveRecentAsFavourite(m),
+                    }}
+                  />
+                ))}
+              </Section>
+            ) : null}
+            {!editId && favs.status === 'failed' ? <LoadError text="Couldn't load your past meals." onRetry={() => reloadFavourites({ showLoading: true })} /> : null}
+            {hasPicks && showForm ? (
+              <AppText weight="black" variant="heading" accessibilityRole="header">
+                Log a new meal
+              </AppText>
+            ) : null}
+
+            {showForm ? (
+              <>
+                {/* An optional short description. */}
+                <TextInput
+                  value={form.description}
+                  onChangeText={(text) => changeForm((f) => ({ ...f, description: text }))}
+                  placeholder="Describe it (optional)"
+                  placeholderTextColor={colors.muted}
+                  maxLength={MAX_DESCRIPTION}
+                  accessibilityLabel="Describe it (optional)"
+                  style={styles.input}
+                />
+
+                {/* Save as a favourite: needs a description, which becomes its name. */}
+                {!editId ? (
+                  hasDescription ? (
+                    <View style={styles.chips}>
+                      <Chip
+                        label="Save as a favourite too"
+                        selected={saveAsFavourite}
+                        onToggle={setSaveAsFavourite}
+                      />
+                    </View>
+                  ) : (
+                    <AppText color="muted">Add a description to save this meal as a favourite.</AppText>
+                  )
+                ) : null}
+
+                {/* Groups 2 and 3: tags, tick any. Food and drink first, then facts
+                    about the meal itself (they're reflux triggers, not ingredients). */}
+                {TAG_SECTIONS.map((section) => (
+                  <Section
+                    key={section.group}
+                    title={section.title}
+                    // Where the food and drink tags start: a greyed Save meal scrolls here (#56).
+                    onLayout={section.group === 'contents' ? (e) => (contentsYRef.current = e.nativeEvent.layout.y) : undefined}>
+                    <View style={styles.chips}>
+                      {tagsInGroup(section.group).map((t) => (
+                        <Chip
+                          key={t.key}
+                          label={t.label}
+                          selected={form.tags.has(t.key)}
+                          onToggle={(on) => changeForm((f) => toggleTag(f, t.key, on))}
+                        />
+                      ))}
+                    </View>
+                  </Section>
+                ))}
+              </>
+            ) : null}
+          </LogBody>
         </ScrollView>
 
         {/* Pinned footer: outside the ScrollView, so always on screen. */}
@@ -556,10 +564,10 @@ export default function LogMealScreen() {
             // to what's missing, so it always shows a result (CLAUDE.md Motion).
             onPressDisabled={
               when.missing && !saving
-                ? () => scrollToY(0)
+                ? () => scrollToY(bodyYRef.current)
                 : saveBlock !== null && showForm && !saving && !editBlocked
                   ? saveBlock === 'type'
-                    ? () => scrollToY(typesYRef.current)
+                    ? () => scrollToY(0)
                     : scrollToContents
                   : undefined
             }
@@ -601,14 +609,12 @@ export default function LogMealScreen() {
 const useStyles = makeStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.page },
   flex: { flex: 1 },
-  group: { gap: spacing.sm },
+  pictures: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: spacing.lg, paddingHorizontal: screenEdge },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   input: {
-    minHeight: buttonHeight,
-    borderWidth: edge.card,
-    borderColor: colors.cardEdge,
-    borderRadius: radii.row,
-    backgroundColor: colors.card,
+    minHeight: rowHeight,
+    borderRadius: radii.field,
+    backgroundColor: colors.quiet,
     paddingHorizontal: spacing.md,
     fontFamily: fonts.bold,
     ...typeScale.body,

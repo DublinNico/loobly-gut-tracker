@@ -31,7 +31,7 @@ const openApp = async () => {
   });
 };
 const tab = (name: string) => screen.getByRole('tab', { name });
-const box = (name: string) => StyleSheet.flatten(tab(name).props.style);
+const wordColour = (name: string) => StyleSheet.flatten(screen.getByText(name).props.style).color;
 
 /** Runs `test` with this phone font size, then puts the window back. */
 async function withFontScale(fontScale: number, test: () => Promise<void>) {
@@ -63,32 +63,29 @@ describe('The bottom menu', () => {
     });
   });
 
-  it.each(['Today', 'History', 'Medicines', 'Insights'])('TC-EN03-06 tapping %s opens it, and only that tab is tinted', async (name) => {
+  it.each(['Today', 'History', 'Medicines', 'Insights'])('TC-EN03-06 tapping %s opens it, and only that tab has the open colour', async (name) => {
     await openApp();
     await fireEvent.press(tab(name));
     expect(await screen.findByText(`${name} screen`)).toBeTruthy();
     expect(tab(name)).toBeSelected();
-    expect(box(name).backgroundColor).toBe(palettes.light.selected);
+    expect(wordColour(name)).toBe(palettes.light.tabOpen);
     for (const other of ['Today', 'History', 'Medicines', 'Insights'].filter((t) => t !== name)) {
       expect(tab(other)).not.toBeSelected();
-      expect(box(other).backgroundColor).toBeUndefined();
+      expect(wordColour(other)).toBe(palettes.light.tab);
     }
   });
 
   // BVA: no phone buttons (0), a gesture line (24) and a three-button bar (48).
-  it.each([
-    [0, 18],
-    [24, 32],
-    [48, 56],
-  ])('TC-EN03-07 with %s dp of phone buttons the bar floats %s above the bottom, 76 high', async (inset, above) => {
+  it.each([0, 24, 48])('TC-EN03-07 with %s dp of phone buttons the flat bar keeps that room free under the tabs', async (inset) => {
     mockBottomInset = inset;
     await withFontScale(1, async () => {
       await openApp();
-      // The nearest box around the tabs that floats: the bar itself.
       let node = tab('Today').parent;
-      while (node && StyleSheet.flatten(node.props.style)?.bottom !== above) node = node.parent;
-      if (!node) throw new Error(`No box floating ${above} above the bottom.`);
-      expect(StyleSheet.flatten(node.props.style)).toMatchObject({ position: 'absolute', height: 76, marginHorizontal: 16 });
+      while (node && StyleSheet.flatten(node.props.style)?.height !== 72 + inset) node = node.parent;
+      if (!node) throw new Error(`No bar ${72 + inset} high.`);
+      const bar = StyleSheet.flatten(node.props.style);
+      expect(bar).toMatchObject({ paddingBottom: 8 + inset });
+      expect(bar.position).not.toBe('absolute'); // it takes its own room: nothing ends up behind it
     });
   });
 });

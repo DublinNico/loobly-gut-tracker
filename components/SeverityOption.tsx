@@ -1,64 +1,51 @@
 // =============================================================================
-// components/SeverityOption.tsx: one of the five "How bad?" buttons on Log
-// heartburn (Stage 6, FR-03)
+// components/SeverityOption.tsx: the flames on Log heartburn (Stage 6, FR-03)
 // -----------------------------------------------------------------------------
-// A flame and the number. Flames up to the picked one are orange (the
-// heartburn colour); the rest are pale, so the row reads like a scale.
-// Selected = mint tint and outline. The five act as ONE radio group, and
-// TalkBack reads "3, Uncomfortable, radio button, selected".
+//   Flame           the drawing, at any size (also in a day's log)
+//   SeverityOption  one of the five "How bad?" tiles; the flame grows with it
+// TalkBack reads "3, Uncomfortable, radio button, checked".
 // =============================================================================
-
-import { Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { AppText } from '@/components/AppText';
-import { choiceStyle } from '@/components/choiceStyle';
-import { useTheme } from '@/hooks/useTheme';
+import { PictureTile } from '@/components/PictureTile';
 import { SEVERITY_LABEL, type EpisodeSeverity } from '@/lib/reflux';
-import { radii, spacing, touchTarget } from '@/theme';
+import { fixedColors } from '@/theme';
 
-type SeverityOptionProps = {
-  severity: EpisodeSeverity;
-  /** Is this the picked severity? */
-  selected: boolean;
-  /** True if this flame is at or below the picked severity, so it is lit. */
-  lit: boolean;
-  onSelect: (severity: EpisodeSeverity) => void;
-};
+const FLAME = 'M12.5 .2C13 6 21 9 21 15A9 9 0 0 1 3 15C3 11.5 5 9 7 7C7 9.5 8 11.2 9.7 11.5C11 8.5 9.8 4.5 12.5 .2Z';
+/** width / height of the flame. */
+const ASPECT = 18 / 24;
 
-export function SeverityOption({ severity, selected, lit, onSelect }: SeverityOptionProps) {
-  const { colors } = useTheme();
+/** `size` is its height. Decorative: the same in both modes. */
+export function Flame({ size }: { size: number }) {
   return (
-    <Pressable
-      onPress={() => onSelect(severity)}
-      accessibilityRole="radio"
-      accessibilityLabel={`${severity}, ${SEVERITY_LABEL[severity]}`}
-      accessibilityState={{ checked: selected }}
-      style={[styles.option, choiceStyle(colors, selected)]}>
-      <Flame color={lit ? colors.heartburnIcon : colors.track} />
-      <AppText weight="black">
-        {severity}
-      </AppText>
-    </Pressable>
-  );
-}
-
-/** A simple flame, readable at 24px (CLAUDE.md). Decorative. */
-export function Flame({ color, size = 24 }: { color: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <Path d="M12 2c1 4 6 6.5 6 12a6 6 0 0 1-12 0c0-3 1.6-5 3-6 .2 2 1 3 2 3.5C11 8.5 10.6 5 12 2z" fill={color} />
+    <Svg width={size * ASPECT} height={size} viewBox="3 0 18 24" aria-hidden testID="flame">
+      <Path d={FLAME} fill={fixedColors.flame} />
+      <Path d={FLAME} fill={fixedColors.flameCore} transform="translate(6.4 11.6) scale(0.47)" />
     </Svg>
   );
 }
 
-const styles = StyleSheet.create({
-  option: {
-    flex: 1,
-    minHeight: touchTarget + spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderRadius: radii.chip,
-  },
-});
+/** The flame on each tile, in dp: bigger = worse. */
+const TILE_FLAME: Record<EpisodeSeverity, number> = { 1: 17, 2: 24, 3: 30, 4: 36, 5: 42 };
+const HEIGHT = 62;
+
+type SeverityOptionProps = {
+  severity: EpisodeSeverity;
+  width: number;
+  selected: boolean;
+  onSelect: (severity: EpisodeSeverity) => void;
+};
+
+export function SeverityOption({ severity, width, selected, onSelect }: SeverityOptionProps) {
+  return (
+    <PictureTile
+      width={width}
+      height={HEIGHT}
+      caption={String(severity)}
+      accessibilityLabel={`${severity}, ${SEVERITY_LABEL[severity]}`}
+      selected={selected}
+      onSelect={() => onSelect(severity)}>
+      <Flame size={TILE_FLAME[severity]} />
+    </PictureTile>
+  );
+}

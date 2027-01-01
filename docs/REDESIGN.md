@@ -1,103 +1,120 @@
-# Loobly redesign: "Gold"
+# Loobly redesign v2: "Big Gus"
 
-Restyle the whole app to this spec, in light and dark. It replaces the "Bean pantry" look.
-The mockup images show Today, Log stool, Saved and Insights. Every other screen follows the same rules.
+Replaces the "Gold" look. The problem with Gold: pale boxes everywhere and a tiny Gus.
+This version: one strong colour per screen, big pictures, few boxes, and Gus as the star.
+
+Each screen has a light and a dark image in `assets/redesign-v2/` (`today.png`, `today-dark.png`, and so on), drawn at 412x892.
+The images show the look. This file decides where they disagree, and the code decides what the app does.
 
 ## What must not change
 
-- Features, data, database, navigation, button actions, undo, reminders, safety cards and their wording.
-- Anything a screen has that the mockup doesn't show: keep it and restyle it. The mockups are not a list of what to delete.
-- The real numbers and the real Gus. Both are placeholders in the mockups.
-- Nunito only, touch targets of at least 44px, text contrast of at least 4.5:1, pinned action buttons, Motion and Reduce Motion rules.
+- Data, database, queries, navigation, undo, edit, drafts, validation, error messages, safety wording.
+- Anything a screen has now that its image doesn't show. Keep it and restyle it: time field, favourites and recent meals, description, GP cards, badges, load errors, Discard dialogs, water goal picker, goal celebration, light/dark switch, cigarette/vape/drink placeholders, "Back to today", the Week/Month switch.
+- The real Gus, his moods and animations. Numbers and entries in the images are samples. Never show a made-up number in the app.
+- Nunito, 44px touch targets, 4.5:1 text contrast, font scaling, Reduce Motion, TalkBack labels, the 360x780 layout.
 
 ## Colours
 
-Same token names in both modes. No hard-coded colours in screens or components.
+All in `theme.ts`, same names in both modes.
 
 | Token | Light | Dark |
 |---|---|---|
-| page | #FAF9F5 | #0C0B06 |
-| card | #FFFFFF | #1D1B14 |
-| card outline (1px) | #ECE9DD | none |
-| text | #0C0B06 | #FFFFFF |
-| muted text | #5F5C4F | #B8B4A5 |
-| track (empty part of a chart) | #E9E6DA | #322F24 |
-| main button | #AE9B56 | #AE9B56 |
-| text on main button | #0C0B06 | #0C0B06 |
-| second button | #EAE6D8 | #322F24 |
-| small round + button | #F4F1E7 | #322F24 |
-| selected tint | #E0F1EE | #1F3F3A |
-| selected outline (2px) | #4C8F84 | #9FD1C9 |
-| gold icon | #7A6828 | #AE9B56 |
-| blue icon | #3F638C | #7E9DC1 |
-| stool picture box | #F4F1E7 (white when selected) | #FAF9F5 |
+| page | #FFFFFF | #0C1A14 |
+| text | #12372A | #FFFFFF |
+| muted text | #4A6359 | #B5C7BE |
+| main button / its text | #12372A / #FFFFFF | #FFD23F / #12372A |
+| selected outline | #12372A | #FFD23F |
+| selected chip fill | #E3F4B8 | #2F4A16 |
+| chip outline | #C9D6D0 | #48635A |
+| quiet fill (text field, unpicked stress level, day with no stool) | #EEF3F0 | #1C3128 |
+| empty ring or day | #E4EBE7 | #2B4036 |
+| soft green (healthy band, History panel, round - and + buttons) | #E3F4B8 | #274A23 |
+| tab bar | #FFFFFF | #14261E |
+| tab, not open | #5A7268 | #B5C7BE |
+| tab, open | #12372A | #FFD23F |
 
-Same in both modes. Text on the three main colours is #0C0B06.
+**Top colour of each screen.** Text on it is #12372A in light and white in dark.
 
-| Meaning | Colour | Label background | Label text |
-|---|---|---|---|
-| Healthy, mood | mint #9FD1C9 | #E0F1EE | #23574E |
-| Constipated, food, streak | gold #AE9B56 | #F1EBD3 | #5E4F18 |
-| Loose, soft, water, sleep | blue #7E9DC1 | #E3EBF4 | #2F4E73 |
+| Screen | Light | Dark |
+|---|---|---|
+| Today | yellow #FFD23F | night blue #244A8F, with moon and a few still stars |
+| Log stool | lime #C3E66B | #1F5A33 |
+| Saved | sky #6CC4FA | #1D4E7A |
+| Log meal, and the pattern panel on Insights | coral #FF9C80 | #8A3A2A |
+| Heartburn | yellow #FFD23F | #244A8F |
+| Check-in | light sky #8FD3FF | #1D4E7A |
+| Medicines | mint #7FDCC4 | #14604F |
+| History, Insights | page colour | page colour |
 
-- On a selected row, the healthy label's background is white so it still shows.
-- Brick stays for warnings only (blood, GP card, over a limit). Propose dark versions for approval.
-- XP and the Medicines tab lose berry: XP is a plain card pill, and Medicines uses the same tab style as the rest.
+**Meanings**, same in both modes, always with #12372A on them and never as the only sign:
+healthy #7FC241 (calendar days #A9DB62), hard #FF8B6B (calendar days #FF9C80), loose or soft #6CC4FA (calendar days #8FD3FF).
+**Log kinds:** meals #FFB59E, water #8FD3FF, heartburn and streak #FFD23F, mood #C3E66B.
+**Stool drawings:** #8A5A3C in light, #B07B50 in dark.
+**Brick** stays for warnings only. It must still stand out on the coral, yellow and dark tops; check its contrast there.
 
-## Type (Nunito)
+## Shape and type
 
-- Screen title 38 / 900. Log screen question 27 / 900. Saved headline 36 / 900.
-- Big number 28-50 / 900, with its unit beside it at 14-20 / 700 in muted text.
-- Card heading 15-18 / 800. Body 14-15 / 700. Labels 12 / 800. Nothing below 12.
-
-## Shape and spacing
-
-- Screen side padding 20. Gap between cards 12-14.
-- Radius: large cards 28-30, list rows 22, chips 14, stool picture box 12. Keep `innerRadius()` for nested corners.
-- Main and second buttons: flat pills, 60 high, fully rounded, 17-18 / 800, sentence case ("Save", not "SAVE").
-- Remove the 5px bottom edge and the 3px press shift. Pressed = slightly darker, within 100ms.
-- No shadows, gradients or glows.
-
-## Shared components
-
-- **Main button:** one per screen, and the only solid one.
-- **Chip:** 44 high, card background, radius 14. Selected = tint plus 2px outline, never a solid fill.
-- **Selectable row:** 70 high, radius 22, same selected style as a chip.
-- **Tab bar:** floating card pill, 16 from the sides and 18 from the bottom, radius 36, padding 10. Active tab = selected tint, radius 26. Scrolling content must not end up hidden behind it.
-- **Week/Month switch:** card pill, active side = selected tint.
-- **Gus message:** Gus on the left, a card bubble on the right. Full, friendly sentences.
+- Few cards. Use colour areas, space and bold headings to group things. No outlines round content, no shadows, gradients or glows.
+- Coloured top: straight to the screen edges and behind the status bar. On log screens and Medicines its bottom corners have radius 44. On Today and Saved it ends in a wide curve (a hill) that Gus stands behind.
+- Main button: full-width pill, 64 high, label 20/900. One per screen.
+- Second action: an underlined 17/900 text link under the main button, with at least a 44px touch area.
+- Chips: 44 high, radius 14, 2px outline. Picked = selected fill and selected outline.
+- Picture choices (stool type, meal, flame, face): radius 14-16 tiles on the coloured top, white at 45% in light and 16% in dark. Picked = page colour with a 3px selected outline.
+- Type sizes: 50 Saved headline, 43 Insights and History title, 38 picked choice and the Medicines heading, 31 Today sentence, 27 question, 20 section heading and button, 17 links, 15-16 body, 14 small, 12 tabs. Weight 900 for headings and numbers, 800 for labels, 700 for body.
 
 ## Screens
 
-**Today**, top to bottom:
-1. Title, with streak and XP as small card pills on the right, then a light/dark switch (sun or moon on the knob).
-2. Gus and his message.
-3. "Log stool" main button. It scrolls with the page.
-4. Daily goals card: "3 of 4" on the left with a key under it (water without its amount: the Water tile shows that), ring chart on the right (stool brown, meals gold, water blue, mood mint, not done = track).
-5. Two-by-two tiles: Meals, Water, Heartburn, Mood. Each has an icon in its own colour (meals gold, water blue, heartburn orange #C2570C or #E8935A in dark, mood mint; stool is brown #8B5A3C or #B87850 in dark), name, round + button, big value and unit. Same actions as the current buttons.
-6. Cigarette, vape and drink quick-log buttons, where the user has them on: one compact row of second-style pills showing today's count.
-7. Today's timeline, as rows.
+**Today**
+1. Streak and XP as pills at the top, with the light/dark switch between or beside them. They stay on one line, as now.
+2. One full sentence from Gus as the heading. It names what is left of the four goals: stool, meals, water, mood. Write it as a pure, tested function. Keep a safe sentence for when something failed to load, nothing is logged, or every goal is done.
+3. Gus waving, about 270 wide, behind the hill. Smaller on short phones so Log stool still shows without scrolling.
+4. "Log stool".
+5. Four round buttons: Meals, Water, Heartburn, Mood. 80px circle, coloured middle, 4px progress ring (thinner after the phone test), name and value under it. Heartburn has no goal, so its ring stays empty. Tapping does what the tile does now. Water keeps + (tap), remove one, remove all and the goal picker; tell me in the briefing how each will be reached, and keep every one usable with TalkBack.
+6. Cigarette, Vape, Drink, as now.
+7. Today's log as plain rows: picture, name, time. Edit and Delete must stay reachable.
 
-**Log stool:** question and round close button, seven rows (picture, name, zone label), "Anything else?" chips in three columns, then pinned "Nothing passed" (second) and "Save" (main) side by side.
+This replaces the Daily goals card and the four tiles.
 
-**Saved:** Gus cheering on a blue circle with gold and mint confetti, headline, one sentence about what was logged, streak and XP cards, "Continue", then the Undo line.
+**Log stool:** the picked type large, its name, one sentence about its range, then all seven types in one row with their numbers. Before anything is picked, show a friendly prompt instead of a picture, with nothing selected. Each of the seven needs a full TalkBack label (number, name, range). Then the time field, the "Anything else?" chips, "Save", and a link for nothing passed. On narrow phones each choice must still be at least 44 wide, so let the row scroll sideways if it has to.
 
-**Insights:** title with Week/Month, "Healthy days 5 of 7" with a colour key, bar chart coloured by zone with the Bristol type on each bar (T4), two small stat cards (heartburn days, average sleep), mood faces for the week, and a tinted "Gus spotted a pattern" card. Keep every other card already there.
+**Saved:** Gus cheering at about 340 wide over the hill, headline, sentence, "N days in a row" with seven day circles for this week (filled only for days with a log), XP pill, any new badge, "Continue", Undo link. A red-flag entry keeps today's behaviour: GP card, no cheering, no confetti.
 
-**Log meal, heartburn, check-in, drink:** same layout as Log stool: question, rows or chips, pinned buttons. The 112/999 line stays visible on heartburn.
+**Log meal:** plate drawing and Gus, four meal tiles with pictures, then everything the form has now.
 
-**Medicines, reminders, settings, onboarding:** cards and rows as above, one main button per screen.
+**Heartburn:** large flame that grows with severity, the severity word, five flame tiles, then the form. Ticking "Chest pain" (and only then) shows the 112/999 card under the chips and scrolls to it. "No heartburn" becomes the link. Keep its current wording if tests or docs rely on it.
 
-**Settings** (nothing opens it yet; the switch on Today picks light or dark): add Appearance with Light, Dark and Match my phone (default). Save the choice and apply it straight away.
+**Check-in:** Gus with a face that matches the picked mood (reuse his moods, and add only the faces that are missing), the mood word, five face tiles, then stress, sleep and movement. Levels up to the picked stress number are filled yellow.
 
-The splash screen and the intro are blue #7E9DC1 with near-black words. Leave the app icon and website as they are for now.
+**History:** month name as the title. Each day is a circle coloured by that day's stools: healthy, hard, loose, or quiet if none. If a day has more than one kind, tell me in the briefing what you suggest. Say the result in the TalkBack label too, and keep a small mark for days that only have other logs. Keep the Week view. Below, a soft green panel with the picked day's entries and "Add to this day".
+
+**Insights:** the charts aren't built yet. Restyle only what exists now (the message and the badges). The image is the target for the Insights stage. Don't build the charts now and don't show sample numbers.
+
+**Medicines:** not built yet. Keep the placeholder, in the new colours. The image is the target for that stage.
+
+**Settings, sheets, pop-ups, dev gallery:** same colours, buttons and chips, no coloured top needed.
+
+**Launch screen and intro:** yellow #FFD23F in both modes with #12372A words, so the app opens straight into Today's colour. Gus has no outline.
+
+**App icon and website:** leave as they are.
 
 ## Order of work
 
-1. Update `CLAUDE.md` (and `.coderabbit.yaml` if it repeats the rules) so they match this file. Remove: olive as the primary colour, 5px bottom borders, radius 14-18, the fixed #FAFAF7 page background, berry for Medicines, capitals on buttons.
-2. `theme.ts` with both colour sets, and the way screens read the current mode.
-3. Shared components.
-4. Today, Log stool, Saved, Insights.
-5. All remaining screens that exist. Don't build screens that aren't built yet.
-6. Appearance setting.
-7. Checks: search for leftover hard-coded colours, run the tests, check contrast in both modes, and check layouts at 412x892 and 360x780.
+1. `docs/REDESIGN.md` replaced by this file; `CLAUDE.md` and `.coderabbit.yaml` updated to match.
+2. `theme.ts` and the contrast tests.
+3. Shared parts: button, link, chip, picture tile, coloured top, hill, progress circle, tab bar.
+4. Today. 5. Log stool and Saved. 6. Meal, heartburn, check-in. 7. History. 8. Insights, Medicines, settings, sheets, launch and intro.
+9. Remove parts nothing uses any more. Search for leftover hard-coded colours. Run lint, type-check and all tests. Check both modes at 412x892 and 360x780, and with large text.
+
+## Decisions made while building it (2027-01-01)
+
+- **Water on Today:** tap the circle = one glass. Tap the amount under it = a small sheet: "Remove a glass", "Remove all water today" (asks first), "Change your goal". A long press on the circle also removes all. TalkBack has each one as an action on the circle too.
+- **A History day with more than one kind of stool:** the circle has one upright stripe per kind, in the order hard, healthy, loose. Never an average. Hard days also have a small line under the number and loose days a small wave, so colour is never the only sign. "Nothing passed" on its own stays quiet, with the small dot for other logs.
+- **One new query** (`dayStools`, read-only): the calendar needs each day's stool types. No other query changed.
+- **Log rows:** the whole row is a button that opens its Edit and Delete links. Symptoms, tags and the warning triangle show without opening it. Newest first, as before.
+- **Brick never goes on a coloured top** (only 2.8 to 4.0 to 1 there). Errors, GP cards and the 112/999 line sit on the page colour. Text on a coloured top is always the full text colour, never muted.
+- **Small stool drawings on the dark tiles** use a lighter brown (`stoolOnTile`): the normal one is only 1.5 to 1 there.
+- **The bottom menu** is a flat bar on the bottom edge, no longer floating.
+- **Very large font:** the biggest sizes step down the type scale, so a long word like "Uncomfortable" never breaks in the middle. Text never ends up smaller than at the normal setting.
+- **Link words** stay "Nothing passed" and "No heartburn".
+
+**Changed after the phone test (2027-01-01):** water counts glasses ("5 of 8"), not litres; the circles' rings are 4px; the words under the circles step down a size, then the circles go two a line, so "Heartburn" never breaks; a month name never breaks; calendar days are 40px at most, so two never touch; the chest-pain line shows only after ticking a new "Chest pain" option on the heartburn screen.

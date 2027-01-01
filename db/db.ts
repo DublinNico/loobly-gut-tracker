@@ -51,6 +51,8 @@ import type { NewMeal } from '@/lib/meal';
 import type { NewReflux } from '@/lib/reflux';
 import type { NewStool } from '@/lib/stool';
 import { LOG_KINDS, type DayMarks, type LogKind } from '@/lib/calendar';
+import type { BristolType } from '@/lib/stool';
+import { stoolDaysOf, type StoolDays } from '@/lib/stoolDays';
 import { dayRange, dayRangeFor, type DayRange } from '@/lib/today';
 import { DEFAULT_WATER_GOAL_ML, GLASS_ML } from '@/lib/water';
 import type { LogCounts } from '@/lib/xp';
@@ -622,7 +624,7 @@ export async function listDayEntries(db: SQLiteDatabase, range: DayRange): Promi
 
 /**
  * Which kinds of live log each local day has, from `first` to `last` (both
- * included), for History's dots. Days with nothing aren't in the map.
+ * included), for History's calendar. Days with nothing aren't in the map.
  * O(k) for k logs in that period.
  */
 export async function getDayMarks(db: SQLiteDatabase, first: string, last: string): Promise<DayMarks> {
@@ -638,6 +640,16 @@ export async function getDayMarks(db: SQLiteDatabase, first: string, last: strin
     else marks.set(day, new Set([kind]));
   }
   return marks;
+}
+
+/**
+ * What each local day's stools were like, from `first` to `last` (both
+ * included), for History's colours. Days with no stool log aren't in the map.
+ * O(k) for k stool logs in that period.
+ */
+export async function getStoolDays(db: SQLiteDatabase, first: string, last: string): Promise<StoolDays> {
+  const args = [dayRangeFor(first).fromIso, dayRangeFor(last).toIso, first, last];
+  return stoolDaysOf(await db.getAllAsync<{ day: string; type: BristolType | null }>(SQL.dayStools, args));
 }
 
 // ---------------------------------------------------------------------------

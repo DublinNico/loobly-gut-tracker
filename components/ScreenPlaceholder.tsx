@@ -1,36 +1,36 @@
-import { ScrollView } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { Card } from '@/components/Card';
-import { useTabBar } from '@/hooks/useTabBar';
-import { makeStyles } from '@/hooks/useTheme';
-import { screenEdge, spacing } from '@/theme';
+import { ColourTop } from '@/components/ColourTop';
+import { useTheme } from '@/hooks/useTheme';
+import { screenEdge, spacing, type ColorName } from '@/theme';
 
 type ScreenPlaceholderProps = {
   title: string;
   message: string;
+  /** The screen's top colour. */
+  color: ColorName;
 };
 
-/** Temporary screen body used by the tabs until each one is built. */
-export function ScreenPlaceholder({ title, message }: ScreenPlaceholderProps) {
-  const styles = useStyles();
-  const { space } = useTabBar();
+/** Temporary screen body for a tab that isn't built yet: its title and a line on its colour. */
+export function ScreenPlaceholder({ title, message, color }: ScreenPlaceholderProps) {
+  const { colors } = useTheme();
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + spacing.md }]}>
-        <AppText weight="black" variant="screen" accessibilityRole="header">
-          {title}
-        </AppText>
-        <Card>
-          <AppText color="muted">{message}</AppText>
-        </Card>
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors[color] }]} edges={['top']}>
+      <ScrollView style={{ backgroundColor: colors.page }}>
+        <ColourTop color={color} style={styles.top}>
+          <AppText weight="black" variant="picked" accessibilityRole="header">
+            {title}
+          </AppText>
+          <AppText weight="extraBold">{message}</AppText>
+        </ColourTop>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const useStyles = makeStyles((colors) => ({
-  safe: { flex: 1, backgroundColor: colors.page },
-  content: { paddingHorizontal: screenEdge, paddingTop: spacing.md, gap: spacing.gap },
-}));
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  top: { paddingHorizontal: screenEdge, paddingTop: spacing.md, paddingBottom: spacing.xl },
+});

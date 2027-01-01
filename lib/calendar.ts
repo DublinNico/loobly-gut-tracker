@@ -5,13 +5,14 @@
 // Monday, as in Ireland. All of this is O(1): at most 42 days.
 
 import { addDays, daysBetween } from '@/lib/localDay';
+import { spokenStools, type StoolDay } from '@/lib/stoolDays';
 
 export type CalendarView = 'week' | 'month';
 
-/** The kinds of log a day can have, in the order their dots are drawn. */
+/** The kinds of log a day can have, in the order TalkBack reads them. */
 export const LOG_KINDS = ['stool', 'meal', 'reflux', 'checkin', 'water'] as const;
 export type LogKind = (typeof LOG_KINDS)[number];
-/** Each kind in words: the key under the calendar, and what TalkBack says. */
+/** Each kind in words, for TalkBack. */
 export const LOG_KIND_LABEL: Record<LogKind, string> = {
   stool: 'Stool',
   meal: 'Meal',
@@ -37,6 +38,8 @@ const A_MONDAY = '2024-01-01';
 function weekdayIndex(day: string): number {
   return ((daysBetween(A_MONDAY, day) % 7) + 7) % 7;
 }
+/** "Wednesday". */
+export const weekdayName = (day: string): string => WEEKDAYS[weekdayIndex(day)];
 const year = (day: string) => Number(day.slice(0, 4));
 const month = (day: string) => Number(day.slice(5, 7));
 /** The day of the month: '2026-12-31' -> 31. */
@@ -82,12 +85,22 @@ export function canGoNext(view: CalendarView, day: string, today: string): boole
   return view === 'week' ? weekOf(day)[6] < today : day.slice(0, 7) < today.slice(0, 7);
 }
 
-/** The heading over the days: "December 2026", or "28 Dec to 3 Jan" for a week. */
-export function periodLabel(view: CalendarView, day: string): string {
-  if (view === 'month') return `${MONTHS[month(day) - 1]} ${year(day)}`;
+/** The title over the days: "December". Its year goes under it, so the title stays on one line. */
+export function monthTitle(day: string): string {
+  return MONTHS[month(day) - 1];
+}
+
+/**
+ * The small line under it: "2026" for a month; "28 Dec to 3 Jan" for a week, with
+ * the year when the chosen day isn't in this one. A month always has its year, so
+ * the calendar doesn't jump down when you go back past New Year.
+ */
+export function periodLabel(view: CalendarView, day: string, today: string): string {
+  if (view === 'month') return String(year(day));
   const week = weekOf(day);
   const short = (d: string) => `${dayNumber(d)} ${MONTHS[month(d) - 1].slice(0, 3)}`;
-  return `${short(week[0])} to ${short(week[6])}`;
+  const dates = `${short(week[0])} to ${short(week[6])}`;
+  return year(day) === year(today) ? dates : `${dates} ${year(week[6])}`;
 }
 
 /** "Today", "Yesterday", or "Monday 28 December" (with the year if it isn't this year). */
@@ -103,11 +116,17 @@ function fullDate(day: string, today: string): string {
   return year(day) === year(today) ? date : `${date} ${year(day)}`;
 }
 
-/** What TalkBack reads for a day: "Monday 28 December, today, stool, water logged". */
-export function spokenDay(day: string, today: string, kinds: ReadonlySet<LogKind> | undefined): string {
+/**
+ * What TalkBack reads for a day: "Monday 28 December, today, healthy stool, water logged".
+ * The stool result (lib/stoolDays.ts) takes the place of the word "stool".
+ */
+export function spokenDay(day: string, today: string, kinds: ReadonlySet<LogKind> | undefined, stools?: StoolDay): string {
   const parts = [fullDate(day, today)];
   if (day === today) parts.push('today');
-  const logged = LOG_KINDS.filter((k) => kinds?.has(k)).map((k) => LOG_KIND_LABEL[k].toLowerCase());
+  const result = spokenStools(stools);
+  const logged = LOG_KINDS.filter((k) => kinds?.has(k)).map((k) =>
+    k === 'stool' && result ? result : LOG_KIND_LABEL[k].toLowerCase(),
+  );
   if (logged.length > 0) parts.push(`${logged.join(', ')} logged`);
   else if (kinds && day <= today) parts.push('nothing logged'); // only when we know
   return parts.join(', ');

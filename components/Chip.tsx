@@ -2,8 +2,8 @@
 // components/Chip.tsx: a choice the user can switch on and off
 // -----------------------------------------------------------------------------
 // Chips vs buttons: a chip is a CHOICE, a button is an ACTION, so they look
-// different. A chip is a card with slightly round corners; picked, it gets a tint
-// and an outline. A button is a solid pill.
+// different. A chip has an outline and slightly round corners; picked, it gets a
+// tint and a strong outline. A button is a solid pill.
 //
 // The chip doesn't remember whether it's picked. The screen that uses it owns
 // that and passes `selected` in, so it always knows what to save.
@@ -18,6 +18,8 @@ import { radii, spacing, touchTarget } from '@/theme';
 
 type ChipProps = {
   label: string;
+  /** What TalkBack reads, when the label alone isn't enough ("8" -> "8 glasses"). */
+  accessibilityLabel?: string;
   selected: boolean;
   /** Called with the NEW value when tapped: true = switch on, false = off. */
   onToggle: (next: boolean) => void;
@@ -29,19 +31,20 @@ type ChipProps = {
   dense?: boolean;
 };
 
-export function Chip({ label, selected, onToggle, warning = false, role = 'checkbox', dense = false }: ChipProps) {
+export function Chip({ label, accessibilityLabel = label, selected, onToggle, warning = false, role = 'checkbox', dense = false }: ChipProps) {
   const { colors } = useTheme();
   return (
     <Pressable
       onPress={() => onToggle(!selected)}
       // TalkBack: "Straining, checkbox, checked" (or "radio button" in a pick-one group).
       accessibilityRole={role}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: selected }}
       style={({ pressed }) => [
         styles.base,
-        choiceStyle(colors, selected, { warning, paddingHorizontal: dense ? spacing.sm : spacing.md, paddingVertical: spacing.sm }),
-        pressed && !selected && { backgroundColor: colors.roundButton },
+        dense && styles.dense,
+        choiceStyle(colors, selected, { warning }),
+        pressed && !selected && { backgroundColor: colors.quiet },
       ]}>
       <AppText weight="extraBold" variant="small" color={selected && warning ? 'brickText' : 'text'} style={styles.label}>
         {label}
@@ -51,6 +54,14 @@ export function Chip({ label, selected, onToggle, warning = false, role = 'check
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: touchTarget, borderRadius: radii.chip, alignItems: 'center', justifyContent: 'center' },
+  base: {
+    minHeight: touchTarget,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.chip,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dense: { paddingHorizontal: spacing.sm },
   label: { textAlign: 'center' },
 });

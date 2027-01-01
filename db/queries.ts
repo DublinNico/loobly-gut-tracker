@@ -54,6 +54,11 @@ export const SQL = {
     WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?`,
     )
     .join(' UNION ALL '),
+  // History's colours (redesign v2): each local day's stool types, once each, from
+  // one day to another. NULL = "nothing passed". The same four values as dayMarks.
+  dayStools: `
+    SELECT DISTINCT ${LOCAL_DAY_SQL} AS day, CASE WHEN passed = 1 THEN bristol_type END AS type FROM stool_log
+    WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?`,
   // XP (Stage 8): live logs of each kind, ever. Water counts local DAYS, not glasses.
   logCounts: `
     SELECT

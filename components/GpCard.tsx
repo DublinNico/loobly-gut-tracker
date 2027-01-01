@@ -28,7 +28,7 @@ export function GpCard({ title = GP_CARD_TITLE, message = GP_CARD_BLOOD_MESSAGE 
   return (
     // accessible: TalkBack reads the card as one item, heading then message.
     <View style={styles.card} accessible accessibilityLabel={`${title}. ${message}`} testID="gp-card">
-      <AppText weight="extraBold" variant="heading" color="brickText">
+      <AppText weight="black" variant="heading" color="brickText">
         {title}
       </AppText>
       <AppText color="brickText">{message}</AppText>
@@ -40,9 +40,9 @@ const useStyles = makeStyles((colors) => ({
   card: {
     width: '100%',
     gap: spacing.xs,
-    padding: spacing.md,
-    borderRadius: radii.row,
-    borderWidth: edge.selected,
+    padding: spacing.md + spacing.xs,
+    borderRadius: radii.card,
+    borderWidth: edge.chip,
     borderColor: colors.brick,
     backgroundColor: colors.brickTint,
   },

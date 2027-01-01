@@ -4,7 +4,7 @@
 // Stage 1 (issue #2) built this demo screen to show every component variant
 // in Nunito on a real phone. It was the Today tab until Stage 4; now Today
 // links here in development builds only, and a release build redirects away.
-// It also holds the Database card and the "fake data" button (Stage 2).
+// It also holds the Database section and the "fake data" button (Stage 2).
 //
 // Note: this gallery breaks the "one primary button per screen" rule on
 // purpose, because its job is to show every variant side by side.
@@ -17,21 +17,19 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { PillButton, type ButtonVariant } from '@/components/PillButton';
 import { DatabaseStatus } from '@/components/gallery/DatabaseStatus';
 import { resetIntroSeen } from '@/db/db';
-import { GalleryGoal, GallerySection } from '@/components/gallery/GalleryParts';
+import { GallerySection } from '@/components/gallery/GalleryParts';
 import { Mascot, type MascotMood } from '@/components/Mascot';
-import { ZoneLabel } from '@/components/ZoneLabel';
-import { spacing, type Tone } from '@/theme';
+import { ProgressCircle } from '@/components/ProgressCircle';
+import { spacing } from '@/theme';
 
 // Data for the gallery. Keeping it in arrays means the JSX below can loop
 // over them with .map() instead of repeating the same lines.
 const VARIANTS: ButtonVariant[] = ['main', 'second'];
-const TONES: Tone[] = ['mint', 'gold', 'blue'];
-const MOODS: MascotMood[] = ['happy', 'waving', 'cheering', 'thinking'];
+const MOODS: MascotMood[] = ['happy', 'waving', 'cheering', 'thinking', 'okay', 'meh', 'sad'];
 const SYMPTOMS = ['Urgent', 'Straining', 'Pain', 'Felt complete', 'Blood', 'Mucus'];
 
 export default function GalleryScreen() {
@@ -108,28 +106,15 @@ export default function GalleryScreen() {
               />
             ))}
           </View>
-          <AppText color="muted">Every label:</AppText>
-          <View style={styles.wrap}>
-            {TONES.map((tone) => (
-              <ZoneLabel key={tone} label={tone} tone={tone} />
-            ))}
-          </View>
         </GallerySection>
 
-        {/* ---- Card holding progress bars, like "Daily goals" ---- */}
-        <GallerySection title="Card with progress bars">
-          <Card>
-            <AppText weight="extraBold" variant="heading">
-              Daily goals
-            </AppText>
-            <GalleryGoal label="Log a stool" value={1} max={1} color="gold" />
-            <GalleryGoal label="Log 3 meals" value={2} max={3} color="gold" />
-            <GalleryGoal label="Drink 2 L water" value={1.2} max={2} shown="1.2 L / 2 L" color="blue" />
-            <GalleryGoal label="Mood check-in" value={0} max={1} color="mint" />
-          </Card>
-          <Card onPress={() => {}} accessibilityLabel="Tappable card example">
-            <AppText>This card is tappable: it dims while you hold it.</AppText>
-          </Card>
+        {/* ---- Round buttons, like Today's: empty, part full and full rings ---- */}
+        <GallerySection title="Progress circles">
+          <View style={styles.wrap}>
+            <ProgressCircle name="Meals" icon="meal" color="meals" value="Sample" part={0.66} accessibilityLabel="Meals sample" onPress={() => {}} />
+            <ProgressCircle name="Mood" icon="mood" color="mood" value="Sample" part={1} accessibilityLabel="Mood sample" onPress={() => {}} />
+            <ProgressCircle name="Heartburn" icon="heartburn" color="yellow" value="Sample" part={0} accessibilityLabel="Heartburn sample" onPress={() => {}} />
+          </View>
         </GallerySection>
 
         {/* ---- Every Gus mood ---- */}

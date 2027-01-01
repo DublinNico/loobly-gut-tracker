@@ -15,6 +15,7 @@ import {
   stressLabel,
   toNewCheckIn,
   type CheckInForm,
+  STRESS_LEVELS,
 } from '@/lib/checkIn';
 
 const NOW = new Date('2027-01-02T10:00:00.000Z');
@@ -82,8 +83,8 @@ describe('words and guards', () => {
     expect(checkInSavedCopy(3).message).not.toMatch(/^Sorry/);
   });
 
-  it('names the ends of the stress scale', () => {
-    expect([stressLabel(1), stressLabel(3), stressLabel(5)]).toEqual(['1 of 5, Chilled', '3 of 5', '5 of 5, Very stressed']);
+  it('TC-FR04-01 every stress level has a word', () => {
+    expect(STRESS_LEVELS.map(stressLabel)).toEqual(['1 of 5, Chilled', '2 of 5, A little', '3 of 5, Some', '4 of 5, A lot', '5 of 5, Very stressed']);
   });
 
   it('refuses values that are not ours', () => {

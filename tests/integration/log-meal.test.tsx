@@ -114,6 +114,13 @@ async function layoutAt(heading: string, y: number) {
   await fireEvent(node, 'layout', { nativeEvent: { layout: { x: 0, y, width: 400, height: 100 } } });
 }
 
+/** The form under the coloured top: the onLayout box around the sections. */
+function formBelowTheTop() {
+  let node: ReturnType<typeof screen.getByText> | null = screen.getByText('What was in it?');
+  for (let boxes = 0; node; node = node.parent) if (node.props.onLayout && ++boxes === 2) return node;
+  throw new Error('No form found.');
+}
+
 async function openLogMeal(params: Record<string, string> = {}) {
   mockState.params = params;
   await render(<LogMealScreen />);
@@ -156,7 +163,7 @@ describe('Log meal -> database -> Saved', () => {
 
   it('TC-FR02-01 a tag alone can\'t be saved: SAVE MEAL stays off, and TalkBack says why, until a meal type is picked', async () => {
     await openLogMeal();
-    expect(screen.getByText('Which meal was it?')).toBeTruthy();
+    expect(screen.getByLabelText('Which meal was it?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save meal, pick a meal type first' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Spicy' }));
     expect(screen.getByRole('button', { name: 'Save meal, pick a meal type first' })).toBeDisabled();
@@ -186,16 +193,16 @@ describe('Log meal -> database -> Saved', () => {
   it('TC-FR02-11 tapping the greyed SAVE MEAL saves nothing and scrolls to what is missing: the meal types, then the food tags', async () => {
     await openLogMeal();
     // Where each group sits (Jest has no real layout, so tell the screen).
-    await layoutAt('Which meal was it?', 40);
-    await layoutAt('What was in it? (food and drink)', 300);
+    await layoutAt('What was in it?', 300);
+    await fireEvent(formBelowTheTop(), 'layout', { nativeEvent: { layout: { x: 0, y: 350, width: 400, height: 900 } } });
     const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
     const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
     try {
       await fireEvent.press(screen.getByRole('button', { name: 'Save meal, pick a meal type first' }));
-      expect(scrollTo).toHaveBeenLastCalledWith({ y: 40, animated: true });
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: true }); // the meals are at the top
       await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
       await fireEvent.press(screen.getByRole('button', SAVE));
-      expect(scrollTo).toHaveBeenLastCalledWith({ y: 300, animated: true });
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 650, animated: true }); // 350 + 300
       expect(meals()).toHaveLength(0);
       expect(router.replace).not.toHaveBeenCalled();
     } finally {
@@ -247,7 +254,7 @@ describe('Log meal -> database -> Saved', () => {
   it('TC-FR02-03 "Lay down within 3 hours after" is saved with the meal, under its own heading', async () => {
     await openLogMeal();
     await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
-    expect(screen.getByText('What was in it? (food and drink)')).toBeTruthy();
+    expect(screen.getByText('What was in it?')).toBeTruthy();
     expect(screen.getByText('Anything else about this meal?')).toBeTruthy();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Lay down within 3 hours after' }));
     await fireEvent.press(screen.getByRole('checkbox', { name: 'None of these' })); // the contents (#56)
@@ -449,7 +456,7 @@ describe('Edit a meal (Log meal in edit mode)', () => {
 });
 
 describe('Meals on Today', () => {
-  it('TC-FR12-01 shows meals and stools together, newest first, and the Meal tile opens the form', async () => {
+  it('TC-FR12-01 shows meals and stools together, newest first, and the Meals button opens the form', async () => {
     const raw = mockState.db!.raw;
     // Fixed times today (noon and 12:01 local), so the test can't fail just after midnight.
     const stool = todayAtNoon(0);
@@ -464,9 +471,9 @@ describe('Meals on Today', () => {
 
     mockState.params = {};
     await render(<TodayScreen />);
-    expect(await screen.findByText("You've logged 2 entries today. Nice work keeping track.")).toBeTruthy();
-    const titles = screen.getAllByText(/^(Lunch|Type 4: Smooth and soft · Healthy)$/).map((n) => n.props.children);
-    expect(titles).toEqual(['Lunch', 'Type 4: Smooth and soft · Healthy']); // the meal is newer
+    expect(await screen.findByText('You have two meals, some water and a mood check-in left today.')).toBeTruthy();
+    const names = screen.getAllByText(/^(Lunch|Smooth and soft)$/).map((n) => n.props.children);
+    expect(names).toEqual(['Lunch', 'Smooth and soft']); // the meal is newer
     expect(screen.getByText('Spicy')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: /^Log a meal,/ }));
@@ -483,9 +490,9 @@ describe('Meals on Today', () => {
     await render(<TodayScreen />);
     expect(await screen.findByText("Couldn't load today's meals.")).toBeTruthy();
     expect(screen.queryByTestId('gp-card')).toBeNull(); // no GP card on Today
-    // The meals goal can't be counted: "–", not 0.
-    expect(screen.getByLabelText("Log 3 meals, couldn't load")).toBeTruthy();
-    expect(screen.getByText(/^Type 4:/)).toBeTruthy();
+    // The meals can't be counted: it says so, not 0.
+    expect(screen.getByLabelText('Log a meal, not loaded')).toBeTruthy();
+    expect(screen.getByText('Smooth and soft')).toBeTruthy();
     expect(screen.queryByText("Couldn't load today's log.")).toBeNull();
     restore();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
@@ -497,7 +504,8 @@ describe('Meals on Today', () => {
     jest.clearAllMocks();
     mockState.params = {};
     await render(<TodayScreen />);
-    await fireEvent.press(await screen.findByRole('button', { name: /^Edit .*Lunch/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^\d.*Lunch/ })); // the row
+    await fireEvent.press(screen.getByRole('button', { name: /^Edit .*Lunch/ }));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/log-meal', params: { editId: id } });
 
     await fireEvent.press(screen.getByRole('button', { name: /^Delete .*Lunch/ }));
@@ -773,6 +781,6 @@ describe('Meal favourites (Stage 5b, FR-02 Scenario 2)', () => {
       expect(mockState.db!.raw.prepare('SELECT deleted_at FROM meal_favourite').get()).toEqual({ deleted_at: expect.any(String) }),
     );
     expect(screen.getByText('Your favourites')).toBeTruthy();
-    expect(screen.getByText('Which meal was it?')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Lunch' })).toBeTruthy(); // and so does the form
   });
 });

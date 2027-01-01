@@ -1,37 +1,38 @@
 // =============================================================================
 // components/TimelineItem.tsx: one entry in a day's log (Today, History)
 // -----------------------------------------------------------------------------
-// Shows the time, a drawing (Bristol type, a plate for a meal, a flame for
-// heartburn, a face for a check-in), what it was and its details (symptoms, food tags or heartburn
-// tags), with Edit and Delete (second style, so the screen's main
-// button stays the main action).
+//   (picture)  Smooth and soft          08:10  (dots)
+//              Type 4 · Healthy · Urgent
+//              Edit   Delete                         <- after a tap on the row
+// A plain row, no box round it. The whole row is the button that shows Edit and
+// Delete; the dots say there's more. TalkBack hears "Edit or delete" as the hint.
 //
 // Red flags (blood or black stool; trouble swallowing or vomiting with
-// heartburn) add a brick hazard triangle right after the entry's symptoms
-// (or tags), no words on screen
-// (the full GP card shows on Saved). TalkBack still hears "Worth a chat with
+// heartburn) add a brick hazard triangle beside the symptoms (or tags), always
+// showing, no words on screen (the full GP card shows on Saved). TalkBack still hears "Worth a chat with
 // your GP" / "Contact your GP soon" as part of the entry. It also marks an
 // edit that adds a red flag (an edit goes back to the log, not to Saved).
 // Never a diagnosis; no sound.
 // =============================================================================
 
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { BristolIcon } from '@/components/BristolIcon';
-import { Card } from '@/components/Card';
 import { GP_CARD_TITLE } from '@/components/GpCard';
+import { LogIcon } from '@/components/LogIcon';
 import { MoodFace } from '@/components/MoodOption';
-import { PillButton } from '@/components/PillButton';
 import { Flame } from '@/components/SeverityOption';
-import Svg, { Circle, Path } from 'react-native-svg';
-
+import { TextLink } from '@/components/TextLink';
 import type { DayEntry } from '@/db/db';
-import { makeStyles, useTheme } from '@/hooks/useTheme';
-import { hasRefluxRedFlag, REFLUX_GP_TITLE } from '@/lib/reflux';
+import { useTheme } from '@/hooks/useTheme';
+import { logRow, ROW_DOTS, ROW_PICTURE } from '@/lib/layout';
+import { refluxNotes } from '@/lib/reflux';
 import { hasRedFlag } from '@/lib/stool';
 import { checkInEntryText, entryText, mealEntryText, refluxEntryText, timeLabel } from '@/lib/today';
-import { radii, spacing } from '@/theme';
+import { radii, rowHeight, spacing } from '@/theme';
 
 type TimelineItemProps = {
   item: DayEntry;
@@ -42,11 +43,13 @@ type TimelineItemProps = {
 };
 
 export function TimelineItem({ item, onEdit, onDelete, disabled = false }: TimelineItemProps) {
-  const styles = useStyles();
   const { colors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const { timeUnder, variant } = logRow(width, fontScale); // large text: the time goes under the name
+  const [open, setOpen] = useState(false);
   const { entry } = item;
   const time = timeLabel(entry.loggedAt, entry.offsetMin);
-  const { title, detail } =
+  const { title, detail, name, more } =
     item.kind === 'meal'
       ? mealEntryText(item.entry)
       : item.kind === 'reflux'
@@ -54,49 +57,48 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
         : item.kind === 'checkin'
           ? checkInEntryText(item.entry)
           : entryText(item.entry);
-  // The warning for a red flag, or null.
+  // The warning for a red flag (heartburn can have two), or null.
   const warning =
     item.kind === 'stool' && hasRedFlag(item.entry.symptoms)
       ? GP_CARD_TITLE
-      : item.kind === 'reflux' && item.entry.severity > 0 && hasRefluxRedFlag(item.entry.tags)
-        ? REFLUX_GP_TITLE
+      : item.kind === 'reflux' && item.entry.severity > 0
+        ? refluxNotes(item.entry.tags)
+            .map((note) => note.title)
+            .join('. ') || null
         : null;
   // What TalkBack reads for the row, and the end of each button's label, so
   // "Edit" says WHICH entry it edits.
   const spoken = `${time}, ${title}${detail ? `, ${detail}` : ''}${warning ? `. ${warning}` : ''}`;
 
+  const when = (
+    <AppText color="muted" variant="small">
+      {time}
+    </AppText>
+  );
+
   return (
-    <Card shape="row">
-      <View style={styles.row} accessible accessibilityLabel={spoken}>
-        {item.kind === 'meal' ? (
-          <MealIcon />
-        ) : item.kind === 'reflux' ? (
-          // A gold flame for an episode; a pale one for "No heartburn".
-          <View aria-hidden style={styles.icon}>
-            <Flame color={item.entry.severity > 0 ? colors.heartburnIcon : colors.track} size={34} />
-          </View>
-        ) : item.kind === 'checkin' ? (
-          <View aria-hidden style={styles.icon}>
-            <MoodFace mood={item.entry.mood} size={34} />
-          </View>
-        ) : item.entry.bristolType !== null ? (
-          <BristolIcon type={item.entry.bristolType} size={ICON_WIDTH} />
-        ) : (
-          // "Nothing passed" has no drawing: an empty, dashed spot keeps rows lined up.
-          <View style={styles.noIcon} />
-        )}
+    <View>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityLabel={spoken}
+        accessibilityHint="Edit or delete"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+        <View style={styles.picture} aria-hidden>
+          <Picture item={item} />
+        </View>
         <View style={styles.text}>
-          {/* Timestamps use the small step (CLAUDE.md type scale). */}
-          <AppText weight="bold" color="muted" variant="small">
-            {time}
+          {/* The "·" stays with the word before it, never alone on a line. */}
+          <AppText weight="extraBold" variant={variant}>
+            {name.replace(' · ', '\u00a0· ')}
           </AppText>
-          <AppText weight="extraBold">{title}</AppText>
           {/* The symptoms (or tags), with the hazard triangle right after them on a red flag. */}
-          {detail || warning ? (
-            <View style={styles.detailRow}>
-              {detail ? (
-                <AppText color="muted" style={styles.detailText}>
-                  {detail}
+          {more || warning ? (
+            <View style={styles.moreRow}>
+              {more ? (
+                <AppText color="muted" variant="small" style={styles.more}>
+                  {more}
                 </AppText>
               ) : null}
               {warning ? (
@@ -106,27 +108,41 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
               ) : null}
             </View>
           ) : null}
+          {timeUnder ? when : null}
         </View>
-      </View>
-      <View style={styles.actions}>
-        <PillButton
-          label="Edit"
-          variant="second"
-          onPress={onEdit}
-          disabled={disabled}
-          accessibilityLabel={`Edit ${spoken}`}
-          style={styles.action}
-        />
-        <PillButton
-          label="Delete"
-          variant="second"
-          onPress={onDelete}
-          disabled={disabled}
-          accessibilityLabel={`Delete ${spoken}`}
-          style={styles.action}
-        />
-      </View>
-    </Card>
+        {timeUnder ? null : when}
+        <Svg width={ROW_DOTS} height={ROW_DOTS} viewBox="0 0 24 24" aria-hidden>
+          {[4, 12, 20].map((x) => (
+            <Circle key={x} cx={x} cy={12} r={2.6} fill={colors.muted} />
+          ))}
+        </Svg>
+      </Pressable>
+      {open ? (
+        <View style={styles.actions}>
+          <TextLink label="Edit" size="sm" onPress={onEdit} disabled={disabled} accessibilityLabel={`Edit ${spoken}`} />
+          <TextLink label="Delete" size="sm" onPress={onDelete} disabled={disabled} accessibilityLabel={`Delete ${spoken}`} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** What kind of entry it is, drawn. The words beside it say the same. */
+function Picture({ item }: { item: DayEntry }) {
+  if (item.kind === 'meal') return <LogIcon icon="meal" size={26} />;
+  if (item.kind === 'checkin') return <MoodFace mood={item.entry.mood} size={28} />;
+  if (item.kind === 'reflux') return item.entry.severity > 0 ? <Flame size={28} /> : <LogIcon icon="heartburn" size={26} color="muted" />;
+  return item.entry.bristolType !== null ? <BristolIcon type={item.entry.bristolType} size={PICTURE} /> : <NothingPassed />;
+}
+
+/** "Nothing passed": an empty circle with a line through it. */
+function NothingPassed() {
+  const { colors } = useTheme();
+  return (
+    <Svg width={26} height={26} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={9} stroke={colors.muted} strokeWidth={2.4} fill="none" />
+      <Path d="M6 18L18 6" stroke={colors.muted} strokeWidth={2.4} strokeLinecap="round" />
+    </Svg>
   );
 }
 
@@ -141,36 +157,15 @@ function WarningIcon() {
   );
 }
 
-/** A simple plate with a fork, in gold (the food colour). Decorative. */
-function MealIcon() {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  return (
-    <View aria-hidden style={styles.icon}>
-      <Svg width={34} height={34} viewBox="0 0 24 24" fill="none">
-        <Circle cx={14} cy={12} r={7.5} stroke={colors.goldIcon} strokeWidth={2.4} />
-        <Path d="M4 4v6M2.5 4v4.5a1.5 1.5 0 0 0 3 0V4M4 10v10" stroke={colors.goldIcon} strokeWidth={1.8} strokeLinecap="round" />
-      </Svg>
-    </View>
-  );
-}
+/** The pictures' column, so the names line up. */
+export const PICTURE = ROW_PICTURE;
 
-const ICON_WIDTH = 56;
-
-const useStyles = makeStyles((colors) => ({
-  icon: { width: ICON_WIDTH, alignItems: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.gap },
-  noIcon: {
-    width: ICON_WIDTH,
-    height: 35, // as high as a stool drawing this wide
-    borderRadius: radii.picture,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.muted,
-  },
-  text: { flex: 1, gap: spacing.xxs },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  action: { flex: 1 },
-  detailRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
-  detailText: { flexShrink: 1 },
-}));
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.gap, minHeight: rowHeight - spacing.sm, paddingVertical: spacing.xs, borderRadius: radii.chip },
+  pressed: { opacity: 0.6 },
+  picture: { width: PICTURE, alignItems: 'center' },
+  text: { flex: 1 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingLeft: PICTURE + spacing.gap - spacing.sm },
+  moreRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  more: { flexShrink: 1 },
+});

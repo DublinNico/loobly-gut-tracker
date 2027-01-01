@@ -1,13 +1,13 @@
 // =============================================================================
-// components/QuickLogButton.tsx: a tile that logs with one tap, e.g. Water
+// components/QuickLogButton.tsx: a round button that logs with one tap: Water
 // -----------------------------------------------------------------------------
 // Quick logs save on one tap, with no form. CLAUDE.md Motion, "Confirm saves":
-// the tile's icon turns into a tick and the tile pulses once (~300ms) with a
+// the circle's icon turns into a tick and the circle pulses once (~300ms) with a
 // haptic, never just a label swap.
 //
-// - Looks like the other Today tiles (TodayTile).
-// - Optional long press (with a TalkBack action of the same name), e.g.
-//   "Remove all water today".
+// - Looks like the other round buttons on Today (ProgressCircle).
+// - `actions`: what else TalkBack can do from here (remove a glass, change the
+//   goal). The long press is one of them.
 // - The haptic fires on the tap itself (feedback within 100ms); the tick and
 //   pulse play when the parent bumps `confirmKey` (the total has changed).
 // - Reduce Motion: the tick still shows, but no pulse (no scaling).
@@ -16,10 +16,12 @@
 
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
-import { TileFace, useTileStyle, type TileIcon } from '@/components/TodayTile';
+import type { LogIconName } from '@/components/LogIcon';
+import { CircleFace, CircleName } from '@/components/ProgressCircle';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { spacing, type ColorName } from '@/theme';
 
 /** The pulse: up to 106% and back, in 300ms (CLAUDE.md Motion). */
 export const PULSE_MS = 300;
@@ -28,23 +30,23 @@ const PULSE_SCALE = 1.06;
 export const TICK_MS = 1200;
 
 type QuickLogButtonProps = {
-  /** The tile's name, e.g. "Water". */
+  /** Its name, e.g. "Water". */
   name: string;
   /** The icon until the tick shows. */
-  icon: TileIcon;
-  /** The big value and its unit, e.g. "750" and "ml". */
-  value: string;
-  unit: string;
-  /** What TalkBack reads, e.g. "Add a glass of water, 750 ml today". */
+  icon: LogIconName;
+  color: ColorName;
+  /** How much of the ring is filled, 0 to 1. */
+  part: number;
+  /** What TalkBack reads, e.g. "Add a glass of water, 3 glasses today". */
   accessibilityLabel: string;
   /** The tap. Called straight away; the parent updates the screen first, then saves. */
   onPress: () => void;
   /** Bump this (0, 1, 2…) when a tap was counted: plays the tick and the pulse. */
   confirmKey: number;
-  /** A long press, e.g. "Remove all water today". Also offered to TalkBack as an action. */
+  /** A long press, e.g. "Remove all water today". */
   onLongPress?: () => void;
-  /** TalkBack's name for the long press, e.g. "Remove all water today". */
-  longPressLabel?: string;
+  /** Offered to TalkBack as actions on this button, by name. */
+  actions?: readonly { name: string; label: string; run: () => void }[];
   /** Layout from the parent, e.g. { flex: 1 } in a row. */
   style?: StyleProp<ViewStyle>;
 };
@@ -52,16 +54,15 @@ type QuickLogButtonProps = {
 export function QuickLogButton({
   name,
   icon,
-  value,
-  unit,
+  color,
+  part,
   accessibilityLabel,
   onPress,
   confirmKey,
   onLongPress,
-  longPressLabel,
+  actions = [],
   style,
 }: QuickLogButtonProps) {
-  const tileStyle = useTileStyle();
   const reduceMotion = useReduceMotion();
   // One animated value for the button's whole life (made once, not per render).
   const [scale] = useState(() => new Animated.Value(1));
@@ -119,19 +120,29 @@ export function QuickLogButton({
         onLongPress={onLongPress ? longPress : undefined}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        accessibilityActions={onLongPress && longPressLabel ? [{ name: 'longpress', label: longPressLabel }] : undefined}
+        accessibilityActions={actions.map(({ name: action, label }) => ({ name: action, label }))}
         onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'longpress') longPress();
+          const action = actions.find((a) => a.name === e.nativeEvent.actionName);
+          if (!action) return;
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          action.run();
         }}
-        style={({ pressed }) => tileStyle(pressed)}>
-        <TileFace
-          name={name}
-          icon={ticked ? 'tick' : icon}
-          value={value}
-          unit={unit}
-          iconTestID={ticked ? 'quick-log-tick' : 'quick-log-icon'}
-        />
+        style={styles.button}>
+        {({ pressed }) => (
+          <>
+            <CircleFace
+              icon={ticked ? 'tick' : icon}
+              color={color}
+              part={part}
+              pressed={pressed}
+              iconTestID={ticked ? 'quick-log-tick' : 'quick-log-icon'}
+            />
+            <CircleName name={name} />
+          </>
+        )}
       </Pressable>
     </Animated.View>
   );
 }
+
+const styles = StyleSheet.create({ button: { alignItems: 'center', gap: spacing.sm } });

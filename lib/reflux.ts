@@ -35,6 +35,7 @@ export const SEVERITY_LABEL: Record<EpisodeSeverity, string> = {
  */
 export const REFLUX_TAGS = [
   { key: 'burning_chest', label: 'Burning chest', group: 'feel' },
+  { key: 'chest_pain', label: 'Chest pain', group: 'feel' },
   { key: 'sour_taste', label: 'Sour taste', group: 'feel' },
   { key: 'food_coming_up', label: 'Food coming up', group: 'feel' },
   { key: 'burping', label: 'Burping', group: 'feel' },
@@ -79,7 +80,7 @@ export function refluxTagLabel(tag: RefluxTag): string {
   return TAG_LABEL.get(tag) ?? tag;
 }
 
-/** Tags in screen order (sets have no order of their own). O(18). */
+/** Tags in screen order (sets have no order of their own). O(19). */
 export function sortRefluxTags(tags: Iterable<RefluxTag>): RefluxTag[] {
   const have = new Set(tags);
   return REFLUX_TAGS.map((t) => t.key).filter((k) => have.has(k));
@@ -91,24 +92,52 @@ export function isSeverity(n: number): n is Severity {
 }
 
 /**
- * Red flags (FR-03 Scenario 3, CLAUDE.md): trouble swallowing, or vomiting
- * with reflux, show a gentle "contact your GP soon" card. Never a diagnosis. O(k).
+ * Red flags (FR-03 Scenarios 3 and 4, CLAUDE.md): trouble swallowing, or
+ * vomiting with reflux, show a gentle "contact your GP soon" card; chest pain
+ * shows when to call 112 or 999. Only once ticked. Never a diagnosis. O(k).
  */
-export const REFLUX_RED_FLAGS: ReadonlySet<RefluxTag> = new Set<RefluxTag>(['trouble_swallowing', 'vomiting']);
-
-export function hasRefluxRedFlag(tags: Iterable<RefluxTag>): boolean {
-  for (const t of tags) if (REFLUX_RED_FLAGS.has(t)) return true;
-  return false;
-}
+const REFLUX_RED_FLAGS: ReadonlySet<RefluxTag> = new Set<RefluxTag>(['chest_pain', 'trouble_swallowing', 'vomiting']);
 
 /** The GP card's words for a heartburn red flag. */
 export const REFLUX_GP_TITLE = 'Contact your GP soon';
 export const REFLUX_GP_MESSAGE =
   "Trouble swallowing or vomiting with heartburn is worth getting checked. Please contact your GP soon, especially if it keeps happening.";
 
-/** The line the heartburn screen always shows (CLAUDE.md, FR-03 Scenario 4). */
-export const CHEST_PAIN_WARNING =
+/** The chest-pain card: shown only when "Chest pain" is ticked (2027-01-01). */
+export const CHEST_PAIN_TITLE = 'When to call 112 or 999';
+export const CHEST_PAIN_MESSAGE =
   "Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn. Call 112 or 999.";
+
+export type RefluxNote = { title: string; message: string };
+const CHEST_PAIN_NOTE: RefluxNote = { title: CHEST_PAIN_TITLE, message: CHEST_PAIN_MESSAGE };
+const GP_NOTE: RefluxNote = { title: REFLUX_GP_TITLE, message: REFLUX_GP_MESSAGE };
+
+/** The cards these tags need: chest pain first (it can't wait), then the GP one. O(k). */
+export function refluxNotes(tags: Iterable<RefluxTag>): RefluxNote[] {
+  const flags = [...tags].filter((t) => REFLUX_RED_FLAGS.has(t));
+  const notes: RefluxNote[] = [];
+  if (flags.includes('chest_pain')) notes.push(CHEST_PAIN_NOTE);
+  if (flags.some((t) => t !== 'chest_pain')) notes.push(GP_NOTE);
+  return notes;
+}
+
+/**
+ * What Log heartburn tells Saved (the `redFlag` param), so the right cards show
+ * even if the entry can't be read back. undefined = no red flag.
+ */
+export type RefluxFlag = '1' | 'chest' | 'both';
+export function refluxFlag(tags: Iterable<RefluxTag>): RefluxFlag | undefined {
+  const notes = refluxNotes(tags);
+  if (notes.length === 0) return undefined;
+  if (notes.length === 2) return 'both';
+  return notes[0] === CHEST_PAIN_NOTE ? 'chest' : '1';
+}
+/** ...and back to the cards. */
+export function notesOfFlag(flag: string | null): RefluxNote[] {
+  if (flag === 'both') return [CHEST_PAIN_NOTE, GP_NOTE];
+  if (flag === 'chest') return [CHEST_PAIN_NOTE];
+  return flag === '1' ? [GP_NOTE] : [];
+}
 
 /** A heartburn entry, before it's saved. Severity 0 always has no tags. */
 export type NewReflux = {

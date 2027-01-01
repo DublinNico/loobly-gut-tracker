@@ -8,12 +8,11 @@
 //   - can be animated part by part in later stages (wave, bounce)
 //
 // Moods (all share one body; only arms, eyes and mouth change):
-//   happy    -> Today
-//   waving   -> onboarding welcome
-//   cheering -> Saved screen
-//   thinking -> empty states ("nothing logged yet")
-//   onIntro  -> launch/intro screens: lighter body + white outline so he
-//               stands out on the blue background (CLAUDE.md "Launch")
+//   waving   -> Today, and the launch intro
+//   happy    -> Log meal, and a Good mood on the check-in
+//   cheering -> Saved, the goal pop-up, and a Great mood
+//   thinking -> nothing picked yet on a log screen
+//   okay, meh, sad -> those moods on the check-in
 //
 // Usage: <Mascot mood="waving" size={160} />
 //        <Mascot mood="happy" animation="idle" playKey={n} />   (Today)
@@ -46,7 +45,7 @@ import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { fixedColors as colors } from '@/theme'; // he looks the same in light and dark
 
-export type MascotMood = 'happy' | 'waving' | 'cheering' | 'thinking' | 'onIntro';
+export type MascotMood = 'happy' | 'waving' | 'cheering' | 'thinking' | 'okay' | 'meh' | 'sad';
 
 type MascotProps = {
   /** Which Gus to show. Defaults to 'happy'. */
@@ -84,7 +83,7 @@ const BODY =
 // The sprout: a short stem and one leaf.
 const STEM = 'M54 7q-2-7 3-12';
 const LEAF = 'M57 -5q10-7 18 1q-10 6-18-1z';
-// Arms raised in a wave (waving, onIntro) or high up (cheering).
+// Arms raised in a wave (waving) or high up (cheering).
 const ARMS_WAVE = ['M18 60q-14-4-16-20', 'M89 56q12-6 12-22'];
 const ARMS_CHEER = ['M18 58q-16-12-14-34', 'M89 54q14-12 10-34'];
 
@@ -130,9 +129,8 @@ export const CHEER_LAND_MS = 400;
 export const CHEER_MS = 700;
 
 export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animation = 'none', playKey = 0 }: MascotProps) {
-  const onIntro = mood === 'onIntro';
   // Waving moods draw their right arm in its own layer (it waves in the intro).
-  const waves = mood === 'waving' || onIntro;
+  const waves = mood === 'waving';
   const reduceMotion = useReduceMotion();
   // SVG units -> dp at this size (the drop and bob are in SVG units).
   const unit = size / VB.w;
@@ -320,7 +318,7 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
           moving Gus so it stays put while he drops and bobs. */}
       <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_SHADOW }, shadowStyle]}>
         <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
-          <Ellipse cx={52} cy={98} rx={28} ry={3.5} fill={colors.gusInk} fillOpacity={onIntro ? 0.2 : 0.1} />
+          <Ellipse cx={52} cy={98} rx={28} ry={3.5} fill={colors.gusInk} fillOpacity={0.14} />
         </Svg>
       </Animated.View>
       {/* The whole of Gus: drops in, squashes, then bobs (pivot: bottom centre). */}
@@ -328,14 +326,7 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
         <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_SPROUT }, sproutStyle]}>
           <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
             {/* ---- Sprout ---- */}
-            {onIntro && <Path d={STEM} stroke={colors.white} strokeWidth={5} {...round} />}
-            <Path
-              d={LEAF}
-              fill={colors.gusRim}
-              stroke={onIntro ? colors.white : undefined}
-              strokeWidth={onIntro ? 1.5 : 0}
-              strokeLinejoin="round"
-            />
+            <Path d={LEAF} fill={colors.gusRim} />
             <Path d={STEM} stroke={colors.gusStem} strokeWidth={3} {...round} />
           </Svg>
         </Animated.View>
@@ -343,8 +334,7 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
         {waves ? (
           <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_ARM_R }, armStyle]}>
             <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
-              {onIntro ? <Path d={ARMS_WAVE[1]} stroke={colors.white} strokeWidth={9} {...round} /> : null}
-              <Path d={ARMS_WAVE[1]} stroke={onIntro ? colors.gusOnIntro : colors.gusRim} strokeWidth={7} {...round} />
+              <Path d={ARMS_WAVE[1]} stroke={colors.gusRim} strokeWidth={7} {...round} />
             </Svg>
           </Animated.View>
         ) : null}
@@ -364,19 +354,10 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
         <View style={StyleSheet.absoluteFill}>
           <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
             {/* ---- Arms (drawn first so the body sits on top of them) ---- */}
-            {mood === 'waving' && <Path d={ARMS_WAVE[0]} stroke={colors.gusRim} strokeWidth={7} {...round} />}
-            {/* On the intro: a wide white line under a narrower green one = a green arm with a white outline. */}
-            {onIntro && <Path d={ARMS_WAVE[0]} stroke={colors.white} strokeWidth={9} {...round} />}
-            {onIntro && <Path d={ARMS_WAVE[0]} stroke={colors.gusOnIntro} strokeWidth={7} {...round} />}
+            {waves && <Path d={ARMS_WAVE[0]} stroke={colors.gusRim} strokeWidth={7} {...round} />}
 
             {/* ---- Body and shine ---- */}
-            <Path
-              d={BODY}
-              fill={onIntro ? colors.gusOnIntro : colors.gusBody}
-              stroke={onIntro ? colors.white : undefined}
-              strokeWidth={onIntro ? 2.5 : 0}
-              strokeLinejoin="round"
-            />
+            <Path d={BODY} fill={colors.gusBody} />
             {/* The little white shine on his top right, tilted 35 degrees. */}
             <Ellipse
               cx={72}
@@ -384,7 +365,7 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
               rx={8}
               ry={4}
               fill={colors.white}
-              fillOpacity={onIntro ? 0.6 : 0.55}
+              fillOpacity={0.55}
               transform="rotate(35 72 22)"
             />
 
@@ -445,7 +426,7 @@ function Cheeks({ big }: { big: boolean }) {
   );
 }
 
-/** Mouth: open grin with tongue (cheering), flat line (thinking), or smile. */
+/** Mouth: open grin with tongue (cheering), flat line (thinking, okay), turned down (meh, sad), or smile. */
 function Mouth({ mood }: { mood: MascotMood }) {
   if (mood === 'cheering') {
     return (
@@ -455,7 +436,11 @@ function Mouth({ mood }: { mood: MascotMood }) {
       </>
     );
   }
-  if (mood === 'thinking') {
+  if (mood === 'sad' || mood === 'meh') {
+    // The corners of his mouth point down; less so when he's only a bit low.
+    return <Path d={mood === 'sad' ? 'M51 67q8-9 16 0' : 'M52 66q7-4 14 0'} stroke={colors.gusInk} strokeWidth={4} strokeLinecap="round" fill="none" />;
+  }
+  if (mood === 'thinking' || mood === 'okay') {
     return <Path d="M53 64h12" stroke={colors.gusInk} strokeWidth={4} strokeLinecap="round" fill="none" />;
   }
   return <Path d="M51 62q8 8 16 0" stroke={colors.gusInk} strokeWidth={4} strokeLinecap="round" fill="none" />;

@@ -9,7 +9,7 @@
 // - − takes off today's newest glass, any time; "Remove all" every glass of
 //   today (the screen asks first). This replaces the Undo toast for water:
 //   a wrong tap on + is fixed with −, at any time, not only for 5 seconds.
-// - TalkBack hears every change ("250 ml added. 750 ml today."), since no
+// - TalkBack hears every change ("1 glass added. 3 glasses today."), since no
 //   toast appears.
 // - Never a made-up total: if today's total isn't known (failed read, or
 //   midnight passed while Today was open), + saves first and then reads it.

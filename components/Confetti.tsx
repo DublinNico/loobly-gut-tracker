@@ -25,16 +25,16 @@ type Piece = { x: number; y: number; spin: number; color: ColorName; dot: boolea
 // Fixed end points (not random), so every burst looks the same and tests can
 // rely on it. Spread across −110…110 wide and −90…40 high, as the spec says.
 const PIECES: readonly Piece[] = [
-  { x: -110, y: -40, spin: 300, color: 'gold', dot: false },
-  { x: -80, y: -90, spin: 200, color: 'mint', dot: true },
-  { x: -45, y: 30, spin: 260, color: 'gold', dot: false },
-  { x: -20, y: -80, spin: 340, color: 'mint', dot: false },
-  { x: 10, y: 40, spin: 180, color: 'gold', dot: true },
-  { x: 30, y: -90, spin: 240, color: 'mint', dot: false },
-  { x: 55, y: -20, spin: 320, color: 'gold', dot: true },
-  { x: 80, y: -70, spin: 220, color: 'gold', dot: false },
-  { x: 100, y: 20, spin: 280, color: 'mint', dot: false },
-  { x: 110, y: -50, spin: 360, color: 'mint', dot: true },
+  { x: -110, y: -40, spin: 300, color: 'yellow', dot: false },
+  { x: -80, y: -90, spin: 200, color: 'white', dot: true },
+  { x: -45, y: 30, spin: 260, color: 'hard', dot: false },
+  { x: -20, y: -80, spin: 340, color: 'yellow', dot: false },
+  { x: 10, y: 40, spin: 180, color: 'white', dot: true },
+  { x: 30, y: -90, spin: 240, color: 'hard', dot: false },
+  { x: 55, y: -20, spin: 320, color: 'yellow', dot: true },
+  { x: 80, y: -70, spin: 220, color: 'hard', dot: false },
+  { x: 100, y: 20, spin: 280, color: 'white', dot: false },
+  { x: 110, y: -50, spin: 360, color: 'yellow', dot: true },
 ];
 
 /** `spread` = how far the pieces fly: 1 is 110 dp to each side. */

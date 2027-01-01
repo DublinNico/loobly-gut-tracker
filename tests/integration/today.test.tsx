@@ -5,7 +5,7 @@
 // in-memory SQLite. Only navigation and the database hook are faked.
 // =============================================================================
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/index';
@@ -79,6 +79,10 @@ function addEntry(id: string, input: Partial<NewStool> & { bristolType?: NewStoo
   mockState.db!.raw.prepare(SQL.insertStool).run(...stoolInsertParams(id, entry, loggedAt));
 }
 
+/** A row of the day's log, by what TalkBack reads: "09:30, Type 4: Smooth and soft". A tap shows its Edit and Delete. */
+const logRow = (title: string) => new RegExp(`^\\d\\d:\\d\\d.*${title}`);
+const openRow = async (title: string) => fireEvent.press(await screen.findByRole('button', { name: logRow(title) }));
+
 async function openToday() {
   mockState.params = {};
   await render(<TodayScreen />);
@@ -96,7 +100,7 @@ afterEach(() => mockState.db!.raw.close());
 describe('Today', () => {
   it('TC-FR12-01 an empty day: Gus says so in a full sentence, and Log stool opens the form', async () => {
     await openToday();
-    expect(await screen.findByText("Nothing logged yet today. Log a stool, a meal, heartburn or your mood to get started.")).toBeTruthy();
+    expect(await screen.findByText('Nothing is logged yet today. What comes first?')).toBeTruthy();
     expect(screen.getByText('Your entries for today will show here.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Log a stool' }));
     expect(router.push).toHaveBeenCalledWith('/log-stool');
@@ -110,19 +114,18 @@ describe('Today', () => {
     mockState.db!.raw.prepare(SQL.softDeleteStool).run(new Date().toISOString(), new Date().toISOString(), 'gone');
 
     await openToday();
-    expect(await screen.findByText("You've logged 2 entries today. Nice work keeping track.")).toBeTruthy();
-    expect(screen.getByText('Type 4: Smooth and soft · Healthy')).toBeTruthy();
-    expect(screen.getByText('Urgent')).toBeTruthy();
+    expect(await screen.findByText('Smooth and soft')).toBeTruthy();
+    expect(screen.getByText('Type 4 · Healthy · Urgent')).toBeTruthy();
     expect(screen.getByText('Tried, nothing passed')).toBeTruthy();
-    expect(screen.queryByText(/Type 2:/)).toBeNull();
-    expect(screen.queryByText(/Type 7:/)).toBeNull();
+    expect(screen.queryByLabelText(logRow('Type 2:'))).toBeNull();
+    expect(screen.queryByLabelText(logRow('Type 7:'))).toBeNull();
   });
 
   it('TC-FR17-01 no GP card or GP words on Today; the flagged entry shows a hazard triangle, others don\'t', async () => {
     addEntry('a', { bristolType: 4, symptoms: { ...NO_SYMPTOMS, black: true } });
     addEntry('b', { bristolType: 3 }, 1);
     await openToday();
-    await screen.findByText(/Type 4:/);
+    await screen.findByLabelText(logRow('Type 4:'));
     expect(screen.queryByTestId('gp-card')).toBeNull();
     expect(screen.getAllByTestId('gp-warning')).toHaveLength(1);
     expect(screen.queryByText('Worth a chat with your GP')).toBeNull(); // the symbol only
@@ -130,28 +133,23 @@ describe('Today', () => {
     expect(screen.getByLabelText(/^\d.*Type 4:.*\. Worth a chat with your GP$/)).toBeTruthy();
   });
 
-  it('TC-FR13-01 the layout: Gus in a bubble, the four tiles, goals counted from the logs', async () => {
+  it('TC-FR13-01 the layout: the sentence and the four round buttons, counted from the logs', async () => {
     addEntry('a', { bristolType: 4 });
     addEntry('b', { passed: false }); // "Tried, nothing passed" counts for the goal
     await openToday();
-    expect(await screen.findByText("You've logged 2 entries today. Nice work keeping track.")).toBeTruthy();
-    expect(screen.getByTestId('daily-goals')).toBeTruthy();
-    expect(screen.getByText('1 of 4')).toBeTruthy(); // stool done; meals, water, mood not
-    expect(screen.getByLabelText('Log a stool, 2/1, done')).toBeTruthy();
-    expect(screen.getByLabelText('Log 3 meals, 0/3')).toBeTruthy();
-    // The water row is a button (it opens the goal picker, #53).
-    expect(screen.getByRole('button', { name: 'Drink 2 L water, 0 ml / 2 L' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Add a glass of water/ })).toBeTruthy();
-    expect(within(screen.getByTestId('daily-goals')).getByLabelText('Mood check-in, 0/1')).toBeTruthy();
-    // The tiles: each says what it does, then today's value.
-    for (const name of ['Log a meal, 0 of 3', 'Add a glass of water, 0 ml today', 'Log heartburn, not logged', 'Mood check-in, not logged']) {
+    // Stool is done, so he leaves it out.
+    expect(await screen.findByRole('header', { name: 'You have three meals, some water and a mood check-in left today.' })).toBeTruthy();
+    // The amount under Water is a button too (it opens the water sheet, #53).
+    expect(screen.getByRole('button', { name: "Today's water, 0 of 8 glasses" })).toBeTruthy();
+    // Each round button says what it does, then today's value.
+    for (const name of ['Log a meal, 0 of 3', 'Add a glass of water, 0 glasses today', 'Log heartburn, not logged', 'Mood check-in, not logged']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
   });
 
   it('TC-FR13-01 placeholders: no made-up numbers, dimmed, and not tappable', async () => {
     await openToday();
-    await screen.findByTestId('daily-goals');
+    await screen.findByTestId('today-circles');
     for (const name of ['Cigarette, not built yet', 'Vape, not built yet', 'Drink, not built yet']) {
       const el = screen.getByRole('button', { name });
       expect(el.props.accessibilityState.disabled).toBe(true);
@@ -163,29 +161,33 @@ describe('Today', () => {
   it('TC-FR06-03 Edit opens Log stool in edit mode for that entry', async () => {
     addEntry('a', { bristolType: 4 });
     await openToday();
-    await fireEvent.press(await screen.findByRole('button', { name: /^Edit / }));
+    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull(); // not until the row is tapped
+    await openRow('Type 4:');
+    await fireEvent.press(screen.getByRole('button', { name: /^Edit / }));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/log-stool', params: { editId: 'a' } });
   });
 
   it('TC-FR06-04 Delete -> Keep it: nothing changes', async () => {
     addEntry('a', { bristolType: 4 });
     await openToday();
-    await fireEvent.press(await screen.findByRole('button', { name: /^Delete / }));
+    await openRow('Type 4:');
+    await fireEvent.press(screen.getByRole('button', { name: /^Delete / }));
     expect(screen.getByText('Delete this entry?')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Keep it' }));
     expect(rows()[0].deleted_at).toBeNull();
-    expect(screen.getByText(/Type 4:/)).toBeTruthy();
+    expect(screen.getByLabelText(logRow('Type 4:'))).toBeTruthy();
   });
 
   it('TC-FR06-04 Delete -> Delete: soft delete (row kept), gone from the list', async () => {
     addEntry('a', { bristolType: 4 });
     await openToday();
-    await fireEvent.press(await screen.findByRole('button', { name: /^Delete / }));
+    await openRow('Type 4:');
+    await fireEvent.press(screen.getByRole('button', { name: /^Delete / }));
     await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.queryByText(/Type 4:/)).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText(logRow('Type 4:'))).toBeNull());
     expect(rows()).toHaveLength(1);
     expect(rows()[0].deleted_at).not.toBeNull();
-    expect(screen.getByText("Nothing logged yet today. Log a stool, a meal, heartburn or your mood to get started.")).toBeTruthy();
+    expect(screen.getByText('Nothing is logged yet today. What comes first?')).toBeTruthy();
   });
 
   it('TC-FR12-01 back from the background (e.g. the next morning): Today reloads, without fading in again', async () => {
@@ -202,8 +204,25 @@ describe('Today', () => {
     expect(fades()).toHaveLength(1); // Today faded in once everything had loaded
     addEntry('a', { bristolType: 4 }); // e.g. the day changed while it was in the background
     await act(async () => onChange!('active'));
-    expect(await screen.findByText(/Type 4:/)).toBeTruthy();
+    expect(await screen.findByLabelText(logRow('Type 4:'))).toBeTruthy();
     expect(fades()).toHaveLength(1); // not again
+  });
+
+  it("TC-FR12-01 left open past midnight: yesterday's entries go, without leaving the screen", async () => {
+    jest.useFakeTimers({ now: new Date(2027, 5, 15, 23, 59), doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
+    try {
+      addEntry('a', { bristolType: 4 });
+      await openToday();
+      expect(await screen.findByLabelText(logRow('Type 4:'))).toBeTruthy();
+      await act(async () => void jest.advanceTimersByTime(60_000 - 1)); // 1 ms before
+      expect(screen.getByLabelText(logRow('Type 4:'))).toBeTruthy();
+      await act(async () => void jest.advanceTimersByTime(1));
+      expect(await screen.findByText('Your entries for today will show here.')).toBeTruthy();
+      expect(screen.queryByLabelText(logRow('Type 4:'))).toBeNull();
+      await screen.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('a failed read says so and offers Try again', async () => {

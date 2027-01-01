@@ -6,7 +6,7 @@ import { localDay, MAX_UTC_OFFSET_MIN, MIN_UTC_OFFSET_MIN, offsetMinutesAt } fro
 import { MEAL_TYPE_LABEL, mealTagShortLabel, type MealTag, type MealType } from '@/lib/meal';
 import { refluxTagLabel, severityText, type RefluxTag, type Severity } from '@/lib/reflux';
 import { SYMPTOM_LABEL, type BristolType, type StoolSymptoms } from '@/lib/stool';
-import { DEFAULT_WATER_GOAL_ML, formatWater } from '@/lib/water';
+import { DEFAULT_WATER_GOAL_ML } from '@/lib/water';
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -48,8 +48,17 @@ export function timeLabel(utcIso: string, offsetMin: number | null): string {
   return new Date(Date.parse(utcIso) + (offsetMin ?? 0) * MS_PER_MINUTE).toISOString().slice(11, 16);
 }
 
-/** What a timeline row says: a title and the ticked symptoms. */
-export type EntryText = { title: string; detail: string | null };
+/**
+ * An entry in words. `title` and `detail` are what TalkBack reads, in full.
+ * `name` and `more` are the same facts as the row shows them: a short name, and a
+ * small line under it.
+ */
+export type EntryText = { title: string; detail: string | null; name: string; more: string | null };
+
+/** Joins the parts that aren't empty: "Breakfast · Dairy". null if none are. O(n). */
+function joined(parts: readonly (string | null)[]): string | null {
+  return parts.filter(Boolean).join(' · ') || null;
+}
 
 /** The words for one stool entry on the timeline. O(1). */
 export function entryText(entry: {
@@ -58,29 +67,35 @@ export function entryText(entry: {
   symptoms: StoolSymptoms;
 }): EntryText {
   let title = 'Tried, nothing passed';
+  let name = title;
+  let type: string | null = null;
   if (entry.passed && entry.bristolType !== null) {
     const { label, zone } = bristolInfo(entry.bristolType);
     title = `Type ${entry.bristolType}: ${label} · ${ZONE_LABEL[zone]}`;
+    name = label;
+    type = `Type ${entry.bristolType} · ${ZONE_LABEL[zone]}`;
   }
   const ticked = (Object.keys(SYMPTOM_LABEL) as (keyof StoolSymptoms)[])
     .filter((k) => entry.symptoms[k])
     .map((k) => SYMPTOM_LABEL[k]);
-  return { title, detail: ticked.length > 0 ? ticked.join(', ') : null };
+  const detail = ticked.length > 0 ? ticked.join(', ') : null;
+  return { title, detail, name, more: joined([type, detail]) };
 }
 
-/** The words for one meal on the timeline: type as title; tags, then the description. O(k). */
+/** The words for one meal: type as title; tags, then the description. The row is named after the description. O(k). */
 export function mealEntryText(meal: { mealType: MealType; tags: readonly MealTag[]; description: string | null }): EntryText {
-  const parts = [meal.tags.map(mealTagShortLabel).join(', '), meal.description ?? ''].filter((p) => p !== '');
-  return { title: MEAL_TYPE_LABEL[meal.mealType], detail: parts.length > 0 ? parts.join(' · ') : null };
+  const title = MEAL_TYPE_LABEL[meal.mealType];
+  const tags = meal.tags.map(mealTagShortLabel).join(', ');
+  const detail = joined([tags, meal.description]);
+  return { title, detail, name: meal.description || title, more: joined([meal.description ? title : null, tags]) };
 }
 
 /** The words for one heartburn entry: "Heartburn 3 · Uncomfortable" or "No heartburn"; tags as the detail. O(k). */
 export function refluxEntryText(entry: { severity: Severity; tags: readonly RefluxTag[] }): EntryText {
-  if (entry.severity === 0) return { title: 'No heartburn', detail: null };
-  return {
-    title: `Heartburn ${severityText(entry.severity)}`,
-    detail: entry.tags.length > 0 ? entry.tags.map(refluxTagLabel).join(', ') : null,
-  };
+  if (entry.severity === 0) return { title: 'No heartburn', detail: null, name: 'No heartburn', more: null };
+  const title = `Heartburn ${severityText(entry.severity)}`;
+  const detail = entry.tags.length > 0 ? entry.tags.map(refluxTagLabel).join(', ') : null;
+  return { title, detail, name: title, more: detail };
 }
 
 /** The words for a check-in: "Mood: Good"; only the answered questions as the detail. O(1). */
@@ -91,33 +106,20 @@ export function checkInEntryText(entry: CheckInForm & { mood: Mood }): EntryText
   if (entry.movement !== null) {
     parts.push({ none: 'No walk or workout', walk: 'Walk', workout: 'Workout' }[entry.movement]);
   }
-  return { title: `Mood: ${MOOD_LABEL[entry.mood]}`, detail: parts.length > 0 ? parts.join(' · ') : null };
+  const title = `Mood: ${MOOD_LABEL[entry.mood]}`;
+  const detail = joined(parts);
+  return { title, detail, name: title, more: detail };
 }
 
-/**
- * Gus's line on Today: a full sentence from the user's own logs only.
- * `count` = timeline entries (stools, meals, heartburn, check-in); `waterMl` = today's
- * water, which isn't in the timeline but still means something was logged.
- */
-export function todayGreeting(count: number, waterMl = 0): string {
-  if (count === 0 && waterMl > 0) return 'Only water so far today. Log a stool, a meal, heartburn or your mood when you can.';
-  if (count === 0) return "Nothing logged yet today. Log a stool, a meal, heartburn or your mood to get started.";
-  if (count === 1) return "You've logged 1 entry today. Nice work keeping track.";
-  return `You've logged ${count} entries today. Nice work keeping track.`;
-}
+// ---- Daily goals: Gus's sentence and the rings on Today -------------------------
+// Targets are fixed for now (FR-13 personalises them from onboarding later).
+// Numbers come only from the user's own logs.
 
-// ---- Daily goals (Today's "Daily goals" card) ---------------------------------
-// The wireframe's four goals. Targets are fixed for now (FR-13 personalises
-// them from onboarding later). Numbers come only from the user's own logs.
-
-/** One goal row, ready to draw. `value` null = couldn't be read (shows "–"). */
+/** One goal. `value` null = couldn't be read, which never counts as done. */
 export type GoalRow = {
   key: 'stool' | 'meals' | 'water' | 'mood';
-  label: string;
   value: number | null;
   max: number;
-  /** What the row shows on the right, e.g. "2/3" or "1.2 L / 2 L". */
-  shown: string;
   done: boolean;
 };
 
@@ -127,8 +129,8 @@ export const WATER_GOAL_ML = DEFAULT_WATER_GOAL_ML;
 
 /**
  * Today's goals from what was counted. Pass null for anything that failed to
- * load: its row shows "–" and never counts as done. Stool counts any stool
- * log, "Tried, nothing passed" included (CLAUDE.md). O(1).
+ * load. Stool counts any stool log, "Tried, nothing passed" included
+ * (CLAUDE.md). Over a goal still counts as done: it isn't a limit. O(1).
  */
 export function dailyGoals(counts: {
   stools: number | null;
@@ -138,29 +140,17 @@ export function dailyGoals(counts: {
   /** The user's water goal in ml; the default 2 L when not given; null = couldn't be read. */
   waterGoalMl?: number | null;
 }): GoalRow[] {
-  const goalKnown = counts.waterGoalMl !== null;
-  const waterGoal = counts.waterGoalMl ?? WATER_GOAL_ML;
-  const row = (key: GoalRow['key'], label: string, value: number | null, max: number, shown: (v: number) => string): GoalRow => ({
+  const row = (key: GoalRow['key'], value: number | null, max: number): GoalRow => ({
     key,
-    label,
     value,
     max,
-    shown: value === null ? '–' : shown(value),
     done: value !== null && value >= max,
   });
   return [
-    row('stool', 'Log a stool', counts.stools, 1, (v) => `${v}/1`),
-    row('meals', `Log ${MEALS_GOAL} meals`, counts.meals, MEALS_GOAL, (v) => `${v}/${MEALS_GOAL}`),
-    // Same units as the + Glass of water tile (formatWater): "250 ml / 2 L".
-    // Over the goal still counts (a goal, not a limit): "2.25 L / 2 L", done,
-    // like "2/1" for stools. The tick and full bar say it's done; no extra
-    // words, so the row's text stays short enough not to squash the label.
-    // Goal not known: "Drink water" with "–" (never a guessed 2 L), never done.
-    goalKnown
-      ? row('water', `Drink ${formatWater(waterGoal)} water`, counts.waterMl, waterGoal, (v) =>
-          `${formatWater(v)} / ${formatWater(waterGoal)}`,
-        )
-      : row('water', 'Drink water', null, waterGoal, String),
-    row('mood', 'Mood check-in', counts.checkIns, 1, (v) => `${v}/1`),
+    row('stool', counts.stools, 1),
+    row('meals', counts.meals, MEALS_GOAL),
+    // Goal not known: never done, and never judged against a guessed 2 L.
+    row('water', counts.waterGoalMl === null ? null : counts.waterMl, counts.waterGoalMl ?? WATER_GOAL_ML),
+    row('mood', counts.checkIns, 1),
   ];
 }

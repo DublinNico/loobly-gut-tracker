@@ -3,13 +3,13 @@
 // -----------------------------------------------------------------------------
 // Flat, with fully round ends, in sentence case ("Save"). Two looks:
 //   main    the one thing this screen is for. One per screen.
-//   second  everything else, in a soft neutral.
+//   second  a small action in a list, in soft green ("Log it").
+// The second action on a screen or in a pop-up is a TextLink instead.
 // Pressed = a slightly different shade, straight away. Nothing moves.
 //
 // Usage:
 //   <PillButton label="Save" size="lg" onPress={save} />
-//   <PillButton label="Nothing passed" size="lg" variant="second" onPress={...} />
-//   <PillButton label="Edit" variant="second" onPress={...} />   // 44 high, inside a card
+//   <PillButton label="Log it" variant="second" onPress={...} />   // 44 high, in a list
 // =============================================================================
 
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
@@ -22,7 +22,7 @@ export type ButtonVariant = 'main' | 'second';
 
 export const BUTTON_COLORS: Record<ButtonVariant, { face: ColorName; pressed: ColorName; text: ColorName }> = {
   main: { face: 'main', pressed: 'mainPressed', text: 'onMain' },
-  second: { face: 'second', pressed: 'secondPressed', text: 'text' },
+  second: { face: 'soft', pressed: 'softPressed', text: 'text' },
 };
 
 type PillButtonProps = {
@@ -31,7 +31,7 @@ type PillButtonProps = {
   /** What happens when the button is tapped. */
   onPress: () => void;
   variant?: ButtonVariant;
-  /** 'lg' (60 high) for a screen's big actions; 'md' (44) inside cards and lists. */
+  /** 'lg' (64 high, full width) for a screen's main action; 'md' (44) inside lists. */
   size?: 'md' | 'lg';
   /** A disabled button is faded and can't be pressed. */
   disabled?: boolean;
@@ -75,7 +75,7 @@ export function PillButton({
         disabled && styles.disabled,
         style, // the parent's layout goes last
       ]}>
-      <AppText weight="extraBold" variant={size === 'lg' ? 'button' : 'small'} color={look.text} style={styles.label}>
+      <AppText weight={size === 'lg' ? 'black' : 'extraBold'} variant={size === 'lg' ? 'heading' : 'small'} color={look.text} style={styles.label}>
         {label}
       </AppText>
     </Pressable>

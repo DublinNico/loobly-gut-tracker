@@ -9,10 +9,9 @@
 
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { Card } from '@/components/Card';
 import { PillButton } from '@/components/PillButton';
 import { countLiveStools, getSchemaVersion, isEncrypted } from '@/db/db';
 import { SEED_DAYS, seedDevData } from '@/db/seed';
@@ -91,7 +90,7 @@ export function DatabaseStatus() {
   const encryption = status && (status.encrypted ? 'Encrypted: yes' : 'Encrypted: no (Expo Go or browser)');
 
   return (
-    <Card style={styles.card}>
+    <View style={styles.group}>
       <AppText weight="extraBold">{summary}</AppText>
       {encryption && <AppText color="muted">{encryption}</AppText>}
       {error && (
@@ -109,10 +108,10 @@ export function DatabaseStatus() {
           onPress={addFakeData}
         />
       )}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: spacing.sm },
+  group: { gap: spacing.sm },
 });

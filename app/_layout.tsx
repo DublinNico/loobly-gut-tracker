@@ -99,9 +99,9 @@ function AppShell() {
         ...DefaultTheme.colors,
         primary: colors.text,
         background: colors.page,
-        card: colors.card,
+        card: colors.raised,
         text: colors.text,
-        border: colors.cardEdge,
+        border: colors.track,
       },
     }),
     [colors, mode],
@@ -140,7 +140,7 @@ function AppShell() {
             a fast double tap reuses the open screen. Otherwise a second,
             out-of-date copy would wait underneath, and saving that one could
             blank today's check-in or log something twice.
-            Check-in: one copy in all (its tile and Edit open the same entry).
+            Check-in: one copy in all (its circle and Edit open the same entry).
             The others: one new form (and one per past day), and one edit form per entry. */}
         <Stack.Screen name="log-stool" dangerouslySingular={oneCopyPerEntry} options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="log-meal" dangerouslySingular={oneCopyPerEntry} options={{ presentation: 'modal', headerShown: false }} />

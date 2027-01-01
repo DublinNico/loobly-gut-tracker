@@ -2,35 +2,98 @@
 // components/LogScreenParts.tsx: what every log screen has in common
 // -----------------------------------------------------------------------------
 //   LogHeader   the question on the left, a round X on the right   <- pinned
+//   ColourTop   Picked (the big picture) and the picture tiles      <- scrolls
+//   LogBody     the rest of the form, on the page's colour          <- scrolls
 //   Section     a heading with its rows or chips under it
-//   LogFooter   an error (if any) and the big buttons              <- pinned
+//   LogFooter   an error (if any), the main button, and a link      <- pinned
 //
 // The header and footer sit OUTSIDE the ScrollView, so X and Save are always on
-// screen. Two buttons stand side by side; above a large font size they stack.
+// screen. The header paints the strip behind the status bar too, so the screen
+// itself only leaves room at the bottom (SafeAreaView edges={['bottom']}).
 // =============================================================================
-import { Children, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { RoundButton } from '@/components/RoundButton';
-import { STACK_ABOVE_FONT_SCALE } from '@/lib/layout';
-import { screenEdge, spacing } from '@/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { pictureSize, wordStep } from '@/lib/layout';
+import { screenEdge, spacing, type ColorName } from '@/theme';
 
-/** Styles shared by every screen's scrolling part. */
-export const logContent = {
-  paddingHorizontal: screenEdge,
-  paddingTop: spacing.sm,
-  paddingBottom: spacing.lg,
-  gap: spacing.lg,
-} as const;
+type LogHeaderProps = {
+  title: string;
+  onClose: () => void;
+  closeLabel?: string;
+  /** The screen's top colour; the page's own if it has none (Settings). */
+  color?: ColorName;
+};
 
-export function LogHeader({ title, onClose, closeLabel = 'Close without saving' }: { title: string; onClose: () => void; closeLabel?: string }) {
+const CLOSE_SIZE = 48;
+
+export function LogHeader({ title, onClose, closeLabel = 'Close without saving', color = 'page' }: LogHeaderProps) {
+  const { colors } = useTheme();
+  const top = useSafeAreaInsets().top;
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { paddingTop: top + spacing.gap, backgroundColor: colors[color] }]} testID="log-header">
       <AppText weight="black" variant="question" accessibilityRole="header" style={styles.title}>
         {title}
       </AppText>
-      <RoundButton icon="close" label={closeLabel} onPress={onClose} />
+      <RoundButton icon="close" label={closeLabel} size={CLOSE_SIZE} look={color === 'page' ? 'soft' : 'page'} onPress={onClose} />
+    </View>
+  );
+}
+
+/** A drawing smaller than this says nothing. */
+const PICTURE_MIN = 96;
+
+/**
+ * How high the big picture may be on this phone: `max` by design, less on a short
+ * one, so the choices and Save stay in view. `rest` = what everything else takes,
+ * without the phone's own bars.
+ */
+export function useLogPictureHeight({ max, rest }: { max: number; rest: number }): number {
+  const { height } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
+  return pictureSize({ windowHeight: height, rest: rest + top + bottom, max, min: PICTURE_MIN });
+}
+
+type PickedProps = {
+  /** The picture's room, in dp. Fixed, so nothing moves when another choice is picked. */
+  height: number;
+  /** The picked choice, or a question while nothing is picked. */
+  title: string;
+  /** One sentence under it. */
+  message?: string;
+  children: ReactNode;
+};
+
+/** On the coloured top: the big picture, and what was picked in big words. */
+export function Picked({ height, title, message, children }: PickedProps) {
+  const { width, fontScale } = useWindowDimensions();
+  return (
+    <View style={styles.picked}>
+      <View style={[styles.picture, { height }]} aria-hidden>
+        {children}
+      </View>
+      {/* Not a live region: TalkBack has just read the same words on the tile. */}
+      <AppText weight="black" variant={wordStep('picked', title, width - 2 * screenEdge, fontScale)} style={styles.center}>
+        {title}
+      </AppText>
+      {message ? (
+        <AppText weight="extraBold" variant="link" style={styles.center}>
+          {message}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+/** The form under the coloured top. */
+export function LogBody({ children, onLayout }: { children: ReactNode; onLayout?: (e: LayoutChangeEvent) => void }) {
+  return (
+    <View style={styles.body} onLayout={onLayout}>
+      {children}
     </View>
   );
 }
@@ -52,7 +115,7 @@ export function Section({
     <View style={styles.section} onLayout={onLayout}>
       {title ? (
         <View style={styles.heading}>
-          <AppText weight="extraBold" variant="heading" accessibilityRole="header">
+          <AppText weight="black" variant="heading" accessibilityRole="header">
             {title}
           </AppText>
           {aside}
@@ -63,9 +126,13 @@ export function Section({
   );
 }
 
-/** `below` = a quiet link under the buttons (Undo, Delete). */
-export function LogFooter({ error, children, below }: { error?: string | null; children: ReactNode; below?: ReactNode }) {
-  const stacked = useWindowDimensions().fontScale > STACK_ABOVE_FONT_SCALE;
+type LogFooterProps = {
+  error?: string | null;
+  /** The one main button, then the link under it (a TextLink). */
+  children: ReactNode;
+};
+
+export function LogFooter({ error, children }: LogFooterProps) {
   return (
     <View style={styles.footer}>
       {error ? (
@@ -73,10 +140,7 @@ export function LogFooter({ error, children, below }: { error?: string | null; c
           {error}
         </AppText>
       ) : null}
-      <View style={stacked ? styles.stack : styles.row}>
-        {Children.map(children, (button) => (button ? <View style={stacked ? undefined : styles.share}>{button}</View> : null))}
-      </View>
-      {below}
+      {children}
     </View>
   );
 }
@@ -86,16 +150,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.gap,
-    paddingHorizontal: screenEdge,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
+    paddingLeft: screenEdge,
+    paddingRight: screenEdge - spacing.xs,
+    paddingBottom: spacing.gap,
   },
   title: { flex: 1 },
-  section: { gap: spacing.sm },
-  heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.sm },
-  footer: { gap: spacing.sm, paddingHorizontal: screenEdge, paddingTop: spacing.gap, paddingBottom: spacing.md },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  stack: { flexDirection: 'column', gap: spacing.sm },
-  share: { flex: 1 },
+  body: { paddingHorizontal: screenEdge, paddingTop: spacing.lg, paddingBottom: spacing.lg, gap: spacing.lg },
+  section: { gap: spacing.gap },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.sm },
+  footer: { gap: spacing.sm, paddingHorizontal: screenEdge, paddingTop: spacing.gap, paddingBottom: spacing.sm },
   error: { textAlign: 'center' },
+  picked: { alignItems: 'center', paddingHorizontal: screenEdge, gap: spacing.xs },
+  picture: { alignItems: 'center', justifyContent: 'center' },
+  center: { textAlign: 'center' },
 });
