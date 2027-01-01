@@ -48,6 +48,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 
 - Expo (managed) + TypeScript + Expo Router (tabs + modals)
 - expo-sqlite — schema in `db/schema.sql`
+- @react-native-community/datetimepicker: the phone's own clock, for the time of an entry added to a past day
 - @expo-google-fonts/nunito
 - Charts later: react-native-gifted-charts (ask first)
 - Sound later: expo-audio (ask first; not expo-av) + expo-haptics
@@ -86,7 +87,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 
 Check these in every briefing; CodeRabbit (`.coderabbit.yaml`) checks them on every PR.
 
-- One solid primary button per screen (olive); other actions use tint or outline styles, so the main action stands out. Exception: Today's log tiles (Stool, Meal, Heartburn, Mood, + Glass of water) are solid in their log type's colour, as in the wireframe, because the colour says what each tile logs.
+- One solid primary button per screen (olive); other actions use tint or outline styles, so the main action stands out. Exception: Today's log tiles (Stool, Meal, Heartburn, Mood, + Glass of water) are solid in their log type's colour, as in the wireframe, because the colour says what each tile logs; History's "+ Add to this day" pop-up uses the same tiles.
 - Chips are choices the user taps; buttons are actions. They must look clearly different.
 - Group with spacing: `spacing.sm` inside a group, `spacing.lg` between groups.
 - Cards only for grouped or tappable content, never around every element.

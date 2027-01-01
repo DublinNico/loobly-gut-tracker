@@ -8,8 +8,8 @@
 //   M  T  W  T  F  S  S        dots = kinds of log on that day
 //   Yesterday                  the chosen day: water total, then its entries
 //
-// Water shows as one total, not glass by glass. Adding an entry to a past day
-// comes next (9b). State and reading: hooks/useHistory.ts.
+// "+ Add to this day" logs something forgotten (components/AddToDay.tsx, 9b).
+// Water shows as one total, not glass by glass. State and reading: hooks/useHistory.ts.
 // =============================================================================
 
 import { useFocusEffect } from 'expo-router';
@@ -19,6 +19,7 @@ import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { AddToDay } from '@/components/AddToDay';
 import { AppText } from '@/components/AppText';
 import { CalendarArrow } from '@/components/CalendarArrow';
 import { CalendarGrid } from '@/components/CalendarGrid';
@@ -128,6 +129,7 @@ export default function HistoryScreen() {
             </View>
           ) : null}
           {history.waterFailed ? <LoadError text="Couldn't load this day's water." onRetry={load} /> : null}
+          <AddToDay day={selected} today={today} />
           {/* A new key per day: an open dialog or an error never carries over. */}
           <DayLog key={selected} list={history.list} whose="this day's" emptyText={emptyText} reload={history.reload} />
         </View>

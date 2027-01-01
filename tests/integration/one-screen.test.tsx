@@ -79,4 +79,22 @@ describe('no second copy of a log screen', () => {
       expect(screen).toHavePathname('/');
     },
   );
+
+  it.each(['/log-stool', '/log-meal', '/log-reflux'] as const)(
+    'TC-FR29-19 %s: a double tap for a past day is one form, and a new log from Today is a separate one',
+    async (route) => {
+      await openApp();
+      const pastDay = { pathname: route, params: { day: '2026-12-30' } };
+      await act(async () => {
+        router.push(pastDay);
+        router.push(pastDay);
+        router.push(route);
+      });
+      expect(screen).toHaveSearchParams({}); // for now: no day
+      await act(async () => router.back());
+      expect(screen).toHaveSearchParams({ day: '2026-12-30' });
+      await act(async () => router.back());
+      expect(screen).toHavePathname('/');
+    },
+  );
 });

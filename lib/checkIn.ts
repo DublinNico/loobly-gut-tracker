@@ -109,12 +109,14 @@ export function cheersFor(mood: Mood): boolean {
   return mood >= 3;
 }
 
-/** The Saved screen's words: kind, no judgement and no advice. O(1). */
-export function checkInSavedCopy(mood: Mood): { heading: string; message: string } {
+/** The Saved screen's words: kind, no judgement and no advice. `pastDay` = added later. O(1). */
+export function checkInSavedCopy(mood: Mood, pastDay = false): { heading: string; message: string } {
   return {
     heading: 'Check-in saved.',
     message: cheersFor(mood)
       ? 'Thanks for checking in. Gus can compare your days with how your gut is doing.'
-      : "Sorry today isn't a great one. Thanks for checking in anyway.",
+      : pastDay
+        ? "Sorry that day wasn't a great one. Thanks for checking in anyway."
+        : "Sorry today isn't a great one. Thanks for checking in anyway.",
   };
 }

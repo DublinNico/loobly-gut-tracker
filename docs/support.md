@@ -29,7 +29,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Fix:**
   1. If you're still on the Saved screen, tap **Logged by mistake? Undo**. The form opens again with the same choices: change them and tap **SAVE**, or tap **X** and then **Discard**.
   2. Otherwise, open **Today**, find the entry and tap **Edit** (change it and tap **SAVE**) or **Delete** (then **Delete** again to confirm).
-  3. For an earlier day, open **History**, tap the day, then **Edit** or **Delete** in the same way (Stage 9a). Edit keeps the entry's day and time.
+  3. For an earlier day, open **History**, tap the day, then **Edit** or **Delete** in the same way (Stage 9a). Edit keeps the entry's day and time. To add something forgotten, tap the day, then **+ Add to this day** (Stage 9b). To change an entry's time, delete it and add it again.
 - **Tier:** 1
 
 ### "An entry disappeared."
@@ -161,7 +161,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   2. **XP** (star): 10 for each stool, meal, heartburn log and check-in. Water gives 10 once a day, not per glass. Changing an entry doesn't change it.
   3. Saved shows no streak or XP beside a GP card. That's by design; the entry still counts.
   4. "–" means the numbers couldn't be read. Leave Today and come back; if it stays, close Loobly fully and reopen it.
-  5. A missed day can't be filled in afterwards: entries are saved at the time SAVE is tapped.
+  5. Forgot to log on a day? Open **History**, tap that day, then **+ Add to this day**. It counts for the streak and XP like any other entry.
 - **Tier:** 1
 
 ### "It says Couldn't add water / Couldn't load today's water."
@@ -249,9 +249,8 @@ For a release that makes the app fail to open (failed migration), loses or hides
 ## To write later
 
 Add a section for each of these when its stage is built:
-- Adding a forgotten entry to an earlier day (Stage 9b)
 - 5-second Undo toast on cigarettes, vapes and medicine doses (water uses − instead, since Stage 7)
-- Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
+- Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries logged from Today are saved at the time SAVE is pressed, so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Hiding tags by diet (onboarding); renaming a favourite
 - Removing water from an earlier day, and a custom glass size
 - Badges

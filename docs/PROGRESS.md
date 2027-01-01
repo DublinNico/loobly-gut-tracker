@@ -21,7 +21,7 @@ Read this at the start of every session.
 | 7b | Daily mood check-in (FR-04 #8) | ✅ Done (2026-12-31) |
 | 8 | Streaks and XP on Today and Saved (FR-13 #17, part of FR-14 #18) | ✅ Done (2026-12-31) |
 | 9a | History: look back at any day, edit and delete its entries (FR-29 #63) | ✅ Done (2027-01-01) |
-| 9b | Add a forgotten entry to a past day (FR-29 #63) | ⏳ |
+| 9b | Add a forgotten entry to a past day (FR-29 #63) | ✅ Done (2027-01-01) |
 | 10+ | Badges · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
@@ -37,6 +37,25 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
 - [ ] Native splash (Gus on olive, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Stage 9b: Add a forgotten entry (2027-01-01)
+
+**Done**
+- History has "+ Add to this day": Stool, Meal, Heartburn or Mood for the chosen day. This finishes FR-29 (#63).
+- Stool, meal and heartburn ask "When was it?" with the phone's own clock; LOG IT on a past meal too. Undo brings the day and time back.
+- New package: `@react-native-community/datetimepicker`. No database change.
+- Tests: 991 (was 932). Phone test ✅.
+
+**Decisions**
+- No time is ever guessed: saving waits until one is chosen, and a future time is refused.
+- Mood asks for no time. On a past day it's stored at midday, and a day that has one opens that one.
+- Filling in a missed day joins a broken streak back together.
+
+**Left over**
+- Adding water to a past day, and changing the time of a saved entry (delete it and add it again).
+- The clock uses the phone's own colours; Loobly's need a development build.
+
+**Next:** badges (FR-21 #25).
 
 ## Stage 9a: History (2027-01-01)
 
@@ -99,7 +118,7 @@ One list for everything that must be done before the first Play Store build. Tic
 - Stress is berry, not the wireframe's red: brick is for warnings only. No progress bar on a one-screen form.
 - Changing a check-in skips Saved: Undo there would remove the whole day's check-in.
 - Gus cheers for Okay, Good and Great; for Awful and Meh he's calm, with a kind sentence and no advice.
-- A new check-in belongs to the day DONE is tapped; a changed one stays on its day, even after midnight.
+- A new check-in from the Mood tile belongs to the day DONE is tapped (one added from History keeps the day picked there); a changed one stays on its day, even after midnight.
 
 **Left over**
 - Insights doesn't use check-ins yet (mood, stress and sleep beside gut days).

@@ -82,11 +82,12 @@ async function openDatabase(db: SQLiteDatabase): Promise<void> {
 
 /**
  * Which open copy of a log screen a push may reuse: the same entry's edit form,
- * or the new form. Never one for the other: a reused screen keeps its answers,
- * so a new log would open filled with the entry that was being edited.
+ * the new form, or the new form for one picked day. Never one for the other: a
+ * reused screen keeps its answers, so a new log would open filled with the entry
+ * that was being edited.
  */
-function oneCopyPerEntry(name: string, params: { editId?: unknown }): string {
-  return `${name}:${String(params.editId ?? 'new')}`;
+function oneCopyPerEntry(name: string, params: { editId?: unknown; day?: unknown }): string {
+  return `${name}:${String(params.editId ?? params.day ?? 'new')}`;
 }
 
 /**
@@ -128,7 +129,7 @@ function AppShell() {
             out-of-date copy would wait underneath, and saving that one could
             blank today's check-in or log something twice.
             Check-in: one copy in all (its tile and Edit open the same entry).
-            The others: one new form, and one edit form per entry. */}
+            The others: one new form (and one per past day), and one edit form per entry. */}
         <Stack.Screen name="log-stool" dangerouslySingular={oneCopyPerEntry} options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="log-meal" dangerouslySingular={oneCopyPerEntry} options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="log-reflux" dangerouslySingular={oneCopyPerEntry} options={{ presentation: 'modal', headerShown: false }} />

@@ -9,7 +9,7 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 | Column | Type | Why |
 |---|---|---|
 | `id` | TEXT, UUID made on the phone | Undo and edits need a stable id |
-| `logged_at` | TEXT, ISO 8601 UTC | When it was logged (today: the moment SAVE is pressed; no backdating yet) |
+| `logged_at` | TEXT, ISO 8601 UTC | When it happened: the moment SAVE is pressed, or the day and time picked with "+ Add to this day" in History (Stage 9b). A past day's check-in is stored at midday. `created_at` is when it was typed in |
 | `utc_offset_min` | INTEGER, −720 to 840, nullable | Minutes the phone was ahead of UTC **at `logged_at`** (Dublin winter 0, summer +60). Gives the user's local day |
 | `created_at` | TEXT, ISO 8601 UTC | When the row was saved |
 | `updated_at` | TEXT, ISO 8601 UTC | Last edit or undo |
@@ -22,7 +22,7 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 - Times are stored in UTC, but days are the user's own: "today", streaks, "days since", "logged days".
 - **Local day = date of (`logged_at` + `utc_offset_min` minutes).** Local 00:00:00 starts the new day.
 - In code: `localDay()` in `lib/localDay.ts`. In SQL: `LOCAL_DAY_SQL` in `db/queries.ts`. Never `date(logged_at)` on its own. A test checks both agree row by row.
-- The offset is taken at `logged_at`, not "now". Today they're the same moment; if backdating is ever added, an entry from before a clocks-change still gets that day's offset.
+- The offset is taken at `logged_at`, not "now". For an entry added to a past day they differ: one from before a clocks-change gets that day's offset (`lib/backdate.ts`).
 - It never changes afterwards: a trip abroad doesn't move old entries to another day.
 - `NULL` = UTC. Only stool rows saved before migration v2 have it; they were all made in Ireland in winter (UTC+0), so it's correct.
 

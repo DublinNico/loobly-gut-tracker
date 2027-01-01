@@ -11,6 +11,9 @@
 // Route params:
 //   undoneId=<id>  Opened by Undo on the Saved screen: pre-fill the form with
 //                  that (already soft-deleted) entry, so a mistake is quick to fix.
+//   day=<YYYY-MM-DD>  "+ Add to this day" in History: a new log for that day,
+//                  once its time is chosen (hooks/useEntryTime.ts). Undo on
+//                  Saved also sends time=<HH:MM>.
 //   editId=<id>    Opened by Edit on Today or in History: load that LIVE
 //                  entry, and SAVE updates it (same time) and goes back to
 //                  that screen, without the Saved screen.
@@ -32,9 +35,11 @@ import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GpCard } from '@/components/GpCard';
+import { TimeField } from '@/components/TimeField';
 import { getLiveStool, getStool, insertStool, updateStool } from '@/db/db';
 import { BRISTOL_TYPES } from '@/lib/bristol';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useEntryTime } from '@/hooks/useEntryTime';
 import { oneParam } from '@/lib/params';
 import {
   EMPTY_STOOL_FORM,
@@ -62,9 +67,10 @@ const SYMPTOM_CHIPS: readonly { key: keyof StoolSymptoms; label: string; tone: T
 export default function LogStoolScreen() {
   const db = useSQLiteContext();
   // oneParam: a missing, empty or repeated parameter becomes null (review fix B).
-  const params = useLocalSearchParams<{ undoneId?: string | string[]; editId?: string | string[] }>();
+  const params = useLocalSearchParams<Record<'undoneId' | 'editId' | 'day' | 'time', string | string[] | undefined>>();
   const undoneId = oneParam(params.undoneId);
   const editId = oneParam(params.editId);
+  const when = useEntryTime(params); // now, or a day and time (History's "+ Add to this day")
   // Edit mode: the entry as it was loaded ('loading' until then, 'missing' if
   // it was undone or never existed). SAVE stays off until it's 'ready'.
   const [edit, setEdit] = useState<{ status: 'loading' } | { status: 'ready'; original: StoolForm } | { status: 'missing' }>(
@@ -105,7 +111,7 @@ export default function LogStoolScreen() {
   // Editing: "unsaved" means changed from the loaded entry. New log: anything picked.
   const unsavedChoices = editId
     ? edit.status === 'ready' && !sameForm(form, edit.original)
-    : hasUnsavedChoices(form);
+    : hasUnsavedChoices(form) || when.changed;
   const decision = leaveDecision({
     unsavedChoices,
     prefilled,
@@ -193,14 +199,21 @@ export default function LogStoolScreen() {
     changeForm((f) => ({ ...f, symptoms: { ...f.symptoms, [key]: on } }));
   }
 
+  /** To "When was it?", at the top. */
+  const scrollToTime = () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+
   /** SAVE (passed = true) or TRIED, NOTHING PASSED (passed = false). */
   async function save(passed: boolean) {
     if (savingRef.current) return; // 1. already saving: ignore the extra tap
+    if (!when.stillPast()) {
+      scrollToTime();
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
-      const entry = toNewStool(form, passed, new Date()); // 2. form -> entry (pure)
+      const entry = toNewStool(form, passed, when.moment()); // 2. form -> entry (pure)
       if (editId) {
         // Edit: change the entry in place (its time stays), then back to Today or History.
         if (!(await updateStool(db, editId, entry))) {
@@ -225,7 +238,7 @@ export default function LogStoolScreen() {
       //    back to a form that's already been saved. We already know the
       //    symptoms, so pass the red flag along: the GP card then never
       //    depends on Saved reading the entry back (PR #42 review).
-      const params = hasRedFlag(entry.symptoms) ? { id, redFlag: '1' } : { id };
+      const params = { id, ...when.params, ...(hasRedFlag(entry.symptoms) ? { redFlag: '1' } : {}) };
       router.replace({ pathname: '/saved', params });
     } catch {
       savingRef.current = false; // 6. let them try again (the form and its guard stay)
@@ -236,7 +249,7 @@ export default function LogStoolScreen() {
 
   // In edit mode, nothing can be saved until the entry has loaded.
   const editBlocked = editId !== null && edit.status !== 'ready';
-  const canSave = form.bristolType !== null && !saving && !editBlocked;
+  const canSave = form.bristolType !== null && !when.missing && !saving && !editBlocked;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -260,6 +273,8 @@ export default function LogStoolScreen() {
         {editId && edit.status === 'missing' ? (
           <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
         ) : null}
+
+        <TimeField when={when} />
 
         {/* Group 1: the Bristol scale, a radio group (pick one). */}
         <View
@@ -312,7 +327,9 @@ export default function LogStoolScreen() {
             variant="outline"
             size="besideSave"
             onPress={() => save(false)}
-            disabled={saving || editBlocked}
+            disabled={saving || editBlocked || when.missing}
+            onPressDisabled={when.missing && !saving ? scrollToTime : undefined}
+            accessibilityLabel={when.missing ? 'Tried, nothing passed, choose a time first' : undefined}
             style={styles.buttonWide}
           />
           <ChunkyButton
@@ -323,11 +340,15 @@ export default function LogStoolScreen() {
             // Greyed out for want of a type: a tap scrolls to the types, so it
             // always shows a result (CLAUDE.md Motion: respond fast).
             onPressDisabled={
-              form.bristolType === null && !saving && !editBlocked
-                ? () => scrollRef.current?.scrollTo({ y: typesYRef.current, animated: !reduceMotion })
-                : undefined
+              when.missing && !saving
+                ? scrollToTime
+                : form.bristolType === null && !saving && !editBlocked
+                  ? () => scrollRef.current?.scrollTo({ y: typesYRef.current, animated: !reduceMotion })
+                  : undefined
             }
-            accessibilityLabel={form.bristolType === null ? 'Save, pick a type first' : 'Save'}
+            accessibilityLabel={
+              when.missing ? 'Save, choose a time first' : form.bristolType === null ? 'Save, pick a type first' : 'Save'
+            }
             style={styles.button}
           />
         </View>
