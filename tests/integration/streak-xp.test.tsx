@@ -60,9 +60,11 @@ function breakReads(match: string) {
 }
 const DAYS_QUERY = 'UNION SELECT';
 
+/** A row of the day's log, by what TalkBack reads: "09:30, Type 4: Smooth and soft". A tap shows its Edit and Delete. */
+const logRow = (title: string) => new RegExp(`^\\d\\d:\\d\\d.*${title}`);
 async function openToday() {
   await render(<TodayScreen />);
-  await screen.findByTestId('daily-goals');
+  await screen.findByTestId('today-circles');
 }
 async function openSaved(id: string, extra: Record<string, string> = {}) {
   mockState.params = { id, ...extra };
@@ -109,24 +111,26 @@ describe('Today', () => {
     await addStool(0);
     await openToday();
     expect(await screen.findByLabelText('XP, 10')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: logRow('Type 4:') }));
     await fireEvent.press(screen.getByRole('button', { name: /^Delete/ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
     expect(await screen.findByLabelText('XP, 0')).toBeTruthy();
     expect(screen.getByLabelText('Streak, 0 days')).toBeTruthy();
   });
 
-  it("TC-FR13-05 water: the day's first glass gives the streak and 10 XP, the second no more, and − takes them back", async () => {
+  it("TC-FR13-05 water: the day's first glass gives the streak and 10 XP, the second no more, and removing them takes both back", async () => {
     await openToday();
     const add = () => fireEvent.press(screen.getByRole('button', { name: /^Add a glass of water/ }));
     await add();
     expect(await screen.findByLabelText('XP, 10')).toBeTruthy();
     expect(screen.getByLabelText('Streak, 1 day')).toBeTruthy();
     await add();
-    await screen.findByLabelText(/, 500 ml today$/);
+    await screen.findByLabelText(/, 2 glasses today$/);
     expect(screen.getByLabelText('XP, 10')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /^Today's water/ }));
     const removeLast = () => fireEvent.press(screen.getByRole('button', { name: 'Remove the last glass of water' }));
     await removeLast();
-    await screen.findByLabelText(/, 250 ml today$/);
+    await screen.findByLabelText(/, 1 glass today$/);
     expect(screen.getByLabelText('XP, 10')).toBeTruthy();
     await removeLast();
     expect(await screen.findByLabelText('XP, 0')).toBeTruthy();
@@ -139,7 +143,7 @@ describe('Today', () => {
     await openToday();
     expect(within(await screen.findByLabelText('Streak, not loaded')).getByText('–')).toBeTruthy();
     expect(within(screen.getByLabelText('XP, not loaded')).getByText('– XP')).toBeTruthy();
-    expect(screen.getByText(/Type 4:/)).toBeTruthy();
+    expect(screen.getByLabelText(logRow('Type 4:'))).toBeTruthy();
   });
 
   it('TC-FR13-05 "Try again" for water brings the streak and XP back too', async () => {
@@ -157,7 +161,7 @@ describe('Today', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByLabelText('XP, 10')).toBeTruthy();
     expect(screen.getByLabelText('Streak, 1 day')).toBeTruthy();
-    expect(screen.getByLabelText(/, 0 ml today$/)).toBeTruthy();
+    expect(screen.getByLabelText(/, 0 glasses today$/)).toBeTruthy();
   });
 
   it('TC-FR13-09 the streak and XP each stay on one line, at the same size', async () => {
@@ -183,8 +187,8 @@ describe('Today', () => {
       const pill = styleOf(screen.getByLabelText('XP, 10'));
       const darkSwitch = styleOf(screen.getByRole('switch', { name: 'Dark mode' }));
       const gap = Number(styleOf(row).gap);
-      const flame = 16 + Number(pill.gap);
-      const room = 320 - 2 * edges - 4 * (Number(pill.paddingHorizontal) + Number(pill.borderWidth)) - flame - 2 * gap - Number(darkSwitch.width);
+      const flame = 18 + Number(pill.gap);
+      const room = 320 - 2 * edges - 4 * (Number(pill.paddingHorizontal) + Number(pill.borderWidth ?? 0)) - flame - 2 * gap - Number(darkSwitch.width);
       const limit = pillFontLimit(['1 day', '10 XP'], room);
       expect(limit).toBeGreaterThan(1);
       expect(within(row).getByText('10 XP').props.maxFontSizeMultiplier).toBeCloseTo(limit);
@@ -199,20 +203,25 @@ describe('Saved', () => {
   it('TC-FR13-06 Scenario 3: a stool shows its streak and +10 XP', async () => {
     await addStool(1);
     await openSaved(await addStool(0));
-    expect(within(await screen.findByLabelText('Streak, 2 days')).getByText('2')).toBeTruthy();
-    expect(within(screen.getByLabelText('XP earned, 10')).getByText('+10')).toBeTruthy();
+    expect(within(await screen.findByLabelText('Streak, 2 days')).getByText('2 days in a row')).toBeTruthy();
+    expect(within(screen.getByLabelText('XP earned, 10')).getByText('+10 XP')).toBeTruthy();
   });
 
-  it('TC-FR13-11 the cards show a big number with its unit under it', async () => {
+  it('TC-FR13-11 this week has seven circles, ticked only on days with a log (today is a Tuesday)', async () => {
+    await addStool(2); // last Sunday: another week
     await openSaved(await addStool(0));
-    const tiles = within(await screen.findByTestId('reward-tiles'));
-    for (const text of ['1', 'day streak', '+10', 'XP earned']) expect(tiles.getByText(text)).toBeTruthy();
+    await screen.findByTestId('reward-tiles');
+    const circles = (kind: 'logged' | 'empty') =>
+      screen.queryAllByTestId(new RegExp(`^week-.*-${kind}$`), { includeHiddenElements: true }).map((c) => c.props.testID);
+    expect(circles('logged')).toEqual(['week-2027-06-15-logged']);
+    expect(circles('empty')).toHaveLength(6);
+    expect(screen.getByLabelText('Days with a log this week: Tuesday')).toBeTruthy();
   });
 
   it('TC-FR14-05 Saved is laid out from the top, so Gus stays still when the cards arrive', async () => {
     await openSaved(await addStool(0));
     const content = StyleSheet.flatten(screen.getByTestId('saved-content').props.contentContainerStyle);
-    expect(content.justifyContent ?? 'flex-start').toBe('flex-start');
+    expect(content?.justifyContent ?? 'flex-start').toBe('flex-start');
   });
 
   it('TC-FR13-06 a meal, a heartburn episode and a check-in show them too', async () => {
@@ -265,7 +274,7 @@ describe('Saved', () => {
     expect(screen.getByLabelText('XP earned, 10')).toBeTruthy();
   });
 
-  it('TC-FR14-03 the tiles pop in after 300ms; with Reduce Motion they are just there', async () => {
+  it('TC-FR14-03 the week and XP pop in after 300ms; with Reduce Motion they are just there', async () => {
     const id = await addStool(0);
     const popped = () => jest.mocked(withDelay).mock.calls.some(([ms]) => ms === 300);
     mockState.params = { id };

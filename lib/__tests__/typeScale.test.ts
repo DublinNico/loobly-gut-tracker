@@ -28,7 +28,7 @@ describe('type scale', () => {
   it('has the sizes in docs/REDESIGN.md, and nothing below 12', () => {
     const sizes = Object.fromEntries(Object.entries(typeScale).map(([name, step]) => [name, step.fontSize]));
     expect(sizes).toEqual({
-      screen: 38, headline: 36, big: 28, question: 27, heading: 18, button: 17, body: 15, small: 14, label: 12,
+      headline: 50, screen: 43, picked: 38, sentence: 31, question: 27, heading: 20, link: 17, body: 16, small: 14, label: 12,
     });
     for (const { fontSize, lineHeight } of Object.values(typeScale)) {
       expect(fontSize).toBeGreaterThanOrEqual(12);

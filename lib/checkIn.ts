@@ -21,9 +21,8 @@ export const STRESS_LEVELS: readonly Stress[] = [1, 2, 3, 4, 5];
 
 export const MOOD_LABEL: Record<Mood, string> = { 1: 'Awful', 2: 'Meh', 3: 'Okay', 4: 'Good', 5: 'Great' };
 
-/** The words at the two ends of the stress scale. */
-export const STRESS_LOW = 'Chilled';
-export const STRESS_HIGH = 'Very stressed';
+/** Each stress level in words. */
+export const STRESS_LABEL: Record<Stress, string> = { 1: 'Chilled', 2: 'A little', 3: 'Some', 4: 'A lot', 5: 'Very stressed' };
 
 /** The key is what's stored, so never rename one; change only the label. */
 export const MOVEMENTS: readonly { key: Movement; label: string }[] = [
@@ -34,8 +33,7 @@ export const MOVEMENTS: readonly { key: Movement; label: string }[] = [
 
 /** What TalkBack reads for a stress button, e.g. "1 of 5, Chilled". O(1). */
 export function stressLabel(stress: Stress): string {
-  const word = stress === 1 ? STRESS_LOW : stress === 5 ? STRESS_HIGH : null;
-  return word ? `${stress} of 5, ${word}` : `${stress} of 5`;
+  return `${stress} of 5, ${STRESS_LABEL[stress]}`;
 }
 
 // ---- Sleep ---------------------------------------------------------------------

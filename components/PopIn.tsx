@@ -1,7 +1,7 @@
 // =============================================================================
 // components/PopIn.tsx: something that pops in on the Saved screen
 // -----------------------------------------------------------------------------
-// Used by the streak and XP cards and a new badge. It starts a moment after the
+// Used by the week, the XP and a new badge. It starts a moment after the
 // screen opens (docs/animations.md 5) and nothing waits for it. Reduce Motion:
 // it's simply there.
 // =============================================================================

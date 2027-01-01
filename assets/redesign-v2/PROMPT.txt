@@ -1,0 +1,21 @@
+Read assets/redesign-v2/REDESIGN-V2.md and look at every image in assets/redesign-v2. Then apply the whole redesign to the app, in light and dark. It replaces the Gold look.
+
+The images show the look. REDESIGN-V2.md wins where they differ from it. The current code decides what the app does: don't remove a feature because an image doesn't show it.
+
+This is one job, so I'm overriding the one-stage-at-a-time rule for it. Where the design rules in CLAUDE.md conflict with REDESIGN-V2.md, the new file wins. All other rules in CLAUDE.md still apply.
+
+First check the code and give me one briefing for the whole job:
+- files you'll change, add or remove
+- how each water action on Today will be reached
+- how a History day with more than one kind of stool will look
+- anything in the app the spec doesn't cover
+- tests that will need to change, and why
+- anything that needs a new package
+Then wait for "go".
+
+After "go", follow "Order of work" without stopping between steps, unless something breaks or you need a decision from me. Don't copy the old layout and change the colours: the layout changes too. After each screen, compare it with its image and fix what doesn't match. Don't weaken or delete a test just to make it pass.
+
+Don't build the Insights charts or the Medicines feature, and never show sample numbers.
+Don't run any git commands that change the repo.
+
+At the end, run lint, type-check and all tests, then tell me exactly what to check on my phone in both modes.

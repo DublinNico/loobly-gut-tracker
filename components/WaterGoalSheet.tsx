@@ -2,12 +2,13 @@
 // components/WaterGoalSheet.tsx: pick your daily water goal (#53)
 // -----------------------------------------------------------------------------
 //   Daily water goal
-//   How much water do you want to drink each day?
-//   (1 L) (1.25 L) (1.5 L) … (4 L)      <- chips, one picked
+//   How many glasses do you want to drink each day? One glass is 250 ml.
+//   (4) (5) (6) … (16)      <- chips, one picked
 //   If a doctor has told you how much to drink, follow their advice.
-//   [ Save ]     [ Cancel ]
+//   [ Save ]
+//     Cancel
 //
-// Opened by tapping the water row in Daily goals (Settings will open it too).
+// Opened from the water sheet on Today (Settings will open it too).
 // The app never suggests an amount: the user picks, and the safety line points
 // anyone with a fluid limit to their doctor (CLAUDE.md: never advise).
 // =============================================================================
@@ -20,7 +21,8 @@ import { Chip } from '@/components/Chip';
 import { ChipGrid } from '@/components/ChipGrid';
 import { PillButton } from '@/components/PillButton';
 import { PopUp } from '@/components/PopUp';
-import { formatWater, WATER_GOAL_CHOICES, WATER_GOAL_SAFETY } from '@/lib/water';
+import { TextLink } from '@/components/TextLink';
+import { formatGlasses, GLASS_ML, glassCount, WATER_GOAL_CHOICES, WATER_GOAL_SAFETY } from '@/lib/water';
 
 export const WATER_GOAL_SAVE_FAILED = "Couldn't save your goal. Please try again.";
 
@@ -78,17 +80,25 @@ function Sheet({ goalMl, onSave, onClose }: Omit<WaterGoalSheetProps, 'visible'>
             </AppText>
           ) : null}
           <PillButton label="Save" size="lg" onPress={save} disabled={saving} />
-          <PillButton label="Cancel" size="lg" variant="second" onPress={onClose} />
+          <TextLink label="Cancel" onPress={onClose} />
         </>
       }>
       <AppText weight="black" variant="heading" accessibilityRole="header">
         Daily water goal
       </AppText>
-      <AppText color="muted">How much water do you want to drink each day?</AppText>
+      <AppText color="muted">How many glasses do you want to drink each day? One glass is {GLASS_ML} ml.</AppText>
       <View accessibilityRole="radiogroup">
         <ChipGrid>
           {WATER_GOAL_CHOICES.map((ml) => (
-            <Chip key={ml} dense label={formatWater(ml)} selected={picked === ml} onToggle={() => setPicked(ml)} role="radio" />
+            <Chip
+              key={ml}
+              dense
+              label={String(glassCount(ml))}
+              accessibilityLabel={formatGlasses(ml)}
+              selected={picked === ml}
+              onToggle={() => setPicked(ml)}
+              role="radio"
+            />
           ))}
         </ChipGrid>
       </View>

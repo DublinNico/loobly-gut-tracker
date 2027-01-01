@@ -268,20 +268,27 @@ describe('Log stool -> database -> Saved', () => {
 
   it('TC-FR01-03 tapping the greyed SAVE (no type) saves nothing and scrolls to the stool types', async () => {
     await openLogStool();
-    let node: ReturnType<typeof screen.getByRole> | null = screen.getByRole('radio', { name: /^Type 1:/ });
-    while (node && !node.props.onLayout) node = node.parent;
-    await fireEvent(node!, 'layout', { nativeEvent: { layout: { x: 0, y: 80, width: 400, height: 600 } } });
     const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
     const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
     try {
       expect(screen.getByRole('button', { name: 'Save, pick a type first' })).toBeDisabled(); // TalkBack: still disabled
       await fireEvent.press(screen.getByRole('button', { name: 'Save, pick a type first' }));
-      expect(scrollTo).toHaveBeenCalledWith({ y: 80, animated: true });
+      expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: true }); // the types are at the top
       expect(rows()).toHaveLength(0);
       expect(router.replace).not.toHaveBeenCalled();
     } finally {
       scrollTo.mockRestore();
     }
+  });
+
+  it('TC-FR01-11 nothing is picked at first: a question, not an answer; then the name and its range show large', async () => {
+    await openLogStool();
+    expect(screen.getByText('Which is closest?')).toBeTruthy();
+    for (const tile of screen.getAllByRole('radio')) expect(tile).not.toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 7:/ }));
+    expect(screen.getByText('Watery')).toBeTruthy();
+    expect(screen.getByText('Type 7 is on the loose side.')).toBeTruthy();
+    expect(screen.queryByText('Which is closest?')).toBeNull();
   });
 
   it('TC-FR01-03 with Reduce Motion, the greyed SAVE jumps to the stool types (no glide)', async () => {
@@ -660,5 +667,84 @@ describe('PR #42 review fixes, round 2', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
     expect(mockState.guard.on).toBe(false); // Back is no longer held
     expect(liveCount()).toBe(1); // the entry is still there
+  });
+});
+
+describe('Changing an entry', () => {
+  /** A saved Type 4, opened with Edit. */
+  async function openEdit() {
+    await openLogStool();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Type 4:/ }));
+    await fireEvent.press(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const id = savedIdFromRouter();
+    await screen.unmount();
+    await openLogStool({ editId: id });
+    return id;
+  }
+
+  it.each(['Blood', 'Black'])('TC-FR17-01 ticking %s brings the GP card into view and announces it', async (name) => {
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
+    try {
+      await openEdit();
+      await waitFor(() => expect(screen.getByRole('button', SAVE)).toBeEnabled());
+      await fireEvent.press(screen.getByRole('checkbox', { name: new RegExp(name) }));
+      const card = screen.getByTestId('red-flag-note');
+      expect(card.props.accessibilityLiveRegion).toBe('polite');
+      await fireEvent(card, 'layout', { nativeEvent: { layout: { x: 0, y: 240, width: 300, height: 130 } } });
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo.mock.calls[0][0]).toMatchObject({ y: 240 });
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
+
+  it('TC-FR06-03 an entry that cannot be read is not called deleted: Try again loads it', async () => {
+    const db = mockState.db!.asExpo as unknown as Record<string, (sql: string, ...rest: unknown[]) => Promise<unknown>>;
+    const real = db.getFirstAsync;
+    db.getFirstAsync = () => Promise.reject(new Error('disk I/O error'));
+    await openLogStool({ editId: 'x' });
+    expect(await screen.findByText("Couldn't load this entry.")).toBeTruthy();
+    expect(screen.queryByText(/was deleted/)).toBeNull();
+    expect(screen.getByRole('button', SAVE)).toBeDisabled();
+    db.getFirstAsync = real;
+    await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
+    expect(await screen.findByText(/was deleted/)).toBeTruthy(); // read fine now: there is no entry 'x'
+  });
+
+  it('TC-FR06-03 the form stays hidden until the entry has loaded; Try again brings back the real entry', async () => {
+    const id = await openEdit(); // a real, saved Type 4
+    await screen.unmount();
+    const db = mockState.db!.asExpo as unknown as Record<string, (sql: string, ...rest: unknown[]) => Promise<unknown>>;
+    const real = db.getFirstAsync;
+    const expectNoForm = () => {
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+      // Exactly "Save": TalkBack must not ask for a type that isn't on the screen.
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Tried, nothing passed' })).toBeDisabled();
+    };
+
+    // Still reading: it says so, with no empty form to tap on.
+    let failRead: (e: Error) => void = () => {};
+    db.getFirstAsync = () => new Promise((_, reject) => (failRead = reject));
+    await openLogStool({ editId: id });
+    expect(screen.getByText('Loading this entry…')).toBeTruthy();
+    expectNoForm();
+
+    // The read fails: an error and Try again, still no form.
+    await act(async () => failRead(new Error('disk I/O error')));
+    expect(screen.getByText("Couldn't load this entry.")).toBeTruthy();
+    expect(screen.queryByText('Loading this entry…')).toBeNull();
+    expectNoForm();
+
+    // Try again works: the saved answers are there, and Save is on.
+    db.getFirstAsync = real;
+    await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
+    expect(await screen.findByRole('radio', { name: /^Type 4:/ })).toBeChecked();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(6);
+    expect(screen.getByRole('button', SAVE)).toBeEnabled();
+    expect(screen.queryByText("Couldn't load this entry.")).toBeNull();
   });
 });

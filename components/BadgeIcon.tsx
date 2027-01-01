@@ -1,7 +1,7 @@
 // =============================================================================
 // components/BadgeIcon.tsx: a badge's medal (Stage 10, FR-21 #25)
 // -----------------------------------------------------------------------------
-// Earned: a gold medal with a picture of what it's for. Locked: a grey one with a
+// Earned: a yellow medal with a picture of what it's for. Locked: a grey one with a
 // padlock, so the colour is never the only sign. Decorative: the words beside it
 // say the same, so screen readers skip it.
 // =============================================================================
@@ -20,14 +20,14 @@ const PICTURE: Record<BadgeKind, string> = {
 
 export function BadgeIcon({ kind, earned, size = 44 }: { kind: BadgeKind; earned: boolean; size?: number }) {
   const { colors } = useTheme();
-  const edge = earned ? colors.goldIcon : colors.muted;
+  const edge = earned ? colors.text : colors.muted;
   const ink = earned ? colors.onColour : colors.text;
   const line = { stroke: edge, strokeWidth: 1.4, strokeLinejoin: 'round' } as const;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden testID={`badge-${earned ? 'earned' : 'locked'}`}>
       {/* The two ribbon ends, behind the medal. */}
-      <Path d="M7.5 15.5L6 22.5l6-2.6 6 2.6-1.5-7z" fill={colors.second} {...line} />
-      <Circle cx={12} cy={10} r={8.6} fill={earned ? colors.gold : colors.second} {...line} />
+      <Path d="M7.5 15.5L6 22.5l6-2.6 6 2.6-1.5-7z" fill={earned ? colors.hard : colors.quiet} {...line} />
+      <Circle cx={12} cy={10} r={8.6} fill={earned ? colors.yellow : colors.quiet} {...line} />
       {earned ? (
         <Path d={PICTURE[kind]} fill="none" stroke={ink} strokeWidth={kind === 'kinds' ? 2.8 : 1.8} strokeLinecap="round" strokeLinejoin="round" />
       ) : (

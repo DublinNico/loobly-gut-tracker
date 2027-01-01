@@ -3,7 +3,6 @@
 //
 // CLAUDE.md: 1–2 = constipated, 3–4 = healthy, 5 = soft, 6–7 = diarrhoea.
 import type { BristolType } from '@/lib/stool';
-import type { Tone } from '@/theme';
 
 /** Which part of the scale a type falls in. A union: only these 4 values exist. */
 export type Zone = 'constipated' | 'healthy' | 'soft' | 'diarrhoea';
@@ -33,14 +32,6 @@ export const ZONE_LABEL: Record<Zone, string> = {
   healthy: 'Healthy',
   soft: 'Soft',
   diarrhoea: 'Diarrhoea',
-};
-
-/** Each zone's colour meaning (docs/REDESIGN.md): gold, mint, or blue for soft and loose. */
-export const ZONE_TONE: Record<Zone, Tone> = {
-  constipated: 'gold',
-  healthy: 'mint',
-  soft: 'blue',
-  diarrhoea: 'blue',
 };
 
 /** Which zone a type is in. O(1): the array index is type - 1. */

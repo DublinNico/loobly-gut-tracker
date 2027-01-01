@@ -1,21 +1,14 @@
 // =============================================================================
 // app/log-reflux.tsx: the Log heartburn modal (Stage 6, FR-03 #7)
 // -----------------------------------------------------------------------------
-// Layout (Loobly Wireframes, LogReflux artboard):
-//   top     X (close, saves nothing)
-//   middle  "Heartburn or reflux?" · How bad? (1-5, pick one) ·
-//           What did you feel? · When did it start? · Anything help? ·
-//           the chest-pain line (last)                                <- scrolls
-//   footer  error (if any) · No heartburn | Save                      <- pinned
+// Layout (docs/REDESIGN.md, Heartburn):
+//   top     "Heartburn or reflux?" + X (close, saves nothing)        <- pinned
+//   yellow  a flame that grows with "How bad?", its word, five flames  <- scrolls
+//   middle  What did you feel? · When did it start? · Anything help?   <- scrolls
+//   footer  error · Save · "No heartburn"        <- pinned
 //
-// The chest-pain line is always part of the screen (CLAUDE.md, FR-03
-// Scenario 4): last in the scroll area, in small text, in every state (the
-// form, or the message while an edit loads, fails or is gone). It was pinned
-// in the footer, then under "When did it start?"; both dominated the screen
-// (your calls, 2026-12-30). There's no "Pick 1–5" hint: Save simply stays off
-// until a severity is picked (removed 2026-12-30).
-//
-// Ticking Trouble swallowing or Vomiting shows the "Contact your GP soon"
+// Ticking Chest pain shows when to call 112 or 999, and only then: nobody else
+// sees it (the owner's decision, 2027-01-01). Ticking Trouble swallowing or Vomiting shows the "Contact your GP soon"
 // card right away, under "What did you feel?" (FR-03 Scenario 3), so the
 // advice never depends on reaching Saved: an edit goes straight back.
 // Saved shows it too; Today and History only show a small hazard triangle on the entry.
@@ -44,34 +37,40 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { ChestPainNotice } from '@/components/ChestPainNotice';
 import { Chip } from '@/components/Chip';
+import { ColourTop } from '@/components/ColourTop';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { logContent, LogFooter, LogHeader, Section } from '@/components/LogScreenParts';
+import { LoadError } from '@/components/DayLog';
+import { LogBody, LogFooter, LogHeader, Picked, Section, useLogPictureHeight } from '@/components/LogScreenParts';
+import { ASPECT, Mascot } from '@/components/Mascot';
+import { PictureRow } from '@/components/PictureTile';
 import { PillButton } from '@/components/PillButton';
 import { GpCard } from '@/components/GpCard';
-import { SeverityOption } from '@/components/SeverityOption';
+import { Flame, SeverityOption } from '@/components/SeverityOption';
+import { TextLink } from '@/components/TextLink';
 import { TimeField } from '@/components/TimeField';
 import { getLiveReflux, getReflux, insertReflux, updateReflux } from '@/db/db';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useRevealCard } from '@/hooks/useRevealCard';
 import { useEntryTime } from '@/hooks/useEntryTime';
 import { oneParam } from '@/lib/params';
 import {
   EMPTY_REFLUX_FORM,
   EPISODE_SEVERITIES,
-  hasRefluxRedFlag,
   hasUnsavedRefluxChoices,
   noHeartburn,
-  REFLUX_GP_MESSAGE,
-  REFLUX_GP_TITLE,
+  refluxFlag,
+  refluxNotes,
   refluxFormOf,
   refluxTagsInGroup,
   sameRefluxForm,
   SEVERITY_LABEL,
   toggleRefluxTag,
   toNewReflux,
+  type EpisodeSeverity,
   type NewReflux,
   type RefluxForm,
+  type RefluxTag,
   type RefluxTagGroup,
 } from '@/lib/reflux';
 import { leaveDecision } from '@/lib/stool';
@@ -85,9 +84,15 @@ const TAG_SECTIONS: readonly { group: RefluxTagGroup; title: string }[] = [
   { group: 'help', title: 'Anything help?' },
 ];
 
+/** The flame's height at most, and what the rest of the screen needs. */
+const PICTURE = { max: 150, rest: 590 };
+/** The flame grows with how bad it was: its share of the picture's height. */
+const FLAME_SHARE: Record<EpisodeSeverity, number> = { 1: 0.6, 2: 0.7, 3: 0.8, 4: 0.9, 5: 1 };
+
 export default function LogRefluxScreen() {
   const { colors } = useTheme();
   const db = useSQLiteContext();
+  const pictureHeight = useLogPictureHeight(PICTURE);
   const params = useLocalSearchParams<Record<'undoneId' | 'editId' | 'day' | 'time', string | string[] | undefined>>();
   const undoneId = oneParam(params.undoneId);
   const editId = oneParam(params.editId);
@@ -99,6 +104,7 @@ export default function LogRefluxScreen() {
   const savingRef = useRef(false); // instant double-tap guard
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const reduceMotion = useReduceMotion();
+  const card = useRevealCard(scrollRef, reduceMotion); // a red flag ticked: its card comes into view
   const touchedRef = useRef(false); // a late pre-fill must not overwrite taps
   // Edit mode: loading until the entry is read; missing if undone or unknown;
   // failed if the read itself went wrong (the entry may still exist: Try again).
@@ -191,8 +197,17 @@ export default function LogRefluxScreen() {
     setForm(update);
   }
 
-  /** To "When was it?", at the top. */
-  const scrollToTime = () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+  /** Flips a tag; ticking a red flag brings its card into view. */
+  function toggleTag(tag: RefluxTag, on: boolean) {
+    const title = on ? (refluxNotes([tag])[0]?.title ?? null) : null;
+    card.reveal(title, refluxNotes(form.tags).some((note) => note.title === title));
+    changeForm((f) => toggleRefluxTag(f, tag, on));
+  }
+
+  /** To "When was it?". */
+  const scrollToTime = card.scrollToBody;
+  /** To the flames, at the top. */
+  const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
 
   /**
    * Saves `entry` (new, or an update in edit mode), then opens Saved (new) or
@@ -224,8 +239,10 @@ export default function LogRefluxScreen() {
       const id = await insertReflux(db, entry);
       setSaved(true);
       disablePrevention();
-      const redFlag = entry.severity > 0 && hasRefluxRedFlag(entry.tags);
-      router.replace({ pathname: '/saved', params: { id, kind: 'reflux', ...when.params, ...(redFlag ? { redFlag: '1' } : {}) } });
+      // "No heartburn" after Chest pain: the card said the pain isn't heartburn, so
+      // that's a fair answer. Saved still shows when to call 112, and no cheering.
+      const redFlag = entry.severity > 0 ? refluxFlag(entry.tags) : form.tags.has('chest_pain') ? refluxFlag(['chest_pain']) : undefined;
+      router.replace({ pathname: '/saved', params: { id, kind: 'reflux', ...when.params, ...(redFlag ? { redFlag } : {}) } });
     } catch {
       savingRef.current = false;
       setSaving(false);
@@ -248,100 +265,108 @@ export default function LogRefluxScreen() {
   const canSave = form.severity !== null && !when.missing && !saving && !editBlocked;
   const canSaveNone = !when.missing && !saving && !editBlocked;
   /** A greyed button for want of a time: a tap scrolls up to "When was it?". */
-  const onPressWithoutTime = when.missing && !saving ? scrollToTime : undefined;
+  const needsTime = when.missing && !saving;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['top', 'bottom']}>
-      <LogHeader title={editId ? 'Change this heartburn log' : 'Heartburn or reflux?'} onClose={() => router.back()} />
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['bottom']}>
+      <LogHeader
+        color="topHeartburn"
+        title={editId ? 'Change this heartburn log' : 'Heartburn or reflux?'}
+        onClose={() => router.back()}
+      />
 
-      <ScrollView ref={scrollRef} contentContainerStyle={logContent}>
-        {editId && edit.status === 'loading' ? <AppText color="muted">Loading this entry…</AppText> : null}
-        {editId && edit.status === 'missing' ? (
-          <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
-        ) : null}
-        {editId && edit.status === 'failed' ? (
-          <Section>
-            <AppText color="brickText">Couldn&apos;t load this entry.</AppText>
-            <PillButton label="Try again" variant="second" onPress={retryEdit} />
-          </Section>
-        ) : null}
-        {prefillFailed ? (
-          <Section>
-            <AppText color="brickText">Couldn&apos;t bring back your last choices.</AppText>
-            <PillButton label="Try again" variant="second" onPress={retryPrefill} />
-          </Section>
-        ) : null}
-
-        <TimeField when={when} />
-
+      <ScrollView ref={scrollRef} onLayout={card.onViewLayout}>
+        {/* Group 1: how bad, pick one. The picked word shows large above the flames. */}
         {showForm ? (
-          <>
-            {/* Group 1: how bad, pick one. The picked word shows on the right. */}
-            <Section
-              title="How bad?"
-              aside={form.severity !== null ? <AppText weight="extraBold">{SEVERITY_LABEL[form.severity]}</AppText> : null}>
-              <View accessibilityRole="radiogroup" style={styles.severities}>
-                {EPISODE_SEVERITIES.map((s) => (
+          <ColourTop color="topHeartburn">
+            <Picked height={pictureHeight} title={form.severity !== null ? SEVERITY_LABEL[form.severity] : 'How bad was it?'}>
+              {form.severity !== null ? (
+                <Flame size={pictureHeight * FLAME_SHARE[form.severity]} />
+              ) : (
+                <Mascot mood="thinking" size={pictureHeight / ASPECT} />
+              )}
+            </Picked>
+            <PictureRow label="How bad?" count={EPISODE_SEVERITIES.length}>
+              {(width) =>
+                EPISODE_SEVERITIES.map((s) => (
                   <SeverityOption
                     key={s}
                     severity={s}
+                    width={width}
                     selected={form.severity === s}
-                    lit={form.severity !== null && s <= form.severity}
                     onSelect={(picked) => changeForm((f) => ({ ...f, severity: picked }))}
                   />
-                ))}
-              </View>
-            </Section>
-
-            {/* Groups 2-4: tick any. */}
-            {TAG_SECTIONS.map((section) => (
-              <Section key={section.group} title={section.title}>
-                <View style={styles.chips}>
-                  {refluxTagsInGroup(section.group).map((t) => (
-                    <Chip
-                      key={t.key}
-                      label={t.label}
-                      selected={form.tags.has(t.key)}
-                      onToggle={(on) => changeForm((f) => toggleRefluxTag(f, t.key, on))}
-                    />
-                  ))}
-                </View>
-                {/* The GP card appears as soon as a red flag is ticked, right
-                    under the symptoms. TalkBack announces it (live region). */}
-                {section.group === 'feel' && hasRefluxRedFlag(form.tags) ? (
-                  <View accessibilityLiveRegion="polite">
-                    <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} />
-                  </View>
-                ) : null}
-              </Section>
-            ))}
-          </>
+                ))
+              }
+            </PictureRow>
+          </ColourTop>
         ) : null}
-        {/* The chest-pain line: always shown, last on the screen, in every
-            state (form, edit loading, failed or gone). */}
-        <ChestPainNotice />
+
+        <LogBody onLayout={card.onBodyLayout}>
+          {editId && edit.status === 'loading' ? <AppText color="muted">Loading this entry…</AppText> : null}
+          {editId && edit.status === 'missing' ? (
+            <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
+          ) : null}
+          {editId && edit.status === 'failed' ? <LoadError text="Couldn't load this entry." onRetry={retryEdit} /> : null}
+          {prefillFailed ? <LoadError text="Couldn't bring back your last choices." onRetry={retryPrefill} /> : null}
+
+          <TimeField when={when} />
+
+          {/* Groups 2-4: tick any. */}
+          {showForm
+            ? TAG_SECTIONS.map((section) => (
+                <Section
+                  key={section.group}
+                  title={section.title}
+                  onLayout={section.group === 'feel' ? card.onSectionLayout : undefined}>
+                  <View style={styles.chips}>
+                    {refluxTagsInGroup(section.group).map((t) => (
+                      <Chip
+                        key={t.key}
+                        label={t.label}
+                        selected={form.tags.has(t.key)}
+                        onToggle={(on) => toggleTag(t.key, on)}
+                      />
+                    ))}
+                  </View>
+                  {/* The GP card appears as soon as a red flag is ticked, right
+                      under the symptoms. TalkBack announces it (live region). */}
+                  {section.group === 'feel'
+                    ? refluxNotes(form.tags).map((note) => (
+                        <View key={note.title} accessibilityLiveRegion="polite" onLayout={(e) => card.onCardLayout(note.title, e)} testID="red-flag-note">
+                          <GpCard {...note} />
+                        </View>
+                      ))
+                    : null}
+                </Section>
+              ))
+            : null}
+        </LogBody>
       </ScrollView>
 
       {/* Pinned footer: always on screen. */}
       <LogFooter error={error}>
         <PillButton
-          label="No heartburn"
-          variant="second"
-          size="lg"
-          onPress={tapNoHeartburn}
-          disabled={!canSaveNone}
-          onPressDisabled={onPressWithoutTime}
-          accessibilityLabel={when.missing ? 'No heartburn, choose a time first' : 'No heartburn'}
-        />
-        <PillButton
           label="Save"
           size="lg"
           onPress={() => saveEntry(toNewReflux(form, when.moment()))}
           disabled={!canSave}
-          onPressDisabled={onPressWithoutTime}
+          onPressDisabled={needsTime ? scrollToTime : form.severity === null && showForm && !saving ? scrollToTop : undefined}
+          // Only ask how bad it was while the flames are on screen (not on an edit that hasn't loaded).
           accessibilityLabel={
-            when.missing ? 'Save, choose a time first' : form.severity === null ? 'Save, pick how bad it was first' : 'Save'
+            when.missing
+              ? 'Save, choose a time first'
+              : form.severity === null && showForm
+                ? 'Save, pick how bad it was first'
+                : 'Save'
           }
+        />
+        <TextLink
+          label="No heartburn"
+          onPress={tapNoHeartburn}
+          disabled={!canSaveNone}
+          onPressDisabled={needsTime ? scrollToTime : undefined}
+          accessibilityLabel={when.missing ? 'No heartburn, choose a time first' : 'No heartburn'}
         />
       </LogFooter>
 
@@ -372,6 +397,5 @@ export default function LogRefluxScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  severities: { flexDirection: 'row', gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

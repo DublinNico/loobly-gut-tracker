@@ -2,9 +2,11 @@
 // app/log-stool.tsx: the Log stool modal (FR-01 #5)
 // -----------------------------------------------------------------------------
 // Layout (docs/REDESIGN.md, Log stool):
-//   top     "What did it look like?" + X (close, saves nothing)  <- pinned
-//   middle  7 Bristol rows + symptom chips  <- scrolls
-//   footer  Nothing passed | Save           <- pinned, always visible
+//   top     "What did it look like?" + X (close, saves nothing)   <- pinned
+//   lime    the picked type, large, its name and its range, then
+//           all seven types in one row                            <- scrolls
+//   middle  when (only for a past day) + symptom chips            <- scrolls
+//   footer  Save, and "Nothing passed" as a link                  <- pinned
 // The footer sits OUTSIDE the ScrollView, so Save is reachable without
 // scrolling on every phone size (CLAUDE.md: a log takes under 10 seconds).
 //
@@ -29,17 +31,23 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
+import { BristolIcon } from '@/components/BristolIcon';
 import { BristolOption } from '@/components/BristolOption';
 import { Chip } from '@/components/Chip';
-import { ChipGrid } from '@/components/ChipGrid';
+import { ColourTop, Ground } from '@/components/ColourTop';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { logContent, LogFooter, LogHeader, Section } from '@/components/LogScreenParts';
+import { LogBody, LogFooter, LogHeader, Picked, Section, useLogPictureHeight } from '@/components/LogScreenParts';
+import { ASPECT, Mascot } from '@/components/Mascot';
+import { PictureRow } from '@/components/PictureTile';
 import { PillButton } from '@/components/PillButton';
-import { GpCard } from '@/components/GpCard';
+import { LoadError } from '@/components/DayLog';
+import { GP_CARD_TITLE, GpCard } from '@/components/GpCard';
+import { TextLink } from '@/components/TextLink';
 import { TimeField } from '@/components/TimeField';
 import { getLiveStool, getStool, insertStool, updateStool } from '@/db/db';
-import { BRISTOL_TYPES } from '@/lib/bristol';
+import { BRISTOL_TYPES, bristolInfo } from '@/lib/bristol';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useRevealCard } from '@/hooks/useRevealCard';
 import { useEntryTime } from '@/hooks/useEntryTime';
 import { oneParam } from '@/lib/params';
 import {
@@ -47,6 +55,7 @@ import {
   hasRedFlag,
   hasUnsavedChoices,
   leaveDecision,
+  rangeSentence,
   sameForm,
   SYMPTOM_LABEL,
   toNewStool,
@@ -66,19 +75,27 @@ const SYMPTOM_CHIPS: readonly { key: keyof StoolSymptoms; label: string; warning
   { key: 'black', label: SYMPTOM_LABEL.black, warning: true },
 ];
 
+/** The picture's height at most, and what the rest of the screen takes: so the chips and Save show without scrolling. */
+const PICTURE = { max: 240, rest: 590 };
+/** The drawing's width, as a share of that height. */
+const DRAWING = 1.2;
+
 export default function LogStoolScreen() {
   const { colors } = useTheme();
   const db = useSQLiteContext();
+  const pictureHeight = useLogPictureHeight(PICTURE);
   // oneParam: a missing, empty or repeated parameter becomes null (review fix B).
   const params = useLocalSearchParams<Record<'undoneId' | 'editId' | 'day' | 'time', string | string[] | undefined>>();
   const undoneId = oneParam(params.undoneId);
   const editId = oneParam(params.editId);
   const when = useEntryTime(params); // now, or a day and time (History's "+ Add to this day")
   // Edit mode: the entry as it was loaded ('loading' until then, 'missing' if
-  // it was undone or never existed). Save stays off until it's 'ready'.
-  const [edit, setEdit] = useState<{ status: 'loading' } | { status: 'ready'; original: StoolForm } | { status: 'missing' }>(
-    { status: 'loading' },
-  );
+  // it was undone or never existed, 'failed' if the read itself went wrong: the
+  // entry may still be there, so Try again). Save stays off until it's 'ready'.
+  const [edit, setEdit] = useState<
+    { status: 'loading' } | { status: 'ready'; original: StoolForm } | { status: 'missing' } | { status: 'failed' }
+  >({ status: 'loading' });
+  const [editAttempt, setEditAttempt] = useState(0);
 
   // The form: which type is picked and which symptoms are ticked.
   const [form, setForm] = useState<StoolForm>(EMPTY_STOOL_FORM);
@@ -88,10 +105,10 @@ export default function LogStoolScreen() {
   // A ref changes instantly (state waits for the next render), so two taps
   // in the same frame still see `true` on the second one.
   const savingRef = useRef(false);
-  // A greyed Save (no type picked) scrolls to the Bristol types.
+  // A greyed Save scrolls to what's missing: the types at the top, or the time.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const typesYRef = useRef(0);
   const reduceMotion = useReduceMotion(); // Reduce Motion: jump there, don't glide
+  const card = useRevealCard(scrollRef, reduceMotion); // Blood or Black ticked: the GP card comes into view
   // Has the user changed anything yet? If so, a late pre-fill must not
   // overwrite their taps (review fix C).
   const touchedRef = useRef(false);
@@ -184,12 +201,18 @@ export default function LogStoolScreen() {
         setEdit({ status: 'ready', original });
       })
       .catch(() => {
-        if (!cancelled) setEdit({ status: 'missing' });
+        if (!cancelled) setEdit({ status: 'failed' });
       });
     return () => {
       cancelled = true;
     };
-  }, [db, editId]);
+  }, [db, editId, editAttempt]);
+
+  /** Try again after a failed edit read. */
+  function retryEdit() {
+    setEdit({ status: 'loading' });
+    setEditAttempt((n) => n + 1);
+  }
 
   /** Every user change goes through here, so the pre-fill knows to stay out. */
   function changeForm(update: (f: StoolForm) => StoolForm) {
@@ -199,11 +222,12 @@ export default function LogStoolScreen() {
 
   /** Flips one symptom on or off. `...` copies the old values, then overrides one. */
   function toggleSymptom(key: keyof StoolSymptoms, on: boolean) {
+    card.reveal(on && (key === 'blood' || key === 'black') ? GP_CARD_TITLE : null, hasRedFlag(form.symptoms));
     changeForm((f) => ({ ...f, symptoms: { ...f.symptoms, [key]: on } }));
   }
 
-  /** To "When was it?", at the top. */
-  const scrollToTime = () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+  /** To "When was it?", just under the coloured top. */
+  const scrollToTime = card.scrollToBody;
 
   /** Save (passed = true) or Nothing passed (passed = false). */
   async function save(passed: boolean) {
@@ -252,83 +276,115 @@ export default function LogStoolScreen() {
 
   // In edit mode, nothing can be saved until the entry has loaded.
   const editBlocked = editId !== null && edit.status !== 'ready';
+  // Until then the form is hidden too (as on Log heartburn): an empty form would
+  // look like the entry had lost its answers, and taps on it would be overwritten.
+  const showForm = !editBlocked;
   const canSave = form.bristolType !== null && !when.missing && !saving && !editBlocked;
 
-  return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['top', 'bottom']}>
-      <LogHeader title={editId ? 'Change this entry' : 'What did it look like?'} onClose={() => router.back()} />
+  const picked = form.bristolType;
 
-      <ScrollView ref={scrollRef} contentContainerStyle={logContent}>
-        {editId && edit.status === 'missing' ? (
-          <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['bottom']}>
+      <LogHeader color="topStool" title={editId ? 'Change this entry' : 'What did it look like?'} onClose={() => router.back()} />
+
+      <ScrollView ref={scrollRef} onLayout={card.onViewLayout}>
+        {/* Group 1: the Bristol scale, a radio group (pick one). */}
+        {showForm ? (
+          <ColourTop color="topStool">
+            <Picked
+              height={pictureHeight}
+              title={picked ? bristolInfo(picked).label : 'Which is closest?'}
+              message={picked ? rangeSentence(picked) : 'Tap the picture that looks most like it.'}>
+              {picked ? (
+                <>
+                  <BristolIcon type={picked} size={pictureHeight * DRAWING} />
+                  <Ground width={pictureHeight * DRAWING * 0.78} />
+                </>
+              ) : (
+                <Mascot mood="thinking" size={pictureHeight / ASPECT} />
+              )}
+            </Picked>
+            <PictureRow label="Stool type" count={BRISTOL_TYPES.length} overflow="scroll">
+              {(width) =>
+                BRISTOL_TYPES.map((b) => (
+                  <BristolOption
+                    key={b.type}
+                    type={b.type}
+                    width={width}
+                    selected={picked === b.type}
+                    onSelect={(type) => changeForm((f) => ({ ...f, bristolType: type }))}
+                  />
+                ))
+              }
+            </PictureRow>
+          </ColourTop>
         ) : null}
 
-        <TimeField when={when} />
+        <LogBody onLayout={card.onBodyLayout}>
+          {editId && edit.status === 'loading' ? <AppText color="muted">Loading this entry…</AppText> : null}
+          {editId && edit.status === 'missing' ? (
+            <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
+          ) : null}
 
-        {/* Group 1: the Bristol scale, a radio group (pick one). */}
-        <View
-          accessibilityRole="radiogroup"
-          style={styles.group}
-          onLayout={(e) => (typesYRef.current = e.nativeEvent.layout.y)}>
-          {BRISTOL_TYPES.map((b) => (
-            <BristolOption
-              key={b.type}
-              type={b.type}
-              selected={form.bristolType === b.type}
-              onSelect={(type) => changeForm((f) => ({ ...f, bristolType: type }))}
-            />
-          ))}
-        </View>
+          {editId && edit.status === 'failed' ? <LoadError text="Couldn't load this entry." onRetry={retryEdit} /> : null}
 
-        {/* Group 2: symptoms, checkboxes (tick any). */}
-        <Section title="Anything else?">
-          <ChipGrid>
-            {SYMPTOM_CHIPS.map((c) => (
-              <Chip
-                key={c.key}
-                label={c.label}
-                dense
-                warning={c.warning}
-                selected={form.symptoms[c.key]}
-                onToggle={(on) => toggleSymptom(c.key, on)}
-              />
-            ))}
-          </ChipGrid>
-          {/* Blood or Black ticked: the GP card shows right here, as on the
-              heartburn form. An edit goes back to Today or History (not Saved), which
-              only shows a small triangle, so this is where an edit sees it. */}
-          {hasRedFlag(form.symptoms) ? <GpCard /> : null}
-        </Section>
+          <TimeField when={when} />
+
+          {/* Group 2: symptoms, checkboxes (tick any). */}
+          {showForm ? (
+            <Section title="Anything else?" onLayout={card.onSectionLayout}>
+              <View style={styles.chips}>
+                {SYMPTOM_CHIPS.map((c) => (
+                  <Chip
+                    key={c.key}
+                    label={c.label}
+                    warning={c.warning}
+                    selected={form.symptoms[c.key]}
+                    onToggle={(on) => toggleSymptom(c.key, on)}
+                  />
+                ))}
+              </View>
+              {/* Blood or Black ticked: the GP card shows right here, as on the
+                  heartburn form. An edit goes back to Today or History (not Saved), which
+                  only shows a small triangle, so this is where an edit sees it:
+                  it scrolls into view, and TalkBack announces it. */}
+              {hasRedFlag(form.symptoms) ? (
+                <View accessibilityLiveRegion="polite" onLayout={(e) => card.onCardLayout(GP_CARD_TITLE, e)} testID="red-flag-note">
+                  <GpCard />
+                </View>
+              ) : null}
+            </Section>
+          ) : null}
+        </LogBody>
       </ScrollView>
 
       {/* Pinned footer: outside the ScrollView, so always on screen. */}
       <LogFooter error={error}>
         <PillButton
-          label="Nothing passed"
-          variant="second"
-          size="lg"
-          onPress={() => save(false)}
-          disabled={saving || editBlocked || when.missing}
-          onPressDisabled={when.missing && !saving ? scrollToTime : undefined}
-          accessibilityLabel={`Tried, nothing passed${when.missing ? ', choose a time first' : ''}`}
-        />
-        <PillButton
           label="Save"
           size="lg"
           onPress={() => save(true)}
           disabled={!canSave}
-          // Greyed out for want of a type: a tap scrolls to the types, so it
+          // Greyed out for want of a type: a tap scrolls up to the types, so it
           // always shows a result (CLAUDE.md Motion: respond fast).
           onPressDisabled={
             when.missing && !saving
               ? scrollToTime
-              : form.bristolType === null && !saving && !editBlocked
-                ? () => scrollRef.current?.scrollTo({ y: typesYRef.current, animated: !reduceMotion })
+              : picked === null && !saving && !editBlocked
+                ? () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion })
                 : undefined
           }
+          // Only ask for a type while the types are on screen (not on an edit that hasn't loaded).
           accessibilityLabel={
-            when.missing ? 'Save, choose a time first' : form.bristolType === null ? 'Save, pick a type first' : 'Save'
+            when.missing ? 'Save, choose a time first' : picked === null && showForm ? 'Save, pick a type first' : 'Save'
           }
+        />
+        <TextLink
+          label="Nothing passed"
+          onPress={() => save(false)}
+          disabled={saving || editBlocked || when.missing}
+          onPressDisabled={when.missing && !saving ? scrollToTime : undefined}
+          accessibilityLabel={`Tried, nothing passed${when.missing ? ', choose a time first' : ''}`}
         />
       </LogFooter>
 
@@ -348,5 +404,5 @@ export default function LogStoolScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  group: { gap: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

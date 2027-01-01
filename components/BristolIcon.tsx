@@ -1,9 +1,8 @@
 // =============================================================================
 // components/BristolIcon.tsx: the little drawing for each Bristol type
 // -----------------------------------------------------------------------------
-// Brown shapes in a pale box (docs/REDESIGN.md, Log stool image). The drawing
-// is the same in both modes; only the box changes.
-// DECORATIVE: hidden from screen readers, because the row's text already says
+// Brown shapes, large on Log stool, and small on its tiles and in a day's log.
+// DECORATIVE: hidden from screen readers, because the words beside it already say
 // "Type 4: Smooth and soft, Healthy".
 // =============================================================================
 
@@ -12,11 +11,6 @@ import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 
 import { useTheme } from '@/hooks/useTheme';
 import type { BristolType } from '@/lib/stool';
-import { radii } from '@/theme';
-
-/** The drawings' own size. */
-const WIDTH = 80;
-const HEIGHT = 50;
 
 /** Circles as [x, y, radius]. */
 const LUMPS: Partial<Record<BristolType, readonly [number, number, number][]>> = {
@@ -29,36 +23,39 @@ const PUDDLE = 'M14 31c0-5 7-5 13-5 5 0 6-5 11.5-5s7 4 12 4c8 0 15 1 15 6 0 4.5-
 
 type BristolIconProps = {
   type: BristolType;
-  /** Width in dp; height follows the drawing's 80:50 shape. */
-  size?: number;
-  /** On a picked row the box is white. */
-  selected?: boolean;
+  /** Width in dp; the height follows (BRISTOL_ASPECT). */
+  size: number;
+  /** On a small tile that isn't picked: a lighter brown in dark mode, or it can't be seen. */
+  onTile?: boolean;
 };
 
-export function BristolIcon({ type, size = WIDTH, selected = false }: BristolIconProps) {
+/** height / width of the drawing. */
+export const BRISTOL_ASPECT = 34 / 56;
+
+export function BristolIcon({ type, size, onTile = false }: BristolIconProps) {
   const { colors } = useTheme();
-  const brown = colors.stool;
+  const brown = onTile ? colors.stoolOnTile : colors.stool;
+  // The shine only shows when the drawing is big enough to see it.
+  const shine = onTile ? brown : colors.stoolShine;
+  const height = size * BRISTOL_ASPECT;
   return (
     // aria-hidden goes on a View because an <svg> on web doesn't take it.
-    <View
-      aria-hidden
-      testID={`bristol-icon-${type}`}
-      style={{
-        width: size,
-        height: (size * HEIGHT) / WIDTH,
-        borderRadius: (radii.picture * size) / WIDTH,
-        backgroundColor: selected ? colors.pictureBoxSelected : colors.pictureBox,
-      }}>
-      <Svg width={size} height={(size * HEIGHT) / WIDTH} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} fill="none">
+    <View aria-hidden testID={`bristol-icon-${type}`} style={{ width: size, height }}>
+      <Svg width={size} height={height} viewBox="12 8 56 34" fill="none">
         {LUMPS[type]?.map(([x, y, r]) => <Circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={brown} />)}
+        {LUMPS[type]?.map(([x, y, r]) => <Circle key={`${x}-${y}-shine`} cx={x - r / 3} cy={y - r / 3} r={r / 5} fill={shine} />)}
         {type === 3 ? (
           <>
             <Path d="M22.5 25h35" stroke={brown} strokeWidth={15} strokeLinecap="round" />
+            <Path d="M24 21.5h3" stroke={shine} strokeWidth={2} strokeLinecap="round" />
             <Path d="M29.5 18.5l3 5.5M39 27l2 5M50.5 18.5l3 5" stroke={colors.stoolCrack} strokeWidth={1.8} strokeLinecap="round" />
           </>
         ) : null}
         {type === 4 ? (
-          <Path d="M19 30C24 17 33 17 40 25S56 31 61 21" stroke={brown} strokeWidth={11} strokeLinecap="round" />
+          <>
+            <Path d="M19 30C24 17 33 17 40 25S56 31 61 21" stroke={brown} strokeWidth={11} strokeLinecap="round" />
+            <Path d="M21.5 27c3-4.6 7.5-6 12-3" stroke={shine} strokeWidth={2.2} strokeLinecap="round" />
+          </>
         ) : null}
         {type === 5 ? (
           <>

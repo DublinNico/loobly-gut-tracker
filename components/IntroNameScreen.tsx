@@ -92,7 +92,7 @@ export function NameScreen({ still }: { still: boolean }) {
       }}>
       <Animated.View style={gusStyle} testID="intro-name-gus">
         {/* Still here: only the shrink moves him (the idle drop-in would repeat screen 1). */}
-        <Mascot mood="onIntro" size={NAME_GUS_SIZE} />
+        <Mascot mood="waving" size={NAME_GUS_SIZE} />
       </Animated.View>
       <Animated.View style={nameStyle}>
         <Wordmark width={220} />

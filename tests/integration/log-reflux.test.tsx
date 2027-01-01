@@ -13,7 +13,8 @@ import { Dimensions, StyleSheet } from 'react-native';
 import TodayScreen from '@/app/(tabs)/index';
 import LogRefluxScreen from '@/app/log-reflux';
 import SavedScreen from '@/app/saved';
-import { REFLUX_GP_TITLE } from '@/lib/reflux';
+import { CHEST_PAIN_MESSAGE, CHEST_PAIN_TITLE, REFLUX_GP_TITLE } from '@/lib/reflux';
+import { touchTarget } from '@/theme';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
 // ---- Fakes for the edges ----------------------------------------------------
@@ -85,7 +86,6 @@ const tagsOf = (id: string) =>
   );
 const SAVE = { name: /^Save/ };
 const NONE = { name: 'No heartburn' };
-const CHEST_PAIN = /Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn\. Call 112 or 999\./;
 
 /** Makes reads whose SQL contains `match` fail (or never finish, with 'hang'). */
 function breakReads(match: string, how: 'fail' | 'hang' = 'fail') {
@@ -144,6 +144,8 @@ describe('Log heartburn: an episode (Scenario 1)', () => {
   it('TC-FR03-01 SAVE stays off until a severity is picked (no hint line: removed 2026-12-30)', async () => {
     await openLog();
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
+    // The exact words: TalkBack says why Save is greyed out.
+    expect(screen.getByRole('button', { name: 'Save, pick how bad it was first' })).toBeDisabled();
     expect(screen.queryByText(/Pick 1–5/)).toBeNull();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Nausea' }));
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
@@ -309,57 +311,166 @@ describe('Red flags (Scenario 3)', () => {
 });
 
 describe('Footer', () => {
-  // BVA at the limit (1.3): above it the words would split on a narrow phone.
-  it.each([
-    [1, 'row'],
-    [1.3, 'row'],
-    [1.4, 'column'],
-  ])('TC-FR03-07 NO HEARTBURN comes before SAVE; at font size %s they form a %s', async (fontScale, direction) => {
+  it.each([1, 2])('TC-FR03-07 Save, then "No heartburn" as a link under it, at font size %s too', async (fontScale) => {
     const window = Dimensions.get('window');
     Dimensions.set({ window: { ...window, fontScale } });
     await openLog();
-    const none = screen.getByRole('button', { name: 'No heartburn' });
     const save = screen.getByRole('button', { name: /^Save/ });
-    const row = none.parent!.parent!; // each button sits in its own share of the row
-    expect(StyleSheet.flatten(row.props.style).flexDirection).toBe(direction);
-    expect(row.children).toEqual([none.parent, save.parent]);
+    const none = screen.getByRole('button', { name: 'No heartburn' });
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.indexOf(none)).toBe(buttons.indexOf(save) + 1);
+    expect(StyleSheet.flatten(none.props.style).minHeight).toBeGreaterThanOrEqual(touchTarget);
     await screen.unmount();
     Dimensions.set({ window });
   });
 });
 
-describe('The chest-pain line (Scenario 4)', () => {
-  it('TC-FR03-04 is on screen in a new log, before anything is picked', async () => {
+describe('The flame on top', () => {
+  it('TC-FR03-08 asks first; then the picked word shows large and the flame grows with it', async () => {
     await openLog();
-    expect(screen.getByText(CHEST_PAIN)).toBeTruthy();
+    expect(screen.getByText('How bad was it?')).toBeTruthy();
+    const biggest = () => Math.max(...screen.getAllByTestId('flame', { includeHiddenElements: true }).map((f) => Number(f.props.height ?? f.props.bbHeight)));
+    await fireEvent.press(screen.getByRole('radio', { name: '1, Mild' }));
+    expect(screen.getByText('Mild')).toBeTruthy();
+    const mild = biggest();
+    await fireEvent.press(screen.getByRole('radio', { name: '5, Severe' }));
+    expect(screen.getByText('Severe')).toBeTruthy();
+    expect(biggest()).toBeGreaterThan(mild);
+  });
+});
+
+describe('Chest pain (Scenario 4)', () => {
+  const tick = (name: string) => fireEvent.press(screen.getByRole('checkbox', { name }));
+
+  it('TC-FR03-04 no warning until Chest pain is ticked; then it says when to call 112 or 999; unticked, it goes', async () => {
+    await openLog();
+    await tick('Burning chest');
+    expect(screen.queryByText(/112/)).toBeNull();
+    await tick('Chest pain');
+    expect(screen.getByLabelText(`${CHEST_PAIN_TITLE}. ${CHEST_PAIN_MESSAGE}`)).toBeTruthy(); // before any severity or Save
+    expect(screen.queryByText(REFLUX_GP_TITLE)).toBeNull();
+    await tick('Chest pain');
+    expect(screen.queryByText(/112/)).toBeNull();
   });
 
-  it('TC-FR03-04 sits at the bottom of the form, after the last question, above the pinned footer', async () => {
-    await openLog();
-    const page = JSON.stringify(screen.toJSON());
-    const at = (text: string) => page.indexOf(text);
-    expect(at('Anything help?')).toBeGreaterThan(-1);
-    expect(at("isn't heartburn")).toBeGreaterThan(at('Anything help?')); // after the last question
-    expect(at("isn't heartburn")).toBeLessThan(at('No heartburn')); // not in the footer
-    expect(screen.getAllByLabelText(CHEST_PAIN)).toHaveLength(1); // once, and TalkBack reads it
+  it('TC-FR03-04 ticking it scrolls its card into view (once); an edit that opens with one does not jump', async () => {
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
+    const layoutCard = () =>
+      fireEvent(screen.getByTestId('red-flag-note'), 'layout', { nativeEvent: { layout: { x: 0, y: 300, width: 300, height: 130 } } });
+    try {
+      await openLog();
+      await tick('Chest pain');
+      await layoutCard();
+      await layoutCard(); // e.g. the phone is turned: no second jump
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      await screen.unmount();
+      addToday('r1', 4, ['chest_pain']);
+      await openLog({ editId: 'r1' });
+      await screen.findByText(CHEST_PAIN_TITLE);
+      await layoutCard();
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    } finally {
+      scrollTo.mockRestore();
+    }
   });
 
-  it('TC-FR03-04 ...while an edit is still loading', async () => {
+  it('TC-FR03-04 it scrolls to the card asked for, not its heading; also when that card is already there', async () => {
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: object) => void }, 'scrollTo').mockImplementation(() => {});
+    const layout = (box: Parameters<typeof fireEvent>[0], y: number, height: number) =>
+      fireEvent(box, 'layout', { nativeEvent: { layout: { x: 0, y, width: 300, height } } });
+    const lastY = () => (scrollTo.mock.calls.at(-1)![0] as { y: number }).y;
+    try {
+      await openLog();
+      await tick('Trouble swallowing');
+      await layout(screen.getByTestId('red-flag-note'), 500, 100);
+      expect(lastY()).toBe(500); // no view height reported here, so from the card's top
+      await tick('Chest pain'); // both cards are laid out: chest pain, the one asked for, is shown
+      const [chest, gp] = screen.getAllByTestId('red-flag-note');
+      await layout(gp, 700, 100);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      await layout(chest, 510, 180);
+      expect(lastY()).toBe(510);
+      await tick('Vomiting'); // its card is showing already, so nothing is laid out again
+      expect(lastY()).toBe(700);
+      expect(scrollTo).toHaveBeenCalledTimes(3);
+      await tick('Nausea'); // an ordinary one never moves the form
+      await tick('Vomiting'); // nor does unticking
+      expect(scrollTo).toHaveBeenCalledTimes(3);
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
+
+  it('TC-FR03-04 Chest pain, then "No heartburn": saves severity 0, and Saved keeps the card with calm Gus, no confetti or XP', async () => {
+    await openLog();
+    await tick('Chest pain');
+    await fireEvent.press(screen.getByRole('button', NONE));
+    const buttons = screen.getAllByRole('button', NONE);
+    await fireEvent.press(buttons[buttons.length - 1]); // the dialog's
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(rows()).toEqual([expect.objectContaining({ severity: 0 })]);
+    expect(tagsOf(rows()[0].id)).toEqual([]);
+    mockState.params = (router.replace.mock.calls[0][0] as { params: Record<string, string> }).params;
+    await render(<SavedScreen />);
+    expect(await screen.findByText('Logged.')).toBeTruthy();
+    expect(screen.getByText(CHEST_PAIN_MESSAGE)).toBeTruthy();
+    expect(screen.queryByLabelText('Gus the bean, cheering')).toBeNull();
+    expect(screen.queryAllByTestId('confetti-piece', { includeHiddenElements: true })).toHaveLength(0);
+    expect(screen.queryByText('+10 XP')).toBeNull();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('TC-FR03-04 Saved shows it too, with calm Gus and no XP', async () => {
+    mockState.params = await logEpisode(['Chest pain']);
+    await render(<SavedScreen />);
+    expect(await screen.findByText(CHEST_PAIN_MESSAGE)).toBeTruthy();
+    expect(screen.getByText('Logged.')).toBeTruthy();
+    expect(screen.queryByLabelText('Gus the bean, cheering')).toBeNull();
+    expect(screen.queryByText('+10 XP')).toBeNull();
+  });
+
+  it('TC-FR03-04 with Vomiting as well: both cards, even if the entry cannot be read back', async () => {
+    mockState.params = await logEpisode(['Chest pain', 'Vomiting']);
+    breakReads('FROM reflux_log');
+    await render(<SavedScreen />);
+    expect(await screen.findByText(CHEST_PAIN_MESSAGE)).toBeTruthy();
+    expect(screen.getByText(REFLUX_GP_TITLE)).toBeTruthy();
+  });
+
+  it('TC-FR03-04 Today: only the small triangle, and TalkBack hears the card\'s title', async () => {
+    addToday('r1', 4, ['chest_pain']);
+    await render(<TodayScreen />);
+    expect(await screen.findByLabelText(new RegExp(`^\\d.*\\. ${CHEST_PAIN_TITLE}$`))).toBeTruthy();
+    expect(screen.getByTestId('gp-warning')).toBeTruthy();
+    expect(screen.queryByTestId('gp-card')).toBeNull();
+  });
+
+  it('TC-FR03-04 Today: with Vomiting too, TalkBack hears both titles', async () => {
+    addToday('r1', 4, ['chest_pain', 'vomiting']);
+    await render(<TodayScreen />);
+    expect(await screen.findByLabelText(new RegExp(`^\\d.*\\. ${CHEST_PAIN_TITLE}\\. ${REFLUX_GP_TITLE}$`))).toBeTruthy();
+  });
+});
+
+describe('Opening an entry to change it', () => {
+  it('TC-FR06-03 says so while it loads, when it was deleted, and when it cannot be read', async () => {
+    // Exactly "Save": TalkBack must not ask for a choice that isn't on the screen.
+    const expectPlainSave = () => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await openLog({ editId: 'unknown' });
+    expect(await screen.findByText("This entry was deleted, so it can't be changed.")).toBeTruthy();
+    expectPlainSave();
+
     breakReads('FROM reflux_log r WHERE r.id = ? AND', 'hang');
     await openLog({ editId: 'x' });
     expect(screen.getByText('Loading this entry…')).toBeTruthy();
-    expect(screen.getByText(CHEST_PAIN)).toBeTruthy();
-  });
-
-  it('TC-FR03-04 ...when loading the edit fails or the entry was deleted', async () => {
-    await openLog({ editId: 'unknown' });
-    expect(await screen.findByText("This entry was deleted, so it can't be changed.")).toBeTruthy();
-    expect(screen.getByText(CHEST_PAIN)).toBeTruthy();
+    expectPlainSave();
 
     breakReads('FROM reflux_log');
     await openLog({ editId: 'x' });
     expect(await screen.findByText("Couldn't load this entry.")).toBeTruthy();
-    expect(screen.getByText(CHEST_PAIN)).toBeTruthy();
+    expectPlainSave();
   });
 });
 
@@ -395,7 +506,7 @@ describe('Undo, edit and delete', () => {
     expect(tagsOf('r1')).toEqual([]);
   });
 
-  it('TC-FR12-01 Today: the Heartburn tile opens the form; rows read severity and tags, or "No heartburn"', async () => {
+  it('TC-FR12-01 Today: the Heartburn button opens the form; rows read severity and tags, or "No heartburn"', async () => {
     addToday('r1', 3, ['burning_chest']);
     addToday('r2', 0);
     await render(<TodayScreen />);
@@ -409,14 +520,16 @@ describe('Undo, edit and delete', () => {
   it('TC-FR06-03 Today: Edit on a heartburn row opens Log heartburn in edit mode', async () => {
     addToday('r1', 3);
     await render(<TodayScreen />);
-    await fireEvent.press(await screen.findByRole('button', { name: /^Edit .*Heartburn 3/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^\d.*Heartburn 3/ })); // the row
+    await fireEvent.press(screen.getByRole('button', { name: /^Edit .*Heartburn 3/ }));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/log-reflux', params: { editId: 'r1' } });
   });
 
   it('TC-FR06-04 Today: Delete -> Delete soft-deletes a heartburn entry (row kept), gone from the list', async () => {
     addToday('r1', 3);
     await render(<TodayScreen />);
-    await fireEvent.press(await screen.findByRole('button', { name: /^Delete .*Heartburn 3/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^\d.*Heartburn 3/ })); // the row
+    await fireEvent.press(screen.getByRole('button', { name: /^Delete .*Heartburn 3/ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByText('Heartburn 3 · Uncomfortable')).toBeNull());
     expect(rows()[0].deleted_at).not.toBeNull();
@@ -426,6 +539,6 @@ describe('Undo, edit and delete', () => {
     breakReads('FROM reflux_log');
     await render(<TodayScreen />);
     expect(await screen.findByText("Couldn't load today's heartburn logs.")).toBeTruthy();
-    expect(screen.queryByText(/Nothing logged yet today/)).toBeNull();
+    expect(screen.queryByText(/Nothing is logged yet/)).toBeNull();
   });
 });

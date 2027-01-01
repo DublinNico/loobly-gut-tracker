@@ -24,6 +24,7 @@ Read this at the start of every session.
 | 9b | Add a forgotten entry to a past day (FR-29 #63) | ✅ Done (2027-01-01) |
 | Redesign | The "Gold" look on every screen, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
 | 10 | Badges on Insights and Saved (FR-21 #25) | ✅ Done (2027-01-01) |
+| Redesign 2 | "Big Gus": one strong colour per screen, big pictures, few boxes, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
 | 11+ | Medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
@@ -38,7 +39,41 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Support email set up, and added to `docs/support.md`.
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
-- [ ] Native splash (Gus on blue #7E9DC1, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+- [ ] Native splash (Gus on yellow #FFD23F, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Redesign 2: Big Gus, light and dark (2027-01-01)
+
+**Done**
+- Every screen has the new look. Each has its own top colour, with Gus or a big picture as the star.
+- Today: Gus says what's left in a full sentence. Four round buttons (Meals, Water, Heartburn, Mood) replace the tiles and the Daily goals card.
+- Saved: this week as seven circles, with the streak and XP.
+- History: each day is coloured by its stools, with a sign as well as the colour.
+- New "Chest pain" option on Log heartburn. Ticking it shows when to call 112 or 999.
+- No new packages and no change to the database tables. One new read-only query, for History's colours.
+- Tests: 1171 (was 1105). Phone test ✅.
+
+**Decisions** (made while testing)
+- Water is counted in glasses, not litres. Tap the amount to remove a glass, remove all or change the goal.
+- The chest pain warning shows only after ticking "Chest pain", not all the time. Tapping "No heartburn" next still saves that, but Saved keeps the warning, with a calm Gus and no XP shown.
+- A day with several kinds of stool shows a stripe for each, never an average.
+- History's title is the month alone, with the year in small text under it.
+- The launch screen and intro are yellow #FFD23F.
+
+**Fixed after the reviews and phone tests**
+- Warning cards scroll into view when ticked (Blood, Black and the heartburn ones).
+- Large text no longer splits mood names or calendar days. Today's log is fixed too (`logRow` in `lib/layout.ts`), checked on the phone.
+- Today moves on by itself at midnight.
+- An entry that can't be read for Edit says so, with Try again, instead of "deleted".
+- The screen reader hears a failed "Remove a glass", and both warnings on an entry that has two.
+- Log stool hides its form until the entry being edited has loaded, as Log heartburn does. Try again brings back the real entry.
+- On both of those screens, the screen reader no longer asks for a choice that isn't on the screen.
+
+**Left over**
+- README pictures still show the Gold look.
+- `CHANGELOG.md` needs catching up.
+- Nothing opens Settings yet.
+
+**Next:** the Insights charts (to confirm in its briefing).
 
 ## Stage 10: Badges (2027-01-01, FR-21 #25)
 
@@ -71,7 +106,7 @@ One list for everything that must be done before the first Play Store build. Tic
 **Decisions** (made while testing, so they differ from the original spec)
 - The main button is gold in light mode too, and "Log stool" scrolls with the page, under Gus.
 - Each kind of log has its own colour: stool brown, meals gold, heartburn orange, water blue, mood mint. Red is only for warnings.
-- The launch screen and intro are blue #7E9DC1 with near-black words.
+- The launch screen and intro are blue #7E9DC1 with near-black words (yellow since Big Gus).
 - The water amount shows on its tile only, not in the Daily goals card.
 
 **Left over**

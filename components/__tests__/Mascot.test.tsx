@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react-native';
 
 import { Mascot, type MascotMood } from '../Mascot';
 
-const MOODS: MascotMood[] = ['happy', 'waving', 'cheering', 'thinking', 'onIntro'];
+const MOODS: MascotMood[] = ['happy', 'waving', 'cheering', 'thinking', 'okay', 'meh', 'sad'];
 
 describe('Mascot', () => {
   it.each(MOODS)('draws the %s mood', async (mood) => {
@@ -76,14 +76,14 @@ describe('Mascot', () => {
     const R = require('react-native-reanimated') as { useReducedMotion: jest.Mock; withTiming: jest.Mock; withRepeat: jest.Mock };
     jest.clearAllMocks();
     R.useReducedMotion.mockReturnValue(false);
-    await render(<Mascot mood="onIntro" animation="intro" playKey={1} />);
+    await render(<Mascot mood="waving" animation="intro" playKey={1} />);
     const targets = R.withTiming.mock.calls.map((c) => c[0]);
     expect(targets.filter((t) => t === -22)).toHaveLength(2); // two waves
     expect(targets).toEqual(expect.arrayContaining([0, -10, 1.14, 0.84, 1]));
     expect(R.withRepeat).toHaveBeenCalledTimes(3); // then bob, sway, blink
     jest.clearAllMocks();
     R.useReducedMotion.mockReturnValue(true);
-    await render(<Mascot mood="onIntro" animation="intro" playKey={1} />);
+    await render(<Mascot mood="waving" animation="intro" playKey={1} />);
     expect(R.withTiming).not.toHaveBeenCalled();
   });
 });

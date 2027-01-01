@@ -2,14 +2,14 @@
 // app/intro.tsx: the first-launch intro (Stage 2b, FR-26 #33)
 // -----------------------------------------------------------------------------
 // Shown ONCE, the very first time the app opens (app/_layout.tsx decides),
-// on blue #7E9DC1. docs/animations.md 1 and 2:
+// on yellow #FFD23F, in light and dark. docs/animations.md 1 and 2:
 //
 //   Screen 1 (1.3s): Gus drops in from high up, squashes as he lands (light
 //                    buzz), waves twice, starts to bob.
 //   Screen 2 (1.4s): Gus shrinks up into place, the "Loobly" name pops
 //                    in, then "Get to know your gut" rises in.
-//   Exit (0.4s): Gus and the name fade out, then the blue fades to Today's
-//   page colour (light or dark), so Today fades in on the same colour (no jump).
+//   Exit (0.4s): Gus and the name fade out, then the yellow fades to Today's top
+//   colour (the same yellow, or night blue), so Today fades in without a jump.
 //   Then: remembered as seen (user_profile.intro_seen_at) and on to Today
 //   (onboarding takes Today's place when it's built).
 //
@@ -40,7 +40,7 @@ export const SCREEN_1_MS = 1300;
 export const SCREEN_2_MS = 1400;
 /** Reduce Motion: screen 2, still, for this long. */
 export const STILL_MS = 1000;
-/** The hand-over to Today: content fades out, blue fades to the page colour. */
+/** The hand-over to Today: content fades out, yellow fades to Today's top colour. */
 export const EXIT_MS = 400;
 
 const out = Easing.out(Easing.cubic);
@@ -57,8 +57,8 @@ export default function IntroScreen() {
   const leftRef = useRef(false);
   const exitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [leaving, setLeaving] = useState(false);
-  // The exit: content fades out (and shrinks a touch), then a page-coloured
-  // layer fades in over the blue. Reduce Motion: fades only, no shrink.
+  // The exit: content fades out (and shrinks a touch), then a layer in
+  // Today's top colour fades in over the yellow. Reduce Motion: fades only, no shrink.
   const contentFade = useSharedValue(1);
   const contentScale = useSharedValue(1);
   const pageFade = useSharedValue(0);
@@ -94,7 +94,7 @@ export default function IntroScreen() {
     }
     if (unmountedRef.current) return;
     scrollTodayToTopNext(); // land on the top of Today, wherever it was scrolled
-    // Today then fades in on the same page colour, so there's no jump.
+    // Today then fades in on the same colour, so there's no jump.
     // Always ends on Today, like a real first launch. Played from the dev
     // gallery, Today is already underneath: go back down to it (closing the
     // gallery too) instead of adding a second Today.
@@ -124,21 +124,21 @@ export default function IntroScreen() {
       onPress={finish}
       accessibilityRole="button"
       accessibilityLabel="Loobly. Get to know your gut. Tap to skip.">
-      {/* Dark icons on the blue; then whatever suits the page colour. */}
+      {/* Dark icons on the yellow; then whatever suits Today. */}
       <StatusBar style={leaving && mode === 'dark' ? 'light' : 'dark'} />
       <Animated.View style={contentStyle}>
         {/* Reduce Motion (even if turned on mid-intro): screen 2, still. */}
         {screen === 1 ? (
-          <Mascot mood="onIntro" size={INTRO_GUS_SIZE} animation="intro" playKey={1} />
+          <Mascot mood="waving" size={INTRO_GUS_SIZE} animation="intro" playKey={1} />
         ) : (
           <NameScreen still={reduceMotion} />
         )}
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.page }, pageStyle]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.topToday }, pageStyle]} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: fixedColors.introBlue, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  screen: { flex: 1, backgroundColor: fixedColors.yellow, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
 });

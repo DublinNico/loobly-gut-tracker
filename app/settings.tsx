@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { choiceStyle } from '@/components/choiceStyle';
-import { logContent, LogHeader, Section } from '@/components/LogScreenParts';
+import { LogBody, LogHeader, Section } from '@/components/LogScreenParts';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { APPEARANCE_CHOICES, APPEARANCE_LABEL, APPEARANCE_NOT_SAVED } from '@/lib/appearance';
 import { radii, rowHeight, spacing } from '@/theme';
@@ -23,29 +23,31 @@ export default function SettingsScreen() {
   const { colors, choice, setChoice } = useTheme();
   const [failed, setFailed] = useState(false);
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
       <LogHeader title="Settings" closeLabel="Close settings" onClose={() => router.back()} />
-      <ScrollView contentContainerStyle={logContent}>
-        <Section title="Appearance">
-          <View style={styles.rows} accessibilityRole="radiogroup" accessibilityLabel="Appearance">
-            {APPEARANCE_CHOICES.map((c) => (
-              <Pressable
-                key={c}
-                onPress={() => setFailed(!setChoice(c))}
-                accessibilityRole="radio"
-                accessibilityLabel={APPEARANCE_LABEL[c]}
-                accessibilityState={{ checked: choice === c }}
-                style={[styles.row, choiceStyle(colors, choice === c, { paddingHorizontal: spacing.md, paddingVertical: spacing.sm })]}>
-                <AppText weight="extraBold">{APPEARANCE_LABEL[c]}</AppText>
-              </Pressable>
-            ))}
-          </View>
-          {failed ? (
-            <AppText color="brickText" accessibilityLiveRegion="polite">
-              {APPEARANCE_NOT_SAVED}
-            </AppText>
-          ) : null}
-        </Section>
+      <ScrollView>
+        <LogBody>
+          <Section title="Appearance">
+            <View style={styles.rows} accessibilityRole="radiogroup" accessibilityLabel="Appearance">
+              {APPEARANCE_CHOICES.map((c) => (
+                <Pressable
+                  key={c}
+                  onPress={() => setFailed(!setChoice(c))}
+                  accessibilityRole="radio"
+                  accessibilityLabel={APPEARANCE_LABEL[c]}
+                  accessibilityState={{ checked: choice === c }}
+                  style={[styles.row, choiceStyle(colors, choice === c)]}>
+                  <AppText weight="extraBold">{APPEARANCE_LABEL[c]}</AppText>
+                </Pressable>
+              ))}
+            </View>
+            {failed ? (
+              <AppText color="brickText" accessibilityLiveRegion="polite">
+                {APPEARANCE_NOT_SAVED}
+              </AppText>
+            ) : null}
+          </Section>
+        </LogBody>
       </ScrollView>
     </SafeAreaView>
   );
@@ -54,5 +56,5 @@ export default function SettingsScreen() {
 const useStyles = makeStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.page },
   rows: { gap: spacing.sm },
-  row: { minHeight: rowHeight, justifyContent: 'center', borderRadius: radii.row },
+  row: { minHeight: rowHeight, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.chip },
 }));

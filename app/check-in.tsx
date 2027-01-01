@@ -1,16 +1,16 @@
 // =============================================================================
 // app/check-in.tsx: the daily mood check-in modal (Stage 7b, FR-04 #8)
 // -----------------------------------------------------------------------------
-// Layout (the same as Log stool):
+// Layout (docs/REDESIGN.md, Check-in):
 //   top     "How are you feeling?" + X (close, saves nothing)       <- pinned
-//   middle  5 faces · Stress level (1-5) ·
-//           Sleep last night (− / +) · Moved today?                  <- scrolls
+//   sky     Gus with the picked mood on his face, its word, 5 faces  <- scrolls
+//   middle  Stress (1-5) · Sleep last night (− / +) · Moved today?   <- scrolls
 //   footer  error (if any) · Done · Delete this check-in (existing)  <- pinned
 //
 // Only the mood is needed; the rest can be left out (saved as "not answered").
 //
 // One check-in per day (Scenario 2). How the screen opens:
-//   no params       (Mood tile) today's check-in if there is one,
+//   no params       (Mood circle) today's check-in if there is one,
 //                   with its answers filled in; otherwise an empty form.
 //   editId=<id>     Edit on Today or in History: that check-in.
 //   day=<YYYY-MM-DD>  "+ Add to this day" in History: that day's check-in,
@@ -22,7 +22,7 @@
 // the change. If midnight passes while it's open, an existing check-in is
 // still the one that changes, and a new one belongs to the day of the tap.
 //
-// "Delete this check-in" is here as well as in the day's log, because the Mood tile
+// "Delete this check-in" is here as well as in the day's log, because the Mood circle
 // reopens the saved check-in: people look for it here. It asks first, then
 // hides the entry (soft delete) and goes back.
 //
@@ -33,29 +33,35 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Chip } from '@/components/Chip';
+import { ColourTop } from '@/components/ColourTop';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { logContent, LogFooter, LogHeader, Section } from '@/components/LogScreenParts';
+import { LoadError } from '@/components/DayLog';
+import { LogBody, LogFooter, LogHeader, Picked, Section, useLogPictureHeight } from '@/components/LogScreenParts';
+import { ASPECT, Mascot, type MascotMood } from '@/components/Mascot';
+import { PictureRow } from '@/components/PictureTile';
 import { PillButton } from '@/components/PillButton';
 import { MoodOption, StressOption } from '@/components/MoodOption';
-import { SleepStepper } from '@/components/SleepStepper';
+import { ClearSleep, SleepStepper } from '@/components/SleepStepper';
+import { TextLink } from '@/components/TextLink';
 import { getCheckIn, getCheckInForDay, getLiveCheckIn, saveCheckIn, softDeleteCheckIn, updateCheckIn } from '@/db/db';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import {
   checkInFormOf,
   EMPTY_CHECK_IN,
+  MOOD_LABEL,
   MOODS,
   MOVEMENTS,
   sameCheckInForm,
-  STRESS_HIGH,
+  STRESS_LABEL,
   STRESS_LEVELS,
-  STRESS_LOW,
   toNewCheckIn,
   type CheckInForm,
+  type Mood,
 } from '@/lib/checkIn';
 import { dayParam, MIDDAY, momentOn } from '@/lib/backdate';
 import { dayLabel } from '@/lib/calendar';
@@ -64,7 +70,13 @@ import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
 import { dayRange, dayRangeFor } from '@/lib/today';
 import { useTheme } from '@/hooks/useTheme';
-import { spacing, touchTarget } from '@/theme';
+import { spacing } from '@/theme';
+
+/** Gus's height at most, and what the rest of the screen needs. */
+const PICTURE = { max: 190, rest: 590 };
+const WIDEST_MOOD = 44; // "Awful" under its tile, at the normal font size: with large text the faces wrap
+/** Gus's face for each mood. */
+const GUS_FACE: Record<Mood, MascotMood> = { 1: 'sad', 2: 'meh', 3: 'okay', 4: 'happy', 5: 'cheering' };
 
 export const DAY_NOT_STARTED = "That day hasn't started yet on this phone. Please check the phone's date and time.";
 
@@ -99,6 +111,7 @@ export default function CheckInScreen() {
 
 /** The check-in screen itself, for one entry (or a new one). */
 function CheckInContent({ editId, undoneId, day }: { editId: string | null; undoneId: string | null; day: string | null }) {
+  const pictureHeight = useLogPictureHeight(PICTURE);
   const { colors } = useTheme();
   const db = useSQLiteContext();
   const [target, setTarget] = useState<Target>({ status: 'loading' });
@@ -248,98 +261,86 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
   const canSave = ready && form.mood !== null && !saving;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['bottom']}>
       <LogHeader
+        color="topCheckIn"
         title={target.status === 'existing' ? 'Change your check-in' : pastDay ? 'How were you feeling?' : 'How are you feeling?'}
         onClose={() => router.back()}
       />
 
-      <ScrollView ref={scrollRef} contentContainerStyle={logContent}>
-        <View style={styles.heading}>
-          {pastDay ? <AppText weight="extraBold">{pastDay}</AppText> : null}
-          {ready ? <AppText color="muted">Only your mood is needed. The rest is optional.</AppText> : null}
-        </View>
-        {target.status === 'missing' ? (
-          <AppText color="brickText">This check-in was deleted, so it can&apos;t be changed.</AppText>
-        ) : null}
-        {target.status === 'failed' ? (
-          <Section>
-            <AppText color="brickText">Couldn&apos;t load your check-in.</AppText>
-            <PillButton label="Try again" variant="second" onPress={tryAgain} />
-          </Section>
-        ) : null}
-
+      <ScrollView ref={scrollRef}>
+        {/* Gus wears the picked mood; its word shows large under him. */}
         {ready ? (
-          <>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Mood" style={[styles.row, styles.wrap]}>
-              {MOODS.map((m) => (
-                <MoodOption key={m} mood={m} selected={form.mood === m} onSelect={(mood) => change({ mood })} />
-              ))}
-            </View>
-
-            <Section title="Stress level">
-              <View accessibilityRole="radiogroup" accessibilityLabel="Stress level" style={styles.row}>
-                {STRESS_LEVELS.map((s) => (
-                  <StressOption
-                    key={s}
-                    stress={s}
-                    selected={form.stress === s}
-                    onChange={(stress) => change({ stress })}
-                  />
-                ))}
-              </View>
-              <View style={styles.ends}>
-                <AppText variant="small" color="muted">
-                  {STRESS_LOW}
-                </AppText>
-                <AppText variant="small" color="muted">
-                  {STRESS_HIGH}
-                </AppText>
-              </View>
-            </Section>
-
-            <Section title={pastDay ? 'Sleep the night before' : 'Sleep last night'}>
-              <SleepStepper hours={form.sleepHours} onChange={(sleepHours) => change({ sleepHours })} />
-            </Section>
-
-            <Section title={pastDay ? 'Moved that day?' : 'Moved today?'}>
-              <View
-                accessibilityRole="radiogroup"
-                accessibilityLabel={pastDay ? 'Moved that day' : 'Moved today'}
-                style={[styles.row, styles.wrap]}>
-                {MOVEMENTS.map(({ key, label }) => (
-                  <Chip
-                    key={key}
-                    label={label}
-                    role="radio"
-                    selected={form.movement === key}
-                    onToggle={(on) => change({ movement: on ? key : null })}
-                  />
-                ))}
-              </View>
-            </Section>
-          </>
+          <ColourTop color="topCheckIn">
+            <Picked
+              height={pictureHeight}
+              title={form.mood === null ? 'Pick a face' : MOOD_LABEL[form.mood]}
+              message={pastDay ?? undefined}>
+              <Mascot mood={form.mood === null ? 'thinking' : GUS_FACE[form.mood]} size={pictureHeight / ASPECT} />
+            </Picked>
+            <PictureRow label="Mood" count={MOODS.length} wordWidth={WIDEST_MOOD}>
+              {(width) =>
+                MOODS.map((m) => (
+                  <MoodOption key={m} mood={m} width={width} selected={form.mood === m} onSelect={(mood) => change({ mood })} />
+                ))
+              }
+            </PictureRow>
+          </ColourTop>
         ) : null}
+
+        <LogBody>
+          {ready ? <AppText color="muted">Only your mood is needed. The rest is optional.</AppText> : null}
+          {target.status === 'missing' ? (
+            <AppText color="brickText">This check-in was deleted, so it can&apos;t be changed.</AppText>
+          ) : null}
+          {target.status === 'failed' ? <LoadError text="Couldn't load your check-in." onRetry={tryAgain} /> : null}
+
+          {ready ? (
+            <>
+              <Section
+                title="Stress"
+                aside={form.stress === null ? null : <AppText color="muted">{STRESS_LABEL[form.stress]}</AppText>}>
+                <View accessibilityRole="radiogroup" accessibilityLabel="Stress" style={styles.stress}>
+                  {STRESS_LEVELS.map((s) => (
+                    <StressOption key={s} stress={s} picked={form.stress} onChange={(stress) => change({ stress })} />
+                  ))}
+                </View>
+              </Section>
+
+              {/* The heading and the − + share a line, or wrap if they don't fit. */}
+              <View style={styles.sleep}>
+                <View>
+                  <AppText weight="black" variant="heading" accessibilityRole="header">
+                    {pastDay ? 'Sleep the night before' : 'Sleep last night'}
+                  </AppText>
+                  {form.sleepHours === null ? null : <ClearSleep onPress={() => change({ sleepHours: null })} />}
+                </View>
+                <SleepStepper hours={form.sleepHours} onChange={(sleepHours) => change({ sleepHours })} />
+              </View>
+
+              <Section title={pastDay ? 'Moved that day?' : 'Moved today?'}>
+                <View
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel={pastDay ? 'Moved that day' : 'Moved today'}
+                  style={styles.chips}>
+                  {MOVEMENTS.map(({ key, label }) => (
+                    <Chip
+                      key={key}
+                      label={label}
+                      role="radio"
+                      selected={form.movement === key}
+                      onToggle={(on) => change({ movement: on ? key : null })}
+                    />
+                  ))}
+                </View>
+              </Section>
+            </>
+          ) : null}
+        </LogBody>
       </ScrollView>
 
       {/* Pinned footer: always on screen. */}
-      <LogFooter
-        error={error}
-        below={
-          // A quiet link, so Done stays the one solid button.
-          target.status === 'existing' ? (
-            <Pressable
-              onPress={() => setConfirmDelete(true)}
-              disabled={saving}
-              accessibilityRole="button"
-              accessibilityLabel="Delete this check-in"
-              style={styles.delete}>
-              <AppText weight="extraBold" color="muted">
-                Delete this check-in
-              </AppText>
-            </Pressable>
-          ) : null
-        }>
+      <LogFooter error={error}>
         <PillButton
           label="Done"
           size="lg"
@@ -353,6 +354,9 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
           }
           accessibilityLabel={ready && form.mood === null ? 'Done, pick how you feel first' : 'Done'}
         />
+        {target.status === 'existing' ? (
+          <TextLink label="Delete this check-in" onPress={() => setConfirmDelete(true)} disabled={saving} />
+        ) : null}
       </LogFooter>
 
       <ConfirmDialog
@@ -379,9 +383,7 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  heading: { gap: spacing.xs },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  wrap: { flexWrap: 'wrap' },
-  ends: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  delete: { minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  stress: { flexDirection: 'row', gap: spacing.xs },
+  sleep: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

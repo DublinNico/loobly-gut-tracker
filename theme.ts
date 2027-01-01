@@ -1,36 +1,43 @@
 // =============================================================================
-// theme.ts: Loobly's design tokens ("Gold" look, docs/REDESIGN.md)
+// theme.ts: Loobly's design tokens ("Big Gus" look, docs/REDESIGN.md)
 // -----------------------------------------------------------------------------
 // A "design token" is a named design value (a colour, a size, a font). Every
 // screen and component uses these names, never a hex code or its own numbers.
 //
 // There are TWO colour sets, light and dark, with the SAME names. A screen asks
-// for "card" and gets white in light mode and near-black in dark mode. Which set
+// for "page" and gets white in light mode and near-black in dark mode. Which set
 // is in use is decided in hooks/useTheme.tsx:
 //   const { colors } = useTheme();                  // in a component
 //   const useStyles = makeStyles((colors) => ...);  // for its styles
 // =============================================================================
 
-/** Colours that are the same in both modes: the three meanings, and the drawings. */
+/** Colours that are the same in both modes: the meanings, the kinds of log, and the drawings. */
 export const fixedColors = {
-  // ---- The three meanings. Text on them is always `onColour`. --------------
-  mint: '#9FD1C9', // healthy, mood
-  gold: '#AE9B56', // constipated, food, streak
-  blue: '#7E9DC1', // loose, soft, water, sleep
-  onColour: '#0C0B06',
-  // Small labels, e.g. "Healthy": a pale background and dark text.
-  mintLabel: '#E0F1EE',
-  mintLabelText: '#23574E',
-  goldLabel: '#F1EBD3',
-  goldLabelText: '#5E4F18',
-  blueLabel: '#E3EBF4',
-  blueLabelText: '#2F4E73',
+  // ---- What a stool result means. Words on them are always `onColour`. ------
+  healthy: '#7FC241',
+  hard: '#FF8B6B',
+  loose: '#6CC4FA', // loose or soft
+  // The same three on the calendar, a little paler.
+  dayHealthy: '#A9DB62',
+  dayHard: '#FF9C80',
+  dayLoose: '#8FD3FF',
+  onColour: '#12372A',
+
+  // ---- Each kind of log. -----------------------------------------------------
+  meals: '#FFB59E',
+  water: '#8FD3FF',
+  yellow: '#FFD23F', // heartburn and the streak; also the launch screen and intro
+  mood: '#C3E66B',
   white: '#FFFFFF',
 
-  // ---- Drawings only: they never change with the mode. ---------------------
-  stool: '#8B5A3C',
+  // ---- Drawings only. ----------------------------------------------------------
   stoolCrack: '#5E3A24',
-  faceNeutral: '#D3D0C4', // the "Okay" face
+  flame: '#E3502B',
+  flameCore: '#FFF0B5',
+  apple: '#E3502B',
+  plate: '#E4EBE7',
+  greens: '#5E9B32',
+  sausage: '#D9430F',
   // Gus (from the artwork in assets/svg/gus)
   gusBody: '#7FAE45',
   gusRim: '#5B8C2A', // his leaf and arms
@@ -38,39 +45,50 @@ export const fixedColors = {
   gusInk: '#3B2A20', // his eyes and mouth
   gusCheek: '#F0A08C',
   gusTongue: '#D9604F',
-  // The launch screen and the first-launch intro, the same in both modes.
-  // Words on it are near-black (onColour): white would be too faint.
-  introBlue: '#7E9DC1',
-  gusOnIntro: '#8FBF52',
 } as const;
 
 const light = {
   ...fixedColors,
-  page: '#FAF9F5',
-  card: '#FFFFFF',
-  cardEdge: '#ECE9DD', // the 1px line round a card
-  text: '#0C0B06',
-  muted: '#5F5C4F', // secondary text
-  track: '#E9E6DA', // the empty part of a chart
-  // Buttons. "Pressed" is the shade while a finger is on it.
-  main: '#AE9B56', // gold in both modes
-  mainPressed: '#9A8849',
-  onMain: '#0C0B06',
-  second: '#EAE6D8',
-  secondPressed: '#DAD5C3',
-  roundButton: '#F4F1E7',
-  // A picked row, chip, day or tab.
-  selected: '#E0F1EE',
-  selectedEdge: '#4C8F84',
-  goldIcon: '#7A6828',
-  // Each kind of log has its own colour: stool brown, meals gold, heartburn
-  // orange, water blue, mood mint (selectedEdge).
-  stoolIcon: '#8B5A3C',
-  heartburnIcon: '#C2570C',
-  blueIcon: '#3F638C',
-  pictureBox: '#F4F1E7',
-  pictureBoxSelected: '#FFFFFF',
-  // Warnings only: blood, the GP card, errors, over a limit.
+  page: '#FFFFFF',
+  text: '#12372A',
+  muted: '#4A6359', // secondary text; never on a coloured top
+  // The one main button. "Pressed" is the shade while a finger is on it.
+  main: '#12372A',
+  mainPressed: '#24503F',
+  onMain: '#FFFFFF',
+  // Whatever is picked.
+  selected: '#E3F4B8',
+  selectedEdge: '#12372A',
+  chipEdge: '#C9D6D0',
+  quiet: '#EEF3F0', // the text field, an unpicked stress level, a day with no stool
+  track: '#E4EBE7', // an empty ring or day
+  soft: '#E3F4B8', // the History panel, round - and + buttons, small buttons
+  softPressed: '#D2E89C',
+  // The bottom menu, and the card of a pop-up.
+  raised: '#FFFFFF',
+  tab: '#5A7268',
+  tabOpen: '#12372A',
+
+  // ---- The top of each screen. Words on it are always `text`. --------------------
+  topToday: '#FFD23F',
+  topStool: '#C3E66B',
+  topSaved: '#6CC4FA',
+  topMeal: '#FF9C80',
+  topHeartburn: '#FFD23F',
+  topCheckIn: '#8FD3FF',
+  topMedicines: '#7FDCC4',
+  /** A picture choice on a coloured top: see-through white. */
+  tile: 'rgba(255, 255, 255, 0.45)',
+  /** The flat oval under a big drawing. */
+  ground: 'rgba(18, 55, 42, 0.14)',
+  // The streak and XP pills on Today.
+  topPill: '#FFFFFF',
+  topPillFlame: '#D9430F',
+
+  stool: '#8A5A3C',
+  stoolShine: '#BC8862',
+  stoolOnTile: '#8A5A3C', // on a small tile that isn't picked
+  // Warnings only: blood, the GP card, errors, over a limit. Never on a coloured top.
   brick: '#B83A2E',
   brickTint: '#FBE3E0',
   brickText: '#8A2318',
@@ -85,37 +103,47 @@ export type ThemeMode = 'light' | 'dark';
 
 const dark: Palette = {
   ...fixedColors,
-  page: '#0C0B06',
-  card: '#1D1B14',
-  cardEdge: '#1D1B14', // the same as the card: dark mode has no outline
+  page: '#0C1A14',
   text: '#FFFFFF',
-  muted: '#B8B4A5',
-  track: '#322F24',
-  main: '#AE9B56',
-  mainPressed: '#9A8849',
-  onMain: '#0C0B06',
-  second: '#322F24',
-  secondPressed: '#25231A',
-  roundButton: '#322F24',
-  selected: '#1F3F3A',
-  selectedEdge: '#9FD1C9',
-  goldIcon: '#AE9B56',
-  stoolIcon: '#B87850', // lighter, to show on a dark card and a picked day
-  heartburnIcon: '#E8935A',
-  blueIcon: '#7E9DC1',
-  pictureBox: '#FAF9F5',
-  pictureBoxSelected: '#FAF9F5',
+  muted: '#B5C7BE',
+  main: '#FFD23F',
+  mainPressed: '#E0B52A',
+  onMain: '#12372A',
+  selected: '#2F4A16',
+  selectedEdge: '#FFD23F',
+  chipEdge: '#48635A',
+  quiet: '#1C3128',
+  track: '#2B4036',
+  soft: '#274A23',
+  softPressed: '#355F30',
+  raised: '#14261E',
+  tab: '#B5C7BE',
+  tabOpen: '#FFD23F',
+  topToday: '#244A8F',
+  topStool: '#1F5A33',
+  topSaved: '#1D4E7A',
+  topMeal: '#8A3A2A',
+  topHeartburn: '#244A8F',
+  topCheckIn: '#1D4E7A',
+  topMedicines: '#14604F',
+  tile: 'rgba(255, 255, 255, 0.16)',
+  ground: 'rgba(0, 0, 0, 0.22)',
+  topPill: '#14275C',
+  topPillFlame: '#FF9C80',
+  stool: '#B07B50',
+  stoolShine: '#E0AE8A',
+  stoolOnTile: '#EBC3A6', // the normal brown is only 1.5 to 1 on a dark tile
   brick: '#E5837A',
   brickTint: '#45201B',
   brickText: '#FFC9C2',
-  onBrick: '#0C0B06',
+  onBrick: '#0C1A14',
 };
 
 export const palettes: Record<ThemeMode, Palette> = { light, dark };
 
 /** The dim layer behind a pop-up. See-through, so it's never a text colour. */
 export const scrims: Record<ThemeMode, string> = {
-  light: 'rgba(12, 11, 6, 0.5)',
+  light: 'rgba(12, 26, 20, 0.5)',
   dark: 'rgba(0, 0, 0, 0.7)',
 };
 
@@ -126,39 +154,33 @@ export const scrims: Record<ThemeMode, string> = {
 // Corner rounding in dp. `pill` is more than half of any button, so the ends
 // are fully round.
 export const radii = {
-  picture: 12,
-  chip: 14,
-  row: 22,
-  tab: 26,
-  card: 28,
-  tabBar: 36,
+  chip: 14, // chips, picture tiles, stress levels
+  field: 20, // the text field, the time row, rows in a pop-up
+  card: 28, // pop-ups and the GP card
+  top: 44, // the bottom corners of a coloured top, and the History panel's top ones
   pill: 999,
   confettiStrip: 3,
   confettiDot: 4.5,
 } as const;
 
-/**
- * The radius for something sitting `gap` inside a rounded corner, so the two
- * curves run parallel: innerRadius(28, 10) = 18. Never below 0. O(1).
- */
-export const innerRadius = (outer: number, gap: number): number => Math.max(0, outer - gap);
-
 // Spacing scale in dp: `sm` inside a group, `lg` between groups.
-// `gap` (12) goes between cards, xxs (2) only nudges an icon into line.
+// `gap` (12) goes between buttons, xxs (2) only nudges an icon into line.
 export const spacing = { xxs: 2, xs: 4, sm: 8, gap: 12, md: 16, lg: 24, xl: 32 } as const;
 
 /** Every screen's side padding. */
-export const screenEdge = 20;
+export const screenEdge = 24;
+/** Picture tiles sit a little nearer the edge, so seven fit in a row. */
+export const tileEdge = 20;
 
-/** Line thickness: 1 round a card, 2 round whatever is picked. */
-export const edge = { card: 1, selected: 2 } as const;
+/** Line thickness: 2 round a chip, 3 round a picked picture, level or day. */
+export const edge = { chip: 2, picked: 3 } as const;
 
 /** Minimum size (dp) of anything tappable, for accessibility. */
 export const touchTarget = 44;
 /** The big buttons (Save, Continue). */
-export const buttonHeight = 60;
-/** A picture row, e.g. one stool type. */
-export const rowHeight = 70;
+export const buttonHeight = 64;
+/** A text field, or a row in a pop-up. */
+export const rowHeight = 56;
 
 // =============================================================================
 // Type (Nunito only)
@@ -176,28 +198,15 @@ export type FontWeight = keyof typeof fonts;
 // AppText's `variant`, or spread one (`...typeScale.body`) where AppText can't be
 // used (TextInput). Nothing goes below 12. They grow with the phone's font size.
 export const typeScale = {
-  screen: { fontSize: 38, lineHeight: 46 }, // "Today"
-  headline: { fontSize: 36, lineHeight: 44 }, // the Saved heading, "3 of 4"
-  big: { fontSize: 28, lineHeight: 36 }, // a tile's number
+  headline: { fontSize: 50, lineHeight: 58 }, // "Nice one!" on Saved
+  screen: { fontSize: 43, lineHeight: 52 }, // "December", "Insights"
+  picked: { fontSize: 38, lineHeight: 46 }, // the picked choice, "Medicines"
+  sentence: { fontSize: 31, lineHeight: 37 }, // Gus on Today
   question: { fontSize: 27, lineHeight: 34 }, // "What did it look like?"
-  heading: { fontSize: 18, lineHeight: 24 }, // card and section headings
-  button: { fontSize: 17, lineHeight: 22 },
-  body: { fontSize: 15, lineHeight: 22 },
-  small: { fontSize: 14, lineHeight: 20 }, // units, captions, chips
-  label: { fontSize: 12, lineHeight: 16 }, // tabs, "Healthy"
+  heading: { fontSize: 20, lineHeight: 26 }, // section headings and the main button
+  link: { fontSize: 17, lineHeight: 24 }, // the action under the main button
+  body: { fontSize: 16, lineHeight: 23 },
+  small: { fontSize: 14, lineHeight: 20 }, // chips, captions, amounts
+  label: { fontSize: 12, lineHeight: 16 }, // tabs
 } as const;
 export type TypeVariant = keyof typeof typeScale;
-
-// =============================================================================
-// Meanings
-// =============================================================================
-
-/** The three colour meanings. */
-export type Tone = 'mint' | 'gold' | 'blue';
-
-/** A tone's label: its pale background and dark text. */
-export const toneLabels: Record<Tone, { background: ColorName; text: ColorName }> = {
-  mint: { background: 'mintLabel', text: 'mintLabelText' },
-  gold: { background: 'goldLabel', text: 'goldLabelText' },
-  blue: { background: 'blueLabel', text: 'blueLabelText' },
-};

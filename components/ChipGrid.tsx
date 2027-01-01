@@ -1,5 +1,5 @@
 // =============================================================================
-// components/ChipGrid.tsx: chips in three equal columns, e.g. "Anything else?"
+// components/ChipGrid.tsx: chips in three equal columns, for the water goals
 // -----------------------------------------------------------------------------
 // At a large font size there are two columns (or one), so words aren't broken.
 // =============================================================================

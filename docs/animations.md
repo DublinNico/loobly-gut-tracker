@@ -4,7 +4,7 @@ The spec for every animation in the app. Build them with **react-native-reanimat
 
 ## How to build them
 
-- **One mascot component:** `components/Mascot.tsx`, `<Mascot mood="happy | waving | cheering | thinking | onIntro" animation="idle | intro | cheer | none" playKey={number} size={number} />`. `onIntro` is a mood (lighter body, white outline, waving arms). An animation plays only while `playKey` is not 0; a new `playKey` replays it. Moods only swap the eyes, mouth and arms; the body is shared. (Still to build: `drop`.)
+- **One mascot component:** `components/Mascot.tsx`, `<Mascot mood="happy | waving | cheering | thinking | okay | meh | sad" animation="idle | intro | cheer | none" playKey={number} size={number} />`. Gus is the same on every screen, in light and dark. An animation plays only while `playKey` is not 0; a new `playKey` replays it. Moods only swap the eyes, mouth and arms; the body is shared. (Still to build: `drop`.)
 - **Animated parts:** wrap each moving part in its own `<G>` made animatable with `Animated.createAnimatedComponent(G)`. Parts: `shadow`, `gus` (everything except the shadow), `armL`, `armR`, `sprout`, `eyes`, `pupils`.
 - **Pivots:** to rotate or scale a part around a point (x, y), transform it as `translate(x, y)` → rotate/scale → `translate(-x, -y)`. Pivots below are in the Gus SVG's own coordinates.
 - **Hooks:** `useSharedValue`, `useAnimatedProps`, `withTiming`, `withSequence`, `withRepeat`, `withDelay`, `Easing.bezier`.
@@ -38,7 +38,7 @@ The spec for every animation in the app. Build them with **react-native-reanimat
 
 ## 1. Launch intro: Gus drops in and waves (first launch only)
 
-Screen: blue background (#7E9DC1), `<Mascot mood="onIntro" animation="intro" playKey={1} />` (`app/intro.tsx`).
+Screen: yellow background (#FFD23F, in light and dark), `<Mascot mood="waving" animation="intro" playKey={1} />` (`app/intro.tsx`).
 
 | Time | Part | Change | Easing |
 |---|---|---|---|
@@ -56,7 +56,7 @@ Tap anywhere skips to onboarding. **Reduce Motion:** skip this screen; show scre
 | Time | Part | Change | Easing |
 |---|---|---|---|
 | 0–600ms | `gus` | translateY +90 → 0, scale 1.6 → 1 | `pop` |
-| 250–800ms | wordmark (near-black "Loobly" SVG) | scale 0.4 → 1, opacity 0 → 1 | `bouncy` |
+| 250–800ms | wordmark (dark green "Loobly" SVG) | scale 0.4 → 1, opacity 0 → 1 | `bouncy` |
 | 600–1000ms | tagline "Get to know your gut" | translateY 8 → 0, opacity 0 → 1 | `out` |
 | 1400ms | — | `router.replace` to onboarding | — |
 
@@ -96,15 +96,15 @@ Gus uses `<Mascot mood="cheering" animation="cheer" playKey={1} />`, the same ch
 | 0ms | — | `Haptics.notificationAsync(Success)` | — |
 | 0–640ms | `armL`, `armR` | swing ±15°, opposite to each other, 4 swings, then rest | `gentle` |
 | 0–900ms | confetti (`components/Confetti.tsx`) | 10 small pieces from behind Gus: each moves out to its own end point (−110…110, −90…40), rotates 180–360°, falls 20, fades out over the last 300ms | `out` |
-| 300–550ms | Streak and XP cards, and a new badge | scale 0.9 → 1, opacity 0 → 1 (`components/PopIn.tsx`; also after a heartburn episode, never beside a GP card) | `pop` |
+| 300–550ms | This week, "+10 XP" and a new badge | scale 0.9 → 1, opacity 0 → 1 (`components/PopIn.tsx`; also after a heartburn episode, never beside a GP card) | `pop` |
 
-Confetti colours: gold #AE9B56 and mint #9FD1C9. Shapes: 12×6 rounded rectangles and 4–5 radius dots.
+Confetti colours: yellow, coral and white (`theme.ts` names `yellow`, `hard`, `white`). Shapes: 12×6 rounded rectangles and 4–5 radius dots.
 
 **Reduce Motion:** no jump, arm swing or confetti; the buzz stays (haptics have their own setting).
 
 ## 5b. Water goal reached: cheering Gus popup (#53)
 
-Plays when a tap on the Water tile takes today's total to the goal, once a day (`components/GoalCelebration.tsx`). The screen behind dims (scrim, ~200ms fade). "Thanks, Gus", a tap outside or Back closes it at once, even mid-animation.
+Plays when a tap on the Water circle takes today's total to the goal, once a day (`components/GoalCelebration.tsx`). The screen behind dims (scrim, ~200ms fade). "Thanks, Gus", a tap outside or Back closes it at once, even mid-animation.
 
 Gus uses `<Mascot mood="cheering" animation="cheer" playKey={key} />` (CLAUDE.md Motion: Gus).
 
@@ -136,15 +136,15 @@ Gus uses `<Mascot mood="cheering" animation="cheer" playKey={key} />` (CLAUDE.md
 
 **Reduce Motion:** still.
 
-## 7. Quick-log confirm: tick pulse (the Water tile, + Cigarette, + Vape)
+## 7. Quick-log confirm: tick pulse (the Water circle, + Cigarette, + Vape)
 
 | Time | Change | Easing |
 |---|---|---|
-| 0–100ms | button label fades out | linear |
+| 0–100ms | the picture fades out | linear |
 | 0–180ms | white tick draws in (`strokeDashoffset` path length → 0) | `out` |
 | 0–300ms | button scale 1 → 1.06 → 1 | `pop` |
 | 0ms | `Haptics.impactAsync(Light)` | — |
-| 900ms | tick fades out, label and new count fade back in | 150ms |
+| 900ms | tick fades out, the picture fades back in | 150ms |
 
 Tick path (24×24): `M5 12.5l4.5 4.5L19 7.5`, stroke 3, round caps. The count updates straight away; the write to SQLite happens after.
 

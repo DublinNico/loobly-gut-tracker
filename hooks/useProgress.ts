@@ -16,8 +16,9 @@ import { currentStreak } from '@/lib/streak';
 import { dayRange } from '@/lib/today';
 import { totalXp } from '@/lib/xp';
 
-type Progress = { streak: number | null; xp: number | null };
-const NOT_KNOWN: Progress = { streak: null, xp: null };
+/** `days` = every local day with a log, for the week on Saved. */
+type Progress = { streak: number | null; xp: number | null; days: readonly string[] | null };
+const NOT_KNOWN: Progress = { streak: null, xp: null, days: null };
 
 export function useProgress(db: SQLiteDatabase) {
   const [progress, setProgress] = useState<Progress>(NOT_KNOWN);
@@ -32,7 +33,7 @@ export function useProgress(db: SQLiteDatabase) {
     let next = NOT_KNOWN;
     try {
       const { days, counts } = await getProgress(db);
-      next = { streak: currentStreak(days, dayRange(new Date()).day), xp: totalXp(counts) };
+      next = { streak: currentStreak(days, dayRange(new Date()).day), xp: totalXp(counts), days };
     } catch {
       // Couldn't be read: "–" rather than an old or made-up number.
     }

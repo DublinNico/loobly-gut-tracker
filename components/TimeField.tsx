@@ -17,7 +17,7 @@ import type { EntryTime } from '@/hooks/useEntryTime';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { clockText, momentOn } from '@/lib/backdate';
 import { dayLabel } from '@/lib/calendar';
-import { buttonHeight, edge, radii, spacing } from '@/theme';
+import { radii, rowHeight, spacing } from '@/theme';
 
 /** Any day when the clocks don't change, so the clock can show every time. */
 const PLAIN_DAY = '2024-01-15';
@@ -41,7 +41,7 @@ export function TimeField({ when }: { when: EntryTime }) {
 
   return (
     <View style={styles.group}>
-      <AppText weight="extraBold" variant="heading" accessibilityRole="header">
+      <AppText weight="black" variant="heading" accessibilityRole="header">
         When was it?
       </AppText>
       <Pressable
@@ -70,18 +70,16 @@ export function TimeField({ when }: { when: EntryTime }) {
 const useStyles = makeStyles((colors) => ({
   group: { gap: spacing.sm },
   row: {
-    minHeight: buttonHeight,
+    minHeight: rowHeight,
     flexDirection: 'row',
     flexWrap: 'wrap', // a very large font puts the time under the day
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
-    borderRadius: radii.row,
-    borderWidth: edge.card,
-    borderColor: colors.cardEdge,
-    backgroundColor: colors.card,
+    borderRadius: radii.field,
+    backgroundColor: colors.quiet,
   },
-  pressed: { backgroundColor: colors.roundButton },
+  pressed: { backgroundColor: colors.track },
   day: { flexGrow: 1 },
 }));

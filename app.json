@@ -32,7 +32,7 @@
           "image": "./assets/images/loobly/splash-gus.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#7E9DC1"
+          "backgroundColor": "#FFD23F"
         }
       ],
       "expo-status-bar",

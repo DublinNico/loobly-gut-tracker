@@ -19,7 +19,7 @@ assets/
 | `icon.png` | 1024×1024 | App icon: Gus on olive |
 | `adaptive-icon.png` | 1024×1024, transparent | Android adaptive icon foreground (Gus sits inside the safe zone) |
 | `monochrome-icon.png` | 1024×1024, transparent | Android 13+ themed icon |
-| `splash-gus.png` | 1024×1024, transparent | Native splash image (Gus waving, white outline) |
+| `splash-gus.png` | 1024×1024, transparent | Native splash image (Gus waving, no outline) |
 | `notification-icon.png` | 96×96, white on transparent | Android notification icon |
 | `favicon.png` | 48×48 | Web favicon |
 
@@ -42,7 +42,7 @@ Suggested `app.json` settings:
         "image": "./assets/images/loobly/splash-gus.png",
         "imageWidth": 220,
         "resizeMode": "contain",
-        "backgroundColor": "#7E9DC1"
+        "backgroundColor": "#FFD23F"
       }],
       ["expo-notifications", {
         "icon": "./assets/images/loobly/notification-icon.png",

@@ -186,8 +186,11 @@ describe('words', () => {
     expect(mealEntryText({ mealType: 'dinner', tags: ['spicy', 'large_meal'], description: 'curry' })).toEqual({
       title: 'Dinner',
       detail: 'Spicy, Large meal · curry',
+      // The row is named after the description, if there is one.
+      name: 'curry',
+      more: 'Dinner · Spicy, Large meal',
     });
-    expect(mealEntryText({ mealType: 'snack', tags: [], description: null })).toEqual({ title: 'Snack', detail: null });
+    expect(mealEntryText({ mealType: 'snack', tags: [], description: null })).toEqual({ title: 'Snack', detail: null, name: 'Snack', more: null });
   });
 });
 

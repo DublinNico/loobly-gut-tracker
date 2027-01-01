@@ -2,8 +2,8 @@
 // components/SleepStepper.tsx: "Sleep last night" on the check-in screen
 // (Stage 7b, FR-04 Scenario 3)
 // -----------------------------------------------------------------------------
-//   [ − ]      7.5 h      [ + ]        half an hour per tap, 0 to 24
-//                              Clear   <- only once there's an answer
+//   Sleep last night    ( − )  7.5 h  ( + )     half an hour per tap, 0 to 24
+//   Clear               <- ClearSleep, only once there's an answer
 //
 // Starts at "–" (not answered), never a made-up 7 hours: the first tap on
 // either button starts at 7. "Clear" goes back to not answered.
@@ -11,13 +11,13 @@
 // Soft round buttons, so Done stays the one solid button.
 // =============================================================================
 
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { Card } from '@/components/Card';
 import { RoundButton } from '@/components/RoundButton';
+import { TextLink } from '@/components/TextLink';
 import { sleepText, stepSleep } from '@/lib/checkIn';
-import { spacing, touchTarget } from '@/theme';
+import { spacing } from '@/theme';
 
 type SleepStepperProps = {
   /** Hours slept, or null = not answered. */
@@ -27,36 +27,31 @@ type SleepStepperProps = {
 
 export function SleepStepper({ hours, onChange }: SleepStepperProps) {
   return (
-    <View>
-      <Card shape="row" style={styles.box}>
-        <RoundButton icon="minus" look="soft" label="Less sleep" onPress={() => onChange(stepSleep(hours, -1))} />
-        {/* Live region: TalkBack reads the new hours after each tap. */}
-        <AppText
-          weight="black"
-          variant="big"
-          accessibilityLiveRegion="polite"
-          accessibilityLabel={hours === null ? 'Sleep, not answered' : `${hours} hours of sleep`}>
-          {sleepText(hours)}
-        </AppText>
-        <RoundButton icon="plus" look="soft" label="More sleep" onPress={() => onChange(stepSleep(hours, 1))} />
-      </Card>
-      {hours !== null ? (
-        <Pressable
-          onPress={() => onChange(null)}
-          accessibilityRole="button"
-          accessibilityLabel="Clear sleep"
-          style={styles.clear}>
-          <AppText weight="extraBold" variant="small" color="muted" style={styles.clearText}>
-            Clear
-          </AppText>
-        </Pressable>
-      ) : null}
+    <View style={styles.box}>
+      <RoundButton icon="minus" look="soft" size={ROUND} label="Less sleep" onPress={() => onChange(stepSleep(hours, -1))} />
+      {/* Live region: TalkBack reads the new hours after each tap. */}
+      <AppText
+        weight="black"
+        variant="question"
+        style={styles.hours}
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={hours === null ? 'Sleep, not answered' : `${hours} hours of sleep`}>
+        {sleepText(hours)}
+      </AppText>
+      <RoundButton icon="plus" look="soft" size={ROUND} label="More sleep" onPress={() => onChange(stepSleep(hours, 1))} />
     </View>
   );
 }
 
+/** Back to "not answered". Under the heading, only once there's an answer. */
+export function ClearSleep({ onPress }: { onPress: () => void }) {
+  return <TextLink label="Clear" size="sm" accessibilityLabel="Clear sleep" onPress={onPress} style={styles.clear} />;
+}
+
+const ROUND = 52;
+
 const styles = StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.gap },
-  clear: { alignSelf: 'flex-end', minHeight: touchTarget, minWidth: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  clearText: { textDecorationLine: 'underline' },
+  box: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  hours: { minWidth: 64, textAlign: 'center' },
+  clear: { alignSelf: 'flex-start', paddingHorizontal: 0 },
 });

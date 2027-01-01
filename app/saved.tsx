@@ -2,11 +2,11 @@
 // app/saved.tsx: the Saved screen, shown after every new log or check-in
 // -----------------------------------------------------------------------------
 // Layout (docs/REDESIGN.md, Saved):
-//   Gus on a blue circle (cheering, or calm after a red flag) · heading · Gus's message
+//   Gus behind a hill (cheering, or calm after a red flag) · heading · his message
 //   GP card (blood or black stool, FR-17; trouble swallowing or vomiting
-//   with heartburn, FR-03 Scenario 3)
-//   streak and XP cards (Stage 8, FR-13), then any badge this entry earned
-//   (Stage 10, FR-21), never beside a GP card
+//   with heartburn, FR-03 Scenario 3), or the 112/999 card for chest pain
+//   days in a row, this week and the XP (Stage 8, FR-13), then any badge this
+//   entry earned (Stage 10, FR-21), never beside a GP card
 //   pinned: Continue + "Logged by mistake? Undo"
 //
 // Route params:
@@ -14,7 +14,7 @@
 //     entry (unknown, or already undone), there's nothing to show or undo, so
 //     the screen sends you back to the tabs (review fix B, PR #42 review).
 //   redFlag=1  Log stool sets this when Blood or Black was ticked (and Log
-//     heartburn for Trouble swallowing or Vomiting), so the GP card shows
+//     heartburn for its own, saying which cards), so the card shows
 //     even if reading the entry back fails (PR #42 review).
 //   kind=meal | reflux | checkin  The other log screens set this; without it the
 //     entry is a stool. Undo then reopens that log screen.
@@ -26,17 +26,19 @@ import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-r
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
+import { hillGusSize, HillTop } from '@/components/ColourTop';
 import { Confetti } from '@/components/Confetti';
 import { GpCard } from '@/components/GpCard';
 import { LogFooter } from '@/components/LogScreenParts';
 import { Mascot } from '@/components/Mascot';
 import { NewBadgeCard } from '@/components/NewBadgeCard';
 import { PillButton } from '@/components/PillButton';
-import { RewardTiles } from '@/components/RewardTiles';
+import { TextLink } from '@/components/TextLink';
+import { WeekCircles } from '@/components/WeekCircles';
 import {
   getLiveCheckIn,
   getLiveMeal,
@@ -53,18 +55,21 @@ import { useProgress } from '@/hooks/useProgress';
 import { checkInSavedCopy, cheersFor } from '@/lib/checkIn';
 import { mealSavedCopy } from '@/lib/meal';
 import { oneParam } from '@/lib/params';
-import { hasRefluxRedFlag, REFLUX_GP_MESSAGE, REFLUX_GP_TITLE, refluxSavedCopy } from '@/lib/reflux';
+import { notesOfFlag, refluxNotes, refluxSavedCopy } from '@/lib/reflux';
 import { hasRedFlag, savedCopy } from '@/lib/stool';
 import { dayRange } from '@/lib/today';
 import { XP_PER_LOG } from '@/lib/xp';
 import { makeStyles } from '@/hooks/useTheme';
-import { radii, screenEdge, spacing, touchTarget } from '@/theme';
+import { screenEdge, spacing } from '@/theme';
 
-/** Gus's circle: a share of the screen's width, up to this size. */
-const CIRCLE_SHARE = 0.62;
-const CIRCLE_MAX = 260;
-/** The confetti's own reach is 110 to each side; this takes it past the circle's edge. */
-const CONFETTI_REACH = 185;
+/** Gus's size: a share of the screen's width, up to this. */
+const GUS_MAX = 340;
+const GUS_SHARE = 0.825;
+const GUS_CALM = 200;
+/** What the words, the week and the buttons need under him. */
+const REST = 440;
+/** Confetti's own reach is 110 to each side; this takes it almost to the screen's edges. */
+const CONFETTI_REACH = 125;
 
 export default function SavedScreen() {
   const params = useLocalSearchParams<Record<'id' | 'redFlag' | 'kind' | 'day' | 'time', string | string[] | undefined>>();
@@ -78,7 +83,7 @@ export default function SavedScreen() {
     <SavedContent
       id={id}
       kind={kind}
-      redFlagFromLog={oneParam(params.redFlag) === '1'}
+      flagFromLog={oneParam(params.redFlag)}
       day={oneParam(params.day)}
       time={oneParam(params.time)}
     />
@@ -120,20 +125,22 @@ type LoadState =
 type SavedContentProps = {
   id: string;
   kind: EntryKind;
-  redFlagFromLog: boolean;
+  /** '1' after Blood or Black; heartburn says which cards (lib/reflux.ts RefluxFlag). */
+  flagFromLog: string | null;
   /** Set when the entry was added to a past day; Undo hands them back. */
   day: string | null;
   time: string | null;
 };
 
 /** The Saved screen itself, only rendered with a real id. */
-function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps) {
+function SavedContent({ id, kind, flagFromLog, day, time }: SavedContentProps) {
   const styles = useStyles();
-  const circle = Math.min(CIRCLE_MAX, useWindowDimensions().width * CIRCLE_SHARE);
+  const { width, height } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
   const db = useSQLiteContext();
 
   // The streak, with this entry already in it (it was saved before Saved opened).
-  const { streak, settled: streakSettled, load: loadProgress } = useProgress(db);
+  const { streak, days, settled: streakSettled, load: loadProgress } = useProgress(db);
   // The badges this entry earned. A failed read just means no badge line here.
   const { fresh: earnedBadges, load: loadBadges } = useBadges(db, id);
   useEffect(() => {
@@ -217,10 +224,10 @@ function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps
   const reflux = load.status === 'loadedReflux' ? load.reflux : null;
   const checkIn = load.status === 'loadedCheckIn' ? load.checkIn : null;
   // The card shows if EITHER source says red flag, so a failed read can't hide it.
+  // Heartburn: which cards (chest pain, GP). Read back, the entry itself says so.
+  const refluxCards = reflux && reflux.severity > 0 ? refluxNotes(reflux.tags) : kind === 'reflux' ? notesOfFlag(flagFromLog) : [];
   const redFlag =
-    redFlagFromLog ||
-    (entry !== null && hasRedFlag(entry.symptoms)) ||
-    (reflux !== null && reflux.severity > 0 && hasRefluxRedFlag(reflux.tags));
+    kind === 'reflux' ? refluxCards.length > 0 : flagFromLog === '1' || (entry !== null && hasRedFlag(entry.symptoms));
   const copy = meal
     ? mealSavedCopy(meal.mealType)
     : reflux
@@ -239,7 +246,7 @@ function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps
       (reflux !== null && reflux.severity === 0) ||
       (checkIn !== null && cheersFor(checkIn.mood))) &&
     !redFlag;
-  // Tiles only when we KNOW there's no red flag: a reward beside a health
+  // The week and XP only when we KNOW there's no red flag: a reward beside a health
   // warning would feel wrong. A heartburn episode still earns its XP.
   const showRewards = (entry ?? meal ?? reflux ?? checkIn) !== null && !redFlag && streakSettled;
   // The cheer's success buzz, once (docs/animations.md 5). Also with Reduce
@@ -252,78 +259,67 @@ function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps
   // (After the hooks above: React needs the same hooks on every render.)
   if (load.status === 'missing') return <Redirect href="/" />;
 
+  // Beside a GP card Gus is smaller, so the card shows without scrolling.
+  const gusSize = hillGusSize({ windowHeight: height, rest: REST + top + bottom, max: redFlag ? GUS_CALM : Math.min(GUS_MAX, width * GUS_SHARE) });
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScrollView testID="saved-content" contentContainerStyle={styles.content}>
-        {/* Calm Gus after a red flag (or while we don't know yet): cheering
-            next to a GP card would feel wrong. */}
+    <SafeAreaView style={[styles.safe, styles.topColour]} edges={['top']}>
+      <ScrollView testID="saved-content" style={styles.safe}>
         {/* Cheering: Gus jumps once (crouch, jump, squash, arms swing, sprout
             settles) with a confetti burst from behind him. Short, and nothing
             waits for it: Continue and Undo work straight away. Still with
-            Reduce Motion (Mascot and Confetti check it). */}
-        <View style={[styles.circle, { width: circle, height: circle }]}>
-          {cheer ? <Confetti playKey={1} spread={circle / CONFETTI_REACH} /> : null}
-          <Mascot
-            mood={cheer ? 'cheering' : 'happy'}
-            size={circle * 0.72}
-            animation={cheer ? 'cheer' : 'none'}
-            playKey={cheer ? 1 : 0}
-            accessibilityLabel={cheer ? 'Gus the bean, cheering' : 'Gus the bean'}
-          />
-        </View>
-        <View style={styles.words}>
-          <AppText weight="black" variant="headline" style={styles.center} accessibilityRole="header">
-            {copy.heading}
-          </AppText>
-          {copy.message ? (
-            <AppText color="muted" style={styles.center}>
-              {copy.message}
+            Reduce Motion (Mascot and Confetti check it).
+            Calm Gus after a red flag (or while we don't know yet): cheering
+            next to a GP card would feel wrong. */}
+        <HillTop
+          color="topSaved"
+          gusSize={gusSize}
+          style={styles.top}
+          gus={
+            <View style={styles.gus}>
+              {cheer ? <Confetti playKey={1} spread={width / 2 / CONFETTI_REACH} /> : null}
+              <Mascot
+                mood={cheer ? 'cheering' : 'happy'}
+                size={gusSize}
+                animation={cheer ? 'cheer' : 'none'}
+                playKey={cheer ? 1 : 0}
+                accessibilityLabel={cheer ? 'Gus the bean, cheering' : 'Gus the bean'}
+              />
+            </View>
+          }>
+          {null}
+        </HillTop>
+        <View style={styles.content}>
+          <View style={styles.words}>
+            <AppText weight="black" variant="headline" style={styles.center} accessibilityRole="header">
+              {copy.heading}
             </AppText>
-          ) : null}
+            {copy.message ? <AppText style={styles.center}>{copy.message}</AppText> : null}
+          </View>
+          {showRewards ? <WeekCircles streak={streak} days={days} today={dayRange(new Date()).day} xpEarned={XP_PER_LOG} /> : null}
+          {showRewards && earnedBadges.length > 0 ? <NewBadgeCard badges={earnedBadges} /> : null}
+          {kind === 'reflux' ? refluxCards.map((note) => <GpCard key={note.title} {...note} />) : redFlag ? <GpCard /> : null}
         </View>
-        {showRewards ? <RewardTiles streak={streak} xpEarned={XP_PER_LOG} /> : null}
-        {showRewards && earnedBadges.length > 0 ? <NewBadgeCard badges={earnedBadges} /> : null}
-        {redFlag ? kind === 'reflux' ? <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} /> : <GpCard /> : null}
       </ScrollView>
 
       {/* Pinned: one main button, with Undo as a quiet link under it. */}
-      <LogFooter
-        error={error}
-        below={
-          <Pressable
-            onPress={undo}
-            accessibilityRole="button"
-            accessibilityLabel="Logged by mistake? Undo"
-            style={styles.undo}>
-            <AppText weight="extraBold" color="muted" style={styles.center}>
-              Logged by mistake?{' '}
-              <AppText weight="extraBold" color="muted" style={styles.link}>
-                Undo
-              </AppText>
-            </AppText>
-          </Pressable>
-        }>
-        <PillButton label="Continue" size="lg" onPress={done} disabled={undoing} />
-      </LogFooter>
+      <SafeAreaView style={styles.footer} edges={['bottom']}>
+        <LogFooter error={error}>
+          <PillButton label="Continue" size="lg" onPress={done} disabled={undoing} />
+          <TextLink lead="Logged by mistake?" label="Undo" onPress={undo} />
+        </LogFooter>
+      </SafeAreaView>
     </SafeAreaView>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.page },
-  content: {
-    flexGrow: 1,
-    alignItems: 'center',
-    // From the top, not centred: the message and the cards arrive a moment after
-    // the screen opens, and centred content would jump up to make room for them.
-    paddingHorizontal: screenEdge,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.lg,
-    gap: spacing.lg,
-  },
-  circle: { alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, backgroundColor: colors.blue },
+  topColour: { backgroundColor: colors.topSaved },
+  top: { paddingTop: spacing.xl + spacing.lg },
+  gus: { alignItems: 'center', justifyContent: 'center' },
+  content: { backgroundColor: colors.page, alignItems: 'center', paddingHorizontal: screenEdge, paddingTop: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
   words: { alignItems: 'center', gap: spacing.xs },
-  undo: { alignItems: 'center', justifyContent: 'center', minHeight: touchTarget },
-  link: { textDecorationLine: 'underline' },
+  footer: { backgroundColor: colors.page },
   center: { textAlign: 'center' },
 }));

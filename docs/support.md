@@ -25,11 +25,11 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ## Problems (features that exist today)
 
 ### "I logged it by mistake."
-- **Likely cause:** the entry was saved. Right after saving, the Saved screen offers "Logged by mistake? Undo" (`app/saved.tsx`). After that, today's entries are on the Today tab with **Edit** and **Delete** (`app/(tabs)/index.tsx`, Stage 4).
+- **Likely cause:** the entry was saved. Right after saving, the Saved screen offers "Logged by mistake? Undo" (`app/saved.tsx`). After that, today's entries are on the Today tab: a tap on one shows **Edit** and **Delete** (`app/(tabs)/index.tsx`, Stage 4).
 - **Fix:**
   1. If you're still on the Saved screen, tap **Logged by mistake? Undo**. The form opens again with the same choices: change them and tap **Save**, or tap **X** and then **Discard**.
-  2. Otherwise, open **Today**, find the entry and tap **Edit** (change it and tap **Save**) or **Delete** (then **Delete** again to confirm).
-  3. For an earlier day, open **History**, tap the day, then **Edit** or **Delete** in the same way (Stage 9a). Edit keeps the entry's day and time. To add something forgotten, tap the day, then **+ Add to this day** (Stage 9b). To change an entry's time, delete it and add it again.
+  2. Otherwise, open **Today**, tap the entry, then **Edit** (change it and tap **Save**) or **Delete** (then **Delete** again to confirm).
+  3. For an earlier day, open **History**, tap the day, then the entry, then **Edit** or **Delete** in the same way (Stage 9a). Edit keeps the entry's day and time. To add something forgotten, tap the day, then **+ Add to this day** (Stage 9b). To change an entry's time, delete it and add it again.
 - **Tier:** 1
 
 ### "An entry disappeared."
@@ -111,7 +111,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 1 the first time. 2 if it keeps happening.
 
 ### "How do I log heartburn?" / "What's No heartburn for?"
-- **Likely cause:** Today → the **Heartburn** tile opens the form (`app/log-reflux.tsx`). Pick how bad it was (1–5), tick anything that fits, then **Save**.
+- **Likely cause:** Today → the **Heartburn** button opens the form (`app/log-reflux.tsx`). Pick how bad it was (1–5), tick anything that fits, then **Save**.
 - **Fix:**
   1. **Save** stays grey until a severity (1–5) is picked.
   2. **No heartburn** saves a heartburn-free check for today. Those days help insights compare good days with bad ones. It isn't counted as an episode.
@@ -120,7 +120,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 1
 
 ### "How does the mood check-in work?" / "Can I check in twice?"
-- **Likely cause:** there's one check-in per day. The **Mood** tile on Today opens today's check-in again if there is one (`app/check-in.tsx`).
+- **Likely cause:** there's one check-in per day. The **Mood** button on Today opens today's check-in again if there is one (`app/check-in.tsx`).
 - **Fix:**
   1. Today → **Mood**, pick a face, then **Done**. Stress, sleep and movement are optional.
   2. To change it later the same day, tap **Mood** again (or **Edit** in Today's log), then **Done**. It replaces the earlier answers.
@@ -129,27 +129,27 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 1. Don't ask how they've been feeling.
 
 ### "Why did I get a 'Contact your GP soon' card after logging heartburn?"
-- **Likely cause:** **Trouble swallowing** or **Vomiting** was ticked (`lib/reflux.ts` `hasRefluxRedFlag`). The card shows on the form as soon as one is ticked, then on Saved. On Today, that entry just shows a small red warning triangle. It's information only; Gus stays calm and no sound plays.
+- **Likely cause:** **Trouble swallowing** or **Vomiting** was ticked (`lib/reflux.ts` `refluxNotes`). The card shows on the form as soon as one is ticked, then on Saved. On Today, that entry just shows a small red warning triangle. It's information only; Gus stays calm and no sound plays.
 - **Fix:**
   1. Explain the card appears whenever one of those is ticked. It isn't a diagnosis.
   2. Repeat its advice: contact their GP soon, especially if it keeps happening.
   3. Don't ask what happened. Don't reassure or interpret it.
-  4. If they describe chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: **call 112 or 999**. The heartburn screen always shows that line.
+  4. If they describe chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: **call 112 or 999**. Ticking **Chest pain** on the heartburn screen says the same.
 - **Tier:** 1
 
 ### "How do I log water?" / "I added a glass of water by mistake."
-- **Likely cause:** each tap on the **Water** tile on Today adds one 250 ml glass straight away (`app/(tabs)/index.tsx`). The total shows on the button. There's no Undo bar: the **−** on the tile fixes a wrong tap at any time today.
+- **Likely cause:** each tap on the **Water** circle on Today adds one 250 ml glass straight away (`app/(tabs)/index.tsx`). The total shows under it. There's no Undo bar: tapping that total opens a small sheet that fixes a wrong tap at any time today (`components/WaterControls.tsx`).
 - **Fix:**
-  1. Tapped by mistake? Tap the round **−** on the Water tile (bottom right): it removes the newest glass. Tap it again for each glass.
-  2. To start the day's water again, **press and hold** the Water tile, then tap **Remove all** in the box that asks first. With TalkBack: the tile's actions menu has "Remove all water today". This can't be undone; they can add the glasses again by tapping the Water tile.
+  1. Tapped by mistake? Tap the amount under the Water circle, then **Remove a glass**: it removes the newest glass. Tap it again for each glass, then **Done**.
+  2. To start the day's water again, tap the amount, then **Remove all water today** (or **press and hold** the Water circle), then tap **Remove all** in the box that asks first. With TalkBack: the circle's actions menu has all of these. This can't be undone; they can add the glasses again by tapping the Water circle.
   3. Glasses don't appear in **Today's log**; only the total does. That's by design.
   4. The glass size is fixed at 250 ml for now.
 - **Tier:** 1
 
 ### "How do I change my water goal?" / "Why did Gus pop up?"
-- **Likely cause:** the goal starts at 2 L. Tapping the **Drink 2 L water** row in Daily goals (it says **Set your water goal**) opens **Daily water goal**: pick 1 L to 4 L, then **Save**. When today's water reaches the goal, Gus pops up once that day to say well done (`components/GoalCelebration.tsx`).
+- **Likely cause:** water is counted in glasses of 250 ml, and the goal starts at 8 glasses (2 L). Tapping the amount under the Water circle, then **Change your goal**, opens **Daily water goal**: pick 4 to 16 glasses, then **Save**. When today's water reaches the goal, Gus pops up once that day to say well done (`components/GoalCelebration.tsx`).
 - **Fix:**
-  1. To change the goal: tap the water row, pick an amount, tap **Save**. **Cancel** keeps the old one.
+  1. To change the goal: tap the amount under Water, then **Change your goal**, pick an amount, tap **Save**. **Cancel** keeps the old one.
   2. To close Gus's popup: tap **Thanks, Gus** or anywhere outside it. It shows once a day only, even if they remove a glass and add it again; setting a different goal lets it show again when the new goal is reached.
   3. If a doctor has given them a fluid limit, they should follow it; the app never suggests an amount.
 - **Tier:** 1
@@ -176,7 +176,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ### "It says Couldn't add water / Couldn't load today's water."
 - **Likely cause:** writing or reading the phone's database failed for a moment. A failed add is taken back off the total, so the total stays correct.
 - **Fix:**
-  1. Tap the **Water** tile again, or **Try again** under the message.
+  1. Tap the **Water** circle again, or **Try again** under the message.
   2. If it keeps failing, free up some space (**Settings → Storage**), then close Loobly fully and reopen it.
 - **Tier:** 1 (Tier 2 if it keeps happening after a restart)
 
@@ -236,7 +236,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 
 ## Incident plan: bad release
 
-For a release that makes the app fail to open (failed migration), loses or hides entries, or stops a safety card showing (GP card, chest-pain warning).
+For a release that makes the app fail to open (failed migration), loses or hides entries, or stops a safety card showing (GP card).
 
 **How I find out**
 - The app has no analytics or crash reporting, on purpose. So:

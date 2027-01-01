@@ -155,6 +155,11 @@ const ZONE_MESSAGE: Record<Zone, (t: BristolType) => string> = {
   diarrhoea: (t) => `Type ${t} is on the loose side.`,
 };
 
+/** One sentence about where a type sits on the scale: on Log stool once it's picked, and on Saved. O(1). */
+export function rangeSentence(type: BristolType): string {
+  return ZONE_MESSAGE[zoneOf(type)](type);
+}
+
 /** The words on the Saved screen. */
 export type SavedCopy = { heading: string; message: string };
 
@@ -170,5 +175,5 @@ export function savedCopy(entry: { passed: boolean; bristolType?: BristolType | 
     return { heading, message: 'Trying still counts, so thanks for logging it.' };
   }
   // One rule for zones, from lib/bristol.ts (review fix A), never repeated here.
-  return { heading, message: ZONE_MESSAGE[zoneOf(t)](t) };
+  return { heading, message: rangeSentence(t) };
 }

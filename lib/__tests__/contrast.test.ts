@@ -2,7 +2,7 @@
 // allowed to use is readable on its background (WCAG AA: at least 4.5:1).
 import { describe, expect, it } from '@jest/globals';
 
-import { palettes, toneLabels, type ColorName, type ThemeMode } from '../../theme';
+import { palettes, type ColorName, type ThemeMode } from '../../theme';
 import { contrastRatio, hexToRgb, relativeLuminance } from '../contrast';
 
 describe('hexToRgb', () => {
@@ -42,56 +42,68 @@ describe('contrastRatio', () => {
 
 // Every text-on-background pair the app is allowed to use, in light AND dark.
 // Add a row here whenever a new pair appears in the UI.
+const TOPS: ColorName[] = ['topToday', 'topStool', 'topSaved', 'topMeal', 'topHeartburn', 'topCheckIn', 'topMedicines'];
 const textPairs: [text: ColorName, background: ColorName][] = [
   ['text', 'page'],
-  ['text', 'card'],
   ['muted', 'page'],
-  ['muted', 'card'],
-  ['text', 'selected'], // a picked row, chip, day or tab
-  ['muted', 'selected'], // History: a picked day outside the month
-  ['text', 'roundButton'], // also a card while it's pressed
-  ['muted', 'roundButton'],
-  ['text', 'secondPressed'],
+  ...TOPS.map((top): [ColorName, ColorName] => ['text', top]), // never muted there: too faint
+  ['text', 'topPill'],
+  ['text', 'selected'], // a picked chip, or Week / Month
+  ['text', 'quiet'], // the text field, an unpicked stress level, a day with no stool
+  ['muted', 'quiet'], // its placeholder
+  ['text', 'track'],
+  ['text', 'soft'], // the History panel, and small buttons
+  ['muted', 'soft'],
+  ['text', 'softPressed'],
+  ['text', 'raised'], // pop-ups
+  ['muted', 'raised'],
+  ['tab', 'raised'],
+  ['tabOpen', 'raised'],
+  ['tabOpen', 'quiet'], // a tab under a finger
   ['onMain', 'main'],
   ['onMain', 'mainPressed'],
-  ['text', 'second'],
   ['brickText', 'page'], // errors
-  ['brickText', 'card'],
+  ['brickText', 'soft'], // errors on the History panel
+  ['brickText', 'raised'],
   ['brickText', 'brickTint'], // the GP card, and Blood or Black when picked
   ['onBrick', 'brick'],
-  ['onColour', 'mint'],
-  ['onColour', 'gold'],
-  ['onColour', 'blue'],
-  ['mintLabelText', 'white'], // "Healthy" on a picked row
-  ['onColour', 'introBlue'],
-  ...Object.values(toneLabels).map((t): [ColorName, ColorName] => [t.text, t.background]),
+  ...(['healthy', 'hard', 'loose', 'dayHealthy', 'dayHard', 'dayLoose', 'meals', 'water', 'yellow', 'mood'] as const).map(
+    (colour): [ColorName, ColorName] => ['onColour', colour],
+  ),
 ];
+
+/** What you see where a see-through colour, "rgba(r, g, b, a)", lies over a solid one. */
+function over(rgba: string, solid: string): string {
+  const [r, g, b, a] = rgba.match(/[\d.]+/g)!.map(Number);
+  const under = hexToRgb(solid);
+  return `#${[r, g, b].map((c, i) => Math.round(c * a + under[i] * (1 - a)).toString(16).padStart(2, '0')).join('')}`;
+}
 
 const MODES: ThemeMode[] = ['light', 'dark'];
 describe.each(MODES)('TC-EN02-02 text contrast in %s mode (WCAG AA, >= 4.5:1)', (mode) => {
+  const colors = palettes[mode];
+
   it.each(textPairs)('%s on %s', (text, background) => {
-    expect(contrastRatio(palettes[mode][text], palettes[mode][background])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(colors[text], colors[background])).toBeGreaterThanOrEqual(4.5);
   });
 
   // Icons, outlines and marks: at least 3:1 (WCAG 1.4.11).
   it.each<[ColorName, ColorName]>([
     ['selectedEdge', 'page'],
-    ['selectedEdge', 'card'],
-    ['goldIcon', 'card'],
-    ['blueIcon', 'card'],
-    ['brick', 'card'],
-    ['stoolIcon', 'card'],
-    ['stoolIcon', 'page'], // History's marks
-    ['heartburnIcon', 'card'],
-    ['heartburnIcon', 'page'],
-    // History's five marks on the picked day (and the picked "How bad?" flame).
-    ['stoolIcon', 'selected'],
-    ['goldIcon', 'selected'],
-    ['heartburnIcon', 'selected'],
     ['selectedEdge', 'selected'],
-    ['blueIcon', 'selected'],
-    ['stool', 'pictureBox'],
+    ...TOPS.map((top): [ColorName, ColorName] => ['selectedEdge', top]), // a picked picture
+    ['topPillFlame', 'topPill'],
+    ['stool', 'page'], // a day's log, and a picked stool tile
+    ['muted', 'page'], // the dots on a row
+    ['muted', 'soft'],
+    ['brick', 'page'], // the warning triangle, and the 112 / 999 sign
+    ['brick', 'soft'],
+    ['flame', 'page'],
   ])('TC-EN02-03 %s drawn on %s', (drawing, background) => {
-    expect(contrastRatio(palettes[mode][drawing], palettes[mode][background])).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(colors[drawing], colors[background])).toBeGreaterThanOrEqual(3);
+  });
+
+  it('TC-EN02-03 the small stool drawings show on a see-through tile', () => {
+    expect(contrastRatio(colors.stoolOnTile, over(colors.tile, colors.topStool))).toBeGreaterThanOrEqual(3);
   });
 });

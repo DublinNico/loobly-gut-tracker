@@ -31,17 +31,19 @@ afterEach(() => {
 
 async function renderButton(confirmKey = 0, onPress = jest.fn()) {
   const view = await render(
-    <QuickLogButton name="Water" icon="water" value="250" unit="ml" accessibilityLabel="Add a glass of water, 250 ml today" onPress={onPress} confirmKey={confirmKey} />,
+    <QuickLogButton name="Water" icon="water" color="water" part={0.5} accessibilityLabel="Add a glass of water, 1 glass today" onPress={onPress} confirmKey={confirmKey} />,
   );
   return { view, onPress };
 }
 
+/** The drawings are hidden from TalkBack, which reads the button's label. */
+const HIDDEN = { includeHiddenElements: true };
+
 describe('QuickLogButton', () => {
-  it('TC-FR05-07 shows the name and the amount, and TalkBack reads the action and total', async () => {
+  it('TC-FR05-07 shows its name, and TalkBack reads the action and total', async () => {
     await renderButton();
     expect(screen.getByText('Water')).toBeTruthy();
-    expect(screen.getByText('250')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add a glass of water, 250 ml today' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 1 glass today' })).toBeTruthy();
   });
 
   it('TC-FR05-07 a tap calls onPress and fires a light haptic straight away', async () => {
@@ -53,17 +55,17 @@ describe('QuickLogButton', () => {
 
   it('TC-FR05-07 no tick and no pulse before anything is logged', async () => {
     await renderButton(0);
-    expect(screen.getByTestId('quick-log-icon')).toBeTruthy();
+    expect(screen.getByTestId('quick-log-icon', HIDDEN)).toBeTruthy();
     expect(Animated.sequence).not.toHaveBeenCalled();
   });
 
   it('TC-FR05-07 a counted tap shows the tick and pulses once; the drop comes back', async () => {
     const { view, onPress } = await renderButton(0);
-    await view.rerender(<QuickLogButton name="Water" icon="water" value="250" unit="ml" accessibilityLabel="Add" onPress={onPress} confirmKey={1} />);
-    expect(screen.getByTestId('quick-log-tick')).toBeTruthy();
+    await view.rerender(<QuickLogButton name="Water" icon="water" color="water" part={0.5} accessibilityLabel="Add" onPress={onPress} confirmKey={1} />);
+    expect(screen.getByTestId('quick-log-tick', HIDDEN)).toBeTruthy();
     expect(Animated.sequence).toHaveBeenCalledTimes(1);
     await act(() => jest.advanceTimersByTime(TICK_MS));
-    expect(screen.getByTestId('quick-log-icon')).toBeTruthy();
+    expect(screen.getByTestId('quick-log-icon', HIDDEN)).toBeTruthy();
   });
 
   it('TC-FR05-07 Reduce Motion: the tick still shows, but nothing scales', async () => {
@@ -71,15 +73,15 @@ describe('QuickLogButton', () => {
     const { view, onPress } = await renderButton(0);
     await act(async () => {}); // let the Reduce Motion read finish
     (Animated.sequence as unknown as jest.Mock).mockClear();
-    await view.rerender(<QuickLogButton name="Water" icon="water" value="250" unit="ml" accessibilityLabel="Add" onPress={onPress} confirmKey={1} />);
-    expect(screen.getByTestId('quick-log-tick')).toBeTruthy();
+    await view.rerender(<QuickLogButton name="Water" icon="water" color="water" part={0.5} accessibilityLabel="Add" onPress={onPress} confirmKey={1} />);
+    expect(screen.getByTestId('quick-log-tick', HIDDEN)).toBeTruthy();
     expect(Animated.sequence).not.toHaveBeenCalled();
   });
 
   it('TC-FR05-07 a long press runs onLongPress with a haptic, and TalkBack gets it as a named action', async () => {
     const onLongPress = jest.fn();
     await render(
-      <QuickLogButton name="Water" icon="water" value="250" unit="ml" accessibilityLabel="Add" onPress={jest.fn()} confirmKey={0} onLongPress={onLongPress} longPressLabel="Remove all water today" />,
+      <QuickLogButton name="Water" icon="water" color="water" part={0.5} accessibilityLabel="Add" onPress={jest.fn()} confirmKey={0} onLongPress={onLongPress} actions={[{ name: 'longpress', label: 'Remove all water today', run: onLongPress }]} />,
     );
     const tile = screen.getByRole('button', { name: 'Add' });
     expect(tile.props.accessibilityActions).toEqual([{ name: 'longpress', label: 'Remove all water today' }]);

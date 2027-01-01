@@ -6,8 +6,9 @@
 // SQLite. Only navigation and the database hook are faked (as in log-reflux).
 // =============================================================================
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/index';
 import CheckInScreen from '@/app/check-in';
@@ -134,7 +135,9 @@ describe('a new check-in', () => {
     await open();
     await screen.findByText('How are you feeling?');
     await press('radio', 'Good');
-    await press('radio', '2 of 5');
+    await press('radio', '2 of 5, A little');
+    expect(screen.getByText('A little')).toBeTruthy(); // the level in words
+    expect([1, 2, 3, 4, 5].filter((n) => screen.queryByTestId(`stress-${n}-filled`))).toEqual([1, 2]);
     await press('button', 'More sleep');
     await press('button', 'More sleep');
     await press('radio', 'Workout');
@@ -389,34 +392,49 @@ describe('Saved and Undo', () => {
 });
 
 describe('Today', () => {
-  it('TC-FR04-06 the Mood tile opens the check-in, and the goal is 0/1', async () => {
+  it('TC-FR04-06 the Mood button opens the check-in, and its ring is empty until then', async () => {
     await render(<TodayScreen />);
-    const goals = await screen.findByTestId('daily-goals');
-    expect(within(goals).getByLabelText('Mood check-in, 0/1')).toBeTruthy();
+    await screen.findByTestId('today-circles');
     await press('button', 'Mood check-in, not logged');
     expect(router.push).toHaveBeenCalledWith('/check-in');
   });
 
-  it('TC-FR04-06 shows the check-in with its answers, counts the goal, and Edit and Delete work', async () => {
+  it('TC-FR04-06 shows the check-in with its answers, and Edit and Delete work', async () => {
     const id = await addToday();
     await render(<TodayScreen />);
     expect(await screen.findByText('Mood: Good')).toBeTruthy();
     expect(screen.getByText('Stress 2 of 5 · Slept 7 h · Walk')).toBeTruthy();
-    expect(screen.getByLabelText('Mood check-in, 1/1, done')).toBeTruthy();
+    expect(screen.getByLabelText('Mood check-in, Good')).toBeTruthy();
+    await press('button', /^\d.*Mood: Good/); // the row
     await press('button', /^Edit .*Mood: Good/);
     expect(router.push).toHaveBeenCalledWith({ pathname: '/check-in', params: { editId: id } });
     await press('button', /^Delete .*Mood: Good/);
     await press('button', 'Delete');
     await waitFor(() => expect(screen.queryByText('Mood: Good')).toBeNull());
     expect(rows()[0].deleted_at).not.toBeNull();
-    expect(screen.getByLabelText('Mood check-in, 0/1')).toBeTruthy();
+    expect(screen.getByLabelText('Mood check-in, not logged')).toBeTruthy();
   });
 
-  it('TC-FR04-06 if the check-in can\'t be read: "–", a message and no entry count', async () => {
+  it('TC-FR04-06 if the check-in can\'t be read: "Not loaded", a message and no entry count', async () => {
     breakDb('getAllAsync', 'FROM check_in_log');
     await render(<TodayScreen />);
     expect(await screen.findByText("Couldn't load today's check-in.")).toBeTruthy();
-    expect(screen.getByLabelText("Mood check-in, couldn't load")).toBeTruthy();
-    expect(screen.queryByText(/Nothing logged yet/)).toBeNull();
+    expect(screen.getByLabelText('Mood check-in, not loaded')).toBeTruthy();
+    expect(screen.queryByText(/Nothing is logged yet/)).toBeNull();
+  });
+});
+
+describe('Large text', () => {
+  // "Awful" in real Nunito is 41.7 dp wide at the normal font size.
+  it.each([[320, 1.3], [360, 1.5], [360, 2], [412, 2]])('TC-EN02-11 %s dp wide, font size %s: each face has room for its name', async (width, fontScale) => {
+    const window = Dimensions.get('window');
+    Dimensions.set({ window: { ...window, width, fontScale } });
+    try {
+      await open();
+      const face = await screen.findByRole('radio', { name: 'Awful' });
+      expect(StyleSheet.flatten(face.props.style).width).toBeGreaterThanOrEqual(41.7 * fontScale);
+    } finally {
+      await act(async () => Dimensions.set({ window }));
+    }
   });
 });

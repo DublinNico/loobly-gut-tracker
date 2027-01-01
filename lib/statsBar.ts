@@ -3,7 +3,7 @@
 // Each pill stays on one line. They follow the phone's font size setting until
 // together they fill the line, and stop growing there: nothing is cut off.
 //
-// The widths below are Nunito ExtraBold's own letter widths, as a share of the
+// The widths below are Nunito Black's own letter widths, as a share of the
 // text size, rounded up a little.
 
 import { typeScale } from '@/theme';
@@ -24,6 +24,6 @@ function textWidth(text: string): number {
  * 1). `room` = the width left for the texts: the line without icons, padding and gaps.
  */
 export function pillFontLimit(texts: readonly string[], room: number): number {
-  const needed = texts.reduce((sum, t) => sum + textWidth(t), 0) * typeScale.small.fontSize;
+  const needed = texts.reduce((sum, t) => sum + textWidth(t), 0) * typeScale.body.fontSize;
   return Math.max(1, room / needed);
 }
