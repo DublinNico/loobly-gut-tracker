@@ -11,8 +11,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
 
 import { AppText } from '@/components/AppText';
-import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { PillButton } from '@/components/PillButton';
 import { TimelineItem } from '@/components/TimelineItem';
 import {
   softDeleteCheckIn,
@@ -130,7 +130,7 @@ export function LoadError({ text, onRetry }: { text: string; onRetry: () => void
   return (
     <>
       <AppText color="brickText">{text}</AppText>
-      <ChunkyButton label="Try again" variant="outline" onPress={onRetry} />
+      <PillButton label="Try again" variant="second" onPress={onRetry} />
     </>
   );
 }

@@ -3,11 +3,11 @@
 // -----------------------------------------------------------------------------
 // Used for both lists: "Your favourites" and "Recent meals".
 //
-//   Porridge & banana                [ LOG IT ]
+//   Porridge & banana                [ Log it ]
 //   Breakfast · Dairy, Fruit
 //   Remove            (or "Save as favourite")
 //
-// LOG IT is the clear way to pick it (outline, so SAVE MEAL stays the
+// "Log it" is the clear way to pick it (second style, so "Save meal" stays the
 // screen's one solid button). The second action is a small link under the
 // name, so the two can't be confused. Each is a separate button for TalkBack.
 // =============================================================================
@@ -15,10 +15,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { ChunkyButton } from '@/components/ChunkyButton';
+import { Card } from '@/components/Card';
+import { PillButton } from '@/components/PillButton';
 import type { MealTemplate } from '@/db/queries';
 import { favouriteDetail, logAgainLabel } from '@/lib/meal';
-import { colors, radii, spacing, touchTarget } from '@/theme';
+import { spacing, touchTarget } from '@/theme';
 
 type MealPickRowProps = {
   meal: MealTemplate;
@@ -32,12 +33,12 @@ type MealPickRowProps = {
 
 export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPickRowProps) {
   return (
-    <View style={styles.row}>
+    <Card shape="row" style={styles.row}>
       <View style={styles.text}>
-        <AppText weight="black">
+        <AppText weight="extraBold">
           {meal.name}
         </AppText>
-        <AppText color="muted">
+        <AppText color="muted" variant="small">
           {favouriteDetail(meal.mealType, meal.tags)}
         </AppText>
         <Pressable
@@ -48,34 +49,24 @@ export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPi
           accessibilityState={{ disabled }}
           hitSlop={spacing.sm}
           style={styles.link}>
-          <AppText color="terracottaText" style={styles.linkText}>
+          <AppText variant="small" style={styles.linkText}>
             {secondary.label}
           </AppText>
         </Pressable>
       </View>
-      <ChunkyButton
-        label="LOG IT"
-        variant="outline"
+      <PillButton
+        label="Log it"
+        variant="second"
         onPress={onLog}
         disabled={disabled}
         accessibilityLabel={logAgainLabel(meal.name, meal.mealType, meal.tags)}
       />
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 2,
-    borderRadius: radii.lg,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-  },
+  row: { flexDirection: 'row', alignItems: 'center' },
   text: { flex: 1, gap: spacing.xs },
   // The link is small to look at, but its tap area reaches the 44px target
   // (minHeight plus hitSlop).

@@ -97,7 +97,7 @@ export type NewMeal = {
 
 /** What the Log meal screen holds while you fill it in. */
 export type MealForm = {
-  /** null = none picked yet, so SAVE MEAL stays off. */
+  /** null = none picked yet, so Save meal stays off. */
   mealType: MealType | null;
   /** A Set: each tag at most once, O(1) to check or toggle. */
   tags: ReadonlySet<MealTag>;
@@ -149,7 +149,7 @@ export function hasMealContents(form: MealForm): boolean {
 
 /**
  * True if these tags say what was in a meal (a food/drink tag or "None of
- * these"). The one test for "contents known", shared by SAVE MEAL, LOG IT and
+ * these"). The one test for "contents known", shared by Save meal, Log it and
  * Insights, so no path can disagree (stage review, #56). O(k).
  */
 export function hasContentTag(tags: Iterable<string>): boolean {
@@ -157,14 +157,14 @@ export function hasContentTag(tags: Iterable<string>): boolean {
   return false;
 }
 
-/** What's still missing before SAVE MEAL works: the meal type, then the contents; null = ready. */
+/** What's still missing before Save meal works: the meal type, then the contents; null = ready. */
 export function mealSaveBlock(form: MealForm): 'type' | 'contents' | null {
   if (form.mealType === null) return 'type';
   if (!hasMealContents(form)) return 'contents';
   return null;
 }
 
-/** Form -> a meal ready to save. Throws if no meal type or no contents (SAVE MEAL is off then). */
+/** Form -> a meal ready to save. Throws if no meal type or no contents (Save meal is off then). */
 export function toNewMeal(form: MealForm, now: Date): NewMeal {
   if (form.mealType === null) throw new Error('Pick a meal type before saving.');
   if (!hasMealContents(form)) throw new Error('Tick what was in it before saving.');
@@ -183,7 +183,7 @@ export function favouriteDetail(mealType: MealType, tags: readonly MealTag[]): s
 }
 
 /**
- * LOG IT's screen-reader label: name, type and tags, e.g. "Log Toast again, as
+ * Log it's screen-reader label: name, type and tags, e.g. "Log Toast again, as
  * Breakfast, with Dairy, Gluten". A pick saved before #56 with no food/drink
  * tag fills the form instead, and the label says so.
  */

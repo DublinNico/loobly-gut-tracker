@@ -309,20 +309,20 @@ describe('Red flags (Scenario 3)', () => {
 });
 
 describe('Footer', () => {
-  // BVA at the limit (1.6): above it "HEARTBURN" would split on a narrow phone.
+  // BVA at the limit (1.3): above it the words would split on a narrow phone.
   it.each([
     [1, 'row'],
-    [1.6, 'row'],
-    [1.7, 'column'],
+    [1.3, 'row'],
+    [1.4, 'column'],
   ])('TC-FR03-07 NO HEARTBURN comes before SAVE; at font size %s they form a %s', async (fontScale, direction) => {
     const window = Dimensions.get('window');
     Dimensions.set({ window: { ...window, fontScale } });
     await openLog();
     const none = screen.getByRole('button', { name: 'No heartburn' });
     const save = screen.getByRole('button', { name: /^Save/ });
-    const row = none.parent!;
+    const row = none.parent!.parent!; // each button sits in its own share of the row
     expect(StyleSheet.flatten(row.props.style).flexDirection).toBe(direction);
-    expect(row.children).toEqual([none, save]);
+    expect(row.children).toEqual([none.parent, save.parent]);
     await screen.unmount();
     Dimensions.set({ window });
   });
@@ -340,7 +340,7 @@ describe('The chest-pain line (Scenario 4)', () => {
     const at = (text: string) => page.indexOf(text);
     expect(at('Anything help?')).toBeGreaterThan(-1);
     expect(at("isn't heartburn")).toBeGreaterThan(at('Anything help?')); // after the last question
-    expect(at("isn't heartburn")).toBeLessThan(at('NO HEARTBURN')); // not in the footer
+    expect(at("isn't heartburn")).toBeLessThan(at('No heartburn')); // not in the footer
     expect(screen.getAllByLabelText(CHEST_PAIN)).toHaveLength(1); // once, and TalkBack reads it
   });
 
@@ -402,7 +402,7 @@ describe('Undo, edit and delete', () => {
     expect(await screen.findByText('Heartburn 3 · Uncomfortable')).toBeTruthy();
     expect(screen.getByText('Burning chest')).toBeTruthy();
     expect(screen.getByText('No heartburn')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Log heartburn' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Log heartburn,/ }));
     expect(router.push).toHaveBeenCalledWith('/log-reflux');
   });
 

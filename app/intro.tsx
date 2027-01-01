@@ -2,14 +2,14 @@
 // app/intro.tsx: the first-launch intro (Stage 2b, FR-26 #33)
 // -----------------------------------------------------------------------------
 // Shown ONCE, the very first time the app opens (app/_layout.tsx decides),
-// on olive #4E7A22. docs/animations.md 1 and 2:
+// on blue #7E9DC1. docs/animations.md 1 and 2:
 //
 //   Screen 1 (1.3s): Gus drops in from high up, squashes as he lands (light
 //                    buzz), waves twice, starts to bob.
-//   Screen 2 (1.4s): Gus shrinks up into place, the white "Loobly" name pops
+//   Screen 2 (1.4s): Gus shrinks up into place, the "Loobly" name pops
 //                    in, then "Get to know your gut" rises in.
-//   Exit (0.4s): Gus and the name fade out, then the olive fades to Today's
-//   off-white page colour, so Today fades in on the same colour (no jump).
+//   Exit (0.4s): Gus and the name fade out, then the blue fades to Today's
+//   page colour (light or dark), so Today fades in on the same colour (no jump).
 //   Then: remembered as seen (user_profile.intro_seen_at) and on to Today
 //   (onboarding takes Today's place when it's built).
 //
@@ -32,19 +32,21 @@ import { Mascot } from '@/components/Mascot';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { markIntroSeen } from '@/db/db';
 import { scrollTodayToTopNext } from '@/lib/todayScroll';
-import { colors, spacing } from '@/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { fixedColors, spacing } from '@/theme';
 
 /** How long each screen shows (docs/animations.md 1 and 2). */
 export const SCREEN_1_MS = 1300;
 export const SCREEN_2_MS = 1400;
 /** Reduce Motion: screen 2, still, for this long. */
 export const STILL_MS = 1000;
-/** The hand-over to Today: content fades out, olive fades to the page colour. */
+/** The hand-over to Today: content fades out, blue fades to the page colour. */
 export const EXIT_MS = 400;
 
 const out = Easing.out(Easing.cubic);
 
 export default function IntroScreen() {
+  const { colors, mode } = useTheme();
   const db = useSQLiteContext();
   const reduceMotion = useReduceMotion();
   // Reduce Motion starts (and stays) on screen 2. Turned on mid-intro, it moves
@@ -56,7 +58,7 @@ export default function IntroScreen() {
   const exitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [leaving, setLeaving] = useState(false);
   // The exit: content fades out (and shrinks a touch), then a page-coloured
-  // layer fades in over the olive. Reduce Motion: fades only, no shrink.
+  // layer fades in over the blue. Reduce Motion: fades only, no shrink.
   const contentFade = useSharedValue(1);
   const contentScale = useSharedValue(1);
   const pageFade = useSharedValue(0);
@@ -92,7 +94,7 @@ export default function IntroScreen() {
     }
     if (unmountedRef.current) return;
     scrollTodayToTopNext(); // land on the top of Today, wherever it was scrolled
-    // Today then fades in on the same off-white colour, so there's no jump.
+    // Today then fades in on the same page colour, so there's no jump.
     // Always ends on Today, like a real first launch. Played from the dev
     // gallery, Today is already underneath: go back down to it (closing the
     // gallery too) instead of adding a second Today.
@@ -122,22 +124,21 @@ export default function IntroScreen() {
       onPress={finish}
       accessibilityRole="button"
       accessibilityLabel="Loobly. Get to know your gut. Tap to skip.">
-      {/* Light icons on olive; dark ones once the page colour takes over. */}
-      <StatusBar style={leaving ? 'dark' : 'light'} />
+      {/* Dark icons on the blue; then whatever suits the page colour. */}
+      <StatusBar style={leaving && mode === 'dark' ? 'light' : 'dark'} />
       <Animated.View style={contentStyle}>
         {/* Reduce Motion (even if turned on mid-intro): screen 2, still. */}
         {screen === 1 ? (
-          <Mascot mood="onOlive" size={INTRO_GUS_SIZE} animation="intro" playKey={1} />
+          <Mascot mood="onIntro" size={INTRO_GUS_SIZE} animation="intro" playKey={1} />
         ) : (
           <NameScreen still={reduceMotion} />
         )}
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.page, pageStyle]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.page }, pageStyle]} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.olive, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
-  page: { backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: fixedColors.introBlue, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
 });

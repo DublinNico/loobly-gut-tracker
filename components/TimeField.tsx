@@ -9,19 +9,22 @@
 // =============================================================================
 
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import type { EntryTime } from '@/hooks/useEntryTime';
+import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { clockText, momentOn } from '@/lib/backdate';
 import { dayLabel } from '@/lib/calendar';
-import { colors, radii, spacing, touchTarget } from '@/theme';
+import { buttonHeight, edge, radii, spacing } from '@/theme';
 
 /** Any day when the clocks don't change, so the clock can show every time. */
 const PLAIN_DAY = '2024-01-15';
 
 export function TimeField({ when }: { when: EntryTime }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { day, today, time, error, choose } = when;
   if (day === null) return null;
 
@@ -38,7 +41,7 @@ export function TimeField({ when }: { when: EntryTime }) {
 
   return (
     <View style={styles.group}>
-      <AppText weight="black" accessibilityRole="header">
+      <AppText weight="extraBold" variant="heading" accessibilityRole="header">
         When was it?
       </AppText>
       <Pressable
@@ -47,11 +50,11 @@ export function TimeField({ when }: { when: EntryTime }) {
         accessibilityLabel={`${dayLabel(day, today)}, ${time ? `${clockText(time)}, change the time` : 'choose a time'}`}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <Circle cx={12} cy={12} r={9} stroke={colors.olive} strokeWidth={2.5} />
-          <Path d="M12 7v5l3.5 2" stroke={colors.olive} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          <Circle cx={12} cy={12} r={9} stroke={colors.text} strokeWidth={2.5} />
+          <Path d="M12 7v5l3.5 2" stroke={colors.text} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
         <AppText style={styles.day}>{dayLabel(day, today)}</AppText>
-        <AppText weight="black" color="olive">
+        <AppText weight="extraBold">
           {time ? clockText(time) : 'Choose a time'}
         </AppText>
       </Pressable>
@@ -64,21 +67,21 @@ export function TimeField({ when }: { when: EntryTime }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   group: { gap: spacing.sm },
   row: {
-    minHeight: touchTarget,
+    minHeight: buttonHeight,
     flexDirection: 'row',
     flexWrap: 'wrap', // a very large font puts the time under the day
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
-    borderRadius: radii.sm,
-    borderWidth: 2,
-    borderColor: colors.border,
+    borderRadius: radii.row,
+    borderWidth: edge.card,
+    borderColor: colors.cardEdge,
     backgroundColor: colors.card,
   },
-  pressed: { backgroundColor: colors.oliveTint },
+  pressed: { backgroundColor: colors.roundButton },
   day: { flexGrow: 1 },
-});
+}));

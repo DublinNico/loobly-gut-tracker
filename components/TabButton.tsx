@@ -1,75 +1,41 @@
 // =============================================================================
-// components/TabButton.tsx: one tab in the bottom menu
+// components/TabButton.tsx: one tab in the floating bottom menu
 // -----------------------------------------------------------------------------
-// As in the wireframes (Main.png): a coloured icon with no words, and a soft
-// tinted box round the open tab. TalkBack still says the name ("Today, tab,
-// selected"). The drawings come from assets/svg/icons/tab-*.svg,
-// except History's calendar.
+// An outline icon with its name under it; the open tab gets a tint. All four
+// look the same (docs/REDESIGN.md). With a very large font the names no longer
+// fit, so only the icons show. TalkBack always says "Today, tab, selected".
 // =============================================================================
 
-import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, type GestureResponderEvent } from 'react-native';
-import Svg, { G, Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
-import { colors, radii, type ColorName } from '@/theme';
+import { AppText } from '@/components/AppText';
+import { TAB_ICON } from '@/hooks/useTabBar';
+import { useTheme } from '@/hooks/useTheme';
+import { radii, spacing } from '@/theme';
 
 export type TabName = 'Today' | 'History' | 'Medicines' | 'Insights';
 
-/** Each tab's drawing, and the open tab's box: its fill and its thin edge. */
-const TABS: Record<TabName, { icon: ReactElement; fill: ColorName; edge: ColorName }> = {
-  Today: {
-    icon: <Path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill={colors.oliveLight} />,
-    fill: 'oliveTint',
-    edge: 'oliveTintEdge',
-  },
-  History: {
-    icon: (
-      <>
-        {/* A calendar. Ours, not from the pack: the wireframes had a "+" (Log) here. */}
-        <Rect x={3} y={5} width={18} height={16} rx={3.5} fill={colors.terracotta} />
-        <Path d="M8 3v4M16 3v4" stroke={colors.terracottaShadow} strokeWidth={2.6} strokeLinecap="round" />
-        <Path d="M7 12h2M11 12h2M15 12h2M7 16.5h2M11 16.5h2" stroke={colors.white} strokeWidth={2.6} strokeLinecap="round" />
-      </>
-    ),
-    fill: 'terracottaTint',
-    edge: 'terracottaTintEdge',
-  },
-  Medicines: {
-    icon: (
-      <G transform="rotate(-40 12 12)">
-        <Rect x={3} y={8} width={18} height={8} rx={4} fill={colors.berryLight} />
-        <Path d="M12 8h5a4 4 0 0 1 0 8h-5z" fill={colors.mustard} />
-      </G>
-    ),
-    fill: 'berryTint',
-    edge: 'berryTintEdge',
-  },
-  Insights: {
-    icon: (
-      <>
-        <Rect x={3} y={12} width={5} height={9} rx={1.5} fill={colors.tealLight} />
-        <Rect x={9.5} y={5} width={5} height={16} rx={1.5} fill={colors.berryLight} />
-        <Rect x={16} y={9} width={5} height={12} rx={1.5} fill={colors.insightsRed} />
-      </>
-    ),
-    fill: 'tealTint',
-    edge: 'tealTintEdge',
-  },
+const ICON: Record<TabName, string> = {
+  Today: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-5.5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1V20H4.5a.5.5 0 0 1-.5-.5z',
+  History: 'M6 5.5h12a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2zM4 10.5h16M8.5 3.5v4M15.5 3.5v4',
+  Medicines: 'M5.3 11.7l6.4-6.4a4.95 4.95 0 0 1 7 7l-6.4 6.4a4.95 4.95 0 0 1-7-7zM8.5 8.5l7 7',
+  Insights: 'M6 20v-6M12 20V4M18 20v-9',
 };
-
-/** The button's height; the tab bar adds its own space around it. */
-export const TAB_HEIGHT = 52;
 
 type TabButtonProps = {
   tab: TabName;
   /** Is this the open tab? */
   selected: boolean;
+  height: number;
+  showName: boolean;
   onPress?: ((event: GestureResponderEvent) => void) | null;
   onLongPress?: ((event: GestureResponderEvent) => void) | null;
 };
 
-export function TabButton({ tab, selected, onPress, onLongPress }: TabButtonProps) {
-  const { icon, fill, edge } = TABS[tab];
+export function TabButton({ tab, selected, height, showName, onPress, onLongPress }: TabButtonProps) {
+  const { colors } = useTheme();
+  const color = selected ? 'text' : 'muted';
   return (
     <Pressable
       onPress={onPress ?? undefined}
@@ -79,25 +45,22 @@ export function TabButton({ tab, selected, onPress, onLongPress }: TabButtonProp
       accessibilityState={{ selected }}
       style={({ pressed }) => [
         styles.button,
-        // Under a finger the box shows straight away, before the tab opens.
-        (selected || pressed) && { backgroundColor: colors[fill] },
-        selected && { borderColor: colors[edge] },
+        { height },
+        // Under a finger the tint shows straight away, before the tab opens.
+        (selected || pressed) && { backgroundColor: colors.selected },
       ]}>
-      <Svg width={30} height={30} viewBox="0 0 24 24" aria-hidden>
-        {icon}
+      <Svg width={TAB_ICON} height={TAB_ICON} viewBox="0 0 24 24" aria-hidden>
+        <Path d={ICON[tab]} stroke={colors[color]} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
       </Svg>
+      {showName ? (
+        <AppText weight="extraBold" variant="label" color={color}>
+          {tab}
+        </AppText>
+      ) : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    height: TAB_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.sm,
-    // Always there but see-through, so nothing moves when a tab opens.
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
+  button: { alignItems: 'center', justifyContent: 'center', gap: spacing.xxs, borderRadius: radii.tab },
 });

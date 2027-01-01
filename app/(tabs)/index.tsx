@@ -2,14 +2,14 @@
 // app/(tabs)/index.tsx: the Today tab, the app's home (Stage 4: FR-12 #16
 // first part, FR-06 #10 Scenario 2)
 // -----------------------------------------------------------------------------
-// Layout, top to bottom, as in the wireframe (Main.png). All inside the
-// ScrollView; the tab bar stays pinned:
-//   (flame) 5   (star) 240 XP   (drop) 1.2 L   <- stats bar
-//   Gus  [ a full sentence about today ]     <- speech bubble
-//   Daily goals  2 of 4                      <- stool, 3 meals, 2 L water, mood
-//   [ Stool ] [ Meal ] [ Heartburn ]         <- coloured log tiles
-//   [ Mood        ] [ + Glass of water   (−) ]        <- + Glass of water: one tap = 250 ml
-//   [ Cigarette ] [ Vape ] [ Drink ]         <- habit chips
+// Layout, top to bottom (docs/REDESIGN.md, Today):
+//   Today            (flame) 6 days   240 XP   (light/dark)
+//   Gus  [ a full sentence about today ]
+//   [ Log stool ]                            <- the main button; scrolls with the page
+//   Daily goals  3 of 4   (ring)             <- stool, 3 meals, water, mood
+//   [ Meals ] [ Water ]                      <- + on Water: one tap = 250 ml
+//   [ Heartburn ] [ Mood ]
+//   [ Cigarette ] [ Vape ] [ Drink ]
 //   Today's log                              <- timeline: Edit / Delete
 //
 // PLACEHOLDERS (dimmed, not tappable, TalkBack says "not built yet"; never a
@@ -29,7 +29,7 @@
 // (useFocusEffect), so an entry logged, edited or undone elsewhere shows
 // straight away.
 //
-// Water (Stage 7): the + Glass of water tile, its − (newest glass) and a long press
+// Water (Stage 7): the Water tile's +, its − (newest glass) and a long press
 // for "Remove all water today" (asks first). No Undo toast: − fixes a wrong
 // tap any time. Logic in hooks/useTodayWater.ts, drawing in
 // components/WaterControls.tsx. Glasses aren't listed in the timeline (8 rows
@@ -39,36 +39,40 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppState, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { ChunkyButton } from '@/components/ChunkyButton';
 import { DayLog, type DayListState } from '@/components/DayLog';
-import { LogTile } from '@/components/LogTile';
-import { DailyGoals, HabitChips, SpeechBubble, StatsBar } from '@/components/TodayParts';
+import { PillButton } from '@/components/PillButton';
+import { DailyGoals, HabitChips, SpeechBubble, TodayHeader } from '@/components/TodayParts';
+import { TodayTile } from '@/components/TodayTile';
 import { Mascot } from '@/components/Mascot';
 import { GoalCelebration } from '@/components/GoalCelebration';
 import { WaterControls } from '@/components/WaterControls';
 import { WaterGoalSheet } from '@/components/WaterGoalSheet';
 import { listDayEntries } from '@/db/db';
 import { dailyGoals, dayRange, todayGreeting } from '@/lib/today';
+import { tilesInOneColumn } from '@/lib/layout';
+import { heartburnTile, mealsTile, moodTile, tileLabel } from '@/lib/todayTiles';
 import { DEFAULT_WATER_GOAL_ML } from '@/lib/water';
 import { takeScrollTodayToTop } from '@/lib/todayScroll';
 import { useProgress } from '@/hooks/useProgress';
+import { useTabBar } from '@/hooks/useTabBar';
+import { makeStyles } from '@/hooks/useTheme';
 import { useTodayWater } from '@/hooks/useTodayWater';
 import { useWaterGoal } from '@/hooks/useWaterGoal';
-import { colors, screenEdge, spacing, typeScale } from '@/theme';
+import { screenEdge, spacing } from '@/theme';
 
-// Layout numbers from the wireframe (Main.png).
-const TILE_GAP = spacing.sm + spacing.xs; // 12
+const GUS_SIZE = 72;
 /** Today's first fade-in (CLAUDE.md: results within 400ms). */
 const FADE_IN_MS = 250;
-/** A tile narrower than this squashes its word ("Heartburn"): wrap instead. */
-const TILE_MIN_WIDTH = 104;
 
 export default function TodayScreen() {
+  const styles = useStyles();
+  const oneColumn = tilesInOneColumn(useWindowDimensions().fontScale);
+  const { space } = useTabBar(); // the room the floating tab bar takes up
   const db = useSQLiteContext();
   const [list, setList] = useState<DayListState>({ status: 'loading' });
 
@@ -185,95 +189,96 @@ export default function TodayScreen() {
   const entries = list.status === 'loaded' ? list.entries : [];
   // Some of today's entries are missing: no "N entries today" sentence then.
   const partial = list.status === 'loaded' && (list.mealsFailed || list.refluxFailed || list.checkInsFailed);
-  // Goals count only what loaded; anything that failed shows "–" (never 0).
-  const goals =
-    list.status === 'loaded'
-      ? dailyGoals({
-          stools: entries.filter((e) => e.kind === 'stool').length,
-          meals: list.mealsFailed ? null : entries.filter((e) => e.kind === 'meal').length,
-          waterMl,
-          checkIns: list.checkInsFailed ? null : entries.filter((e) => e.kind === 'checkin').length,
-          waterGoalMl: goal.goalMl,
-        })
-      : null;
+  // Only what loaded counts; anything that failed shows "–" (never 0).
+  const loaded = list.status === 'loaded' ? list : null;
+  const mealCount = loaded && !loaded.mealsFailed ? entries.filter((e) => e.kind === 'meal').length : null;
+  const checkIn = entries.find((e) => e.kind === 'checkin');
+  const goals = loaded
+    ? dailyGoals({
+        stools: entries.filter((e) => e.kind === 'stool').length,
+        meals: mealCount,
+        waterMl,
+        checkIns: loaded.checkInsFailed ? null : checkIn ? 1 : 0,
+        waterGoalMl: goal.goalMl,
+      })
+    : null;
+  // The big value on each tile (Water's is in WaterControls).
+  const meals = mealsTile(mealCount);
+  const heartburn = heartburnTile(
+    loaded && !loaded.refluxFailed ? entries.flatMap((e) => (e.kind === 'reflux' ? [e.entry.severity] : [])) : null,
+  );
+  const mood = moodTile(loaded && !loaded.checkInsFailed ? (checkIn?.entry.mood ?? null) : undefined);
+  const tileStyle = oneColumn ? undefined : styles.tile;
+  const tileRow = oneColumn ? styles.group : styles.tileRow;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Animated.View style={[styles.fill, fadeIn]}>
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
-          {/* Group 1: streak, XP and water today. */}
-          <StatsBar streak={progress.streak} xp={progress.xp} waterMl={waterMl} />
+        <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: space + spacing.md }]}>
+          <TodayHeader streak={progress.streak} xp={progress.xp} />
 
-          {/* Group 2: Gus says how today is going. */}
+          {/* Gus says how today is going. */}
           <View style={styles.hero}>
             {/* He drops in once Today has faded in, so the drop is seen. */}
-            <Mascot mood="happy" size={72} animation="idle" playKey={shownOnce ? gusKey : 0} />
+            <Mascot mood="happy" size={GUS_SIZE} animation="idle" playKey={shownOnce ? gusKey : 0} />
             {/* Only what we know: no "Nothing logged" while today's water is unknown. */}
             {list.status === 'loaded' && !partial && (waterMl !== null || entries.length > 0) ? (
               <SpeechBubble text={todayGreeting(entries.length, waterMl ?? 0)} />
             ) : null}
           </View>
 
-          {/* Group 3: daily goals. */}
-          {/* Tapping the water row opens the goal picker. */}
+          {/* The screen's one main button. Near the top, so it shows as soon as Today opens. */}
+          <PillButton label="Log stool" size="lg" accessibilityLabel="Log a stool" onPress={() => router.push('/log-stool')} />
+
+          {/* Tapping the water line opens the goal picker. */}
           {goals ? <DailyGoals rows={goals} onPressWater={() => setGoalPickerOpen(true)} /> : null}
 
-          {/* Group 4: the log tiles (stool first, the main goal), then the habit chips. */}
-          <View style={styles.group}>
-            <View style={styles.tileRow}>
-              <LogTile
-                label="Stool"
-                icon="stool"
-                variant="oliveLight"
-                accessibilityLabel="Log a stool"
-                onPress={() => router.push('/log-stool')}
-                style={styles.tile}
-              />
-              <LogTile
-                label="Meal"
-                icon="meal"
-                variant="terracotta"
-                accessibilityLabel="Log a meal"
-                onPress={() => router.push('/log-meal')}
-                style={styles.tile}
-              />
-              <LogTile
-                label="Heartburn"
-                icon="heartburn"
-                variant="mustard"
-                accessibilityLabel="Log heartburn"
-                onPress={() => router.push('/log-reflux')}
-                style={styles.tile}
-              />
-            </View>
-            <View style={styles.tileRow}>
-              <LogTile
-                label="Mood"
-                icon="mood"
-                variant="berry"
-                accessibilityLabel="Mood check-in"
-                onPress={() => router.push('/check-in')}
-                style={styles.tile}
-              />
-              <WaterControls
-                ml={waterMl}
-                confirmKey={water.confirmKey}
-                error={water.error}
-                loadFailed={water.loadFailed}
-                goalMl={goal.goalMl}
-                onAdd={() => changeWater(water.add(goal.goalMl))}
-                onRemoveLast={() => changeWater(water.removeLast())}
-                onRemoveAll={() => changeWater(water.removeAll())}
-                onRetryLoad={load} // everything, so the streak and XP come back too
-                style={styles.tile}
-              />
-            </View>
-            <HabitChips />
+          {/* The four tiles, two by two (one under the other with a very large font). */}
+          <View style={tileRow}>
+            <TodayTile
+              name="Meals"
+              icon="meal"
+              {...meals}
+              accessibilityLabel={tileLabel('Log a meal', meals)}
+              onPress={() => router.push('/log-meal')}
+              style={tileStyle}
+            />
+            <WaterControls
+              ml={waterMl}
+              confirmKey={water.confirmKey}
+              error={water.error}
+              loadFailed={water.loadFailed}
+              goalMl={goal.goalMl}
+              onAdd={() => changeWater(water.add(goal.goalMl))}
+              onRemoveLast={() => changeWater(water.removeLast())}
+              onRemoveAll={() => changeWater(water.removeAll())}
+              onRetryLoad={load} // everything, so the streak and XP come back too
+              style={tileStyle}
+            />
           </View>
+          <View style={tileRow}>
+            <TodayTile
+              name="Heartburn"
+              icon="heartburn"
+              {...heartburn}
+              accessibilityLabel={tileLabel('Log heartburn', heartburn)}
+              onPress={() => router.push('/log-reflux')}
+              style={tileStyle}
+            />
+            <TodayTile
+              name="Mood"
+              icon="mood"
+              {...mood}
+              accessibilityLabel={tileLabel('Mood check-in', mood)}
+              onPress={() => router.push('/check-in')}
+              style={tileStyle}
+            />
+          </View>
+          <HabitChips />
 
-          {/* Group 5: today's timeline. */}
-          <View style={styles.group}>
-            <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+          {/* Today's timeline. */}
+          <View style={styles.log}>
+            <AppText weight="extraBold" variant="heading" accessibilityRole="header">
               Today&apos;s log
             </AppText>
             <DayLog list={list} whose="today's" emptyText="Your entries for today will show here." reload={load} />
@@ -281,9 +286,9 @@ export default function TodayScreen() {
 
           {/* Development builds only: the old component gallery and DB tools. */}
           {__DEV__ ? (
-            <ChunkyButton
+            <PillButton
               label="Component gallery (dev only)"
-              variant="outline"
+              variant="second"
               onPress={() => router.push('/gallery')}
             />
           ) : null}
@@ -302,21 +307,15 @@ export default function TodayScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((colors) => ({
+  safe: { flex: 1, backgroundColor: colors.page },
   fill: { flex: 1 },
-  // Wireframe spacing: 20 at the screen edges, 24 between groups.
-  content: {
-    paddingHorizontal: screenEdge,
-    paddingTop: spacing.md,
-    gap: spacing.lg,
-    paddingBottom: spacing.xl,
-  },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  subtitle: { ...typeScale.body },
-  group: { gap: TILE_GAP },
-  // Tiles never squash: each keeps a minimum width, and a row that can't
-  // fit them (narrow phone, big text) wraps onto the next line instead.
-  tileRow: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP },
-  tile: { flexGrow: 1, flexBasis: TILE_MIN_WIDTH },
-});
+  content: { paddingHorizontal: screenEdge, paddingTop: spacing.md, gap: spacing.gap },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.gap, minHeight: GUS_SIZE },
+  group: { gap: spacing.gap },
+  tileRow: { flexDirection: 'row', gap: spacing.gap },
+  // Half the row each. `flex: 1` would start from each tile's own padding, and the
+  // Water tile's outer box has none, so it came out narrower than Meals.
+  tile: { flexBasis: '45%', flexGrow: 1, flexShrink: 1 },
+  log: { gap: spacing.gap, marginTop: spacing.gap }, // spacing.lg from the tiles: a new group
+}));

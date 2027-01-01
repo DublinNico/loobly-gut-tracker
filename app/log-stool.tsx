@@ -1,11 +1,11 @@
 // =============================================================================
 // app/log-stool.tsx: the Log stool modal (FR-01 #5)
 // -----------------------------------------------------------------------------
-// Layout (Loobly Wireframes, LogStool artboard):
-//   top     X (close, saves nothing) + "What did it look like?"
+// Layout (docs/REDESIGN.md, Log stool):
+//   top     "What did it look like?" + X (close, saves nothing)  <- pinned
 //   middle  7 Bristol rows + symptom chips  <- scrolls
-//   footer  TRIED, NOTHING PASSED | SAVE    <- pinned, always visible
-// The footer sits OUTSIDE the ScrollView, so SAVE is reachable without
+//   footer  Nothing passed | Save           <- pinned, always visible
+// The footer sits OUTSIDE the ScrollView, so Save is reachable without
 // scrolling on every phone size (CLAUDE.md: a log takes under 10 seconds).
 //
 // Route params:
@@ -15,7 +15,7 @@
 //                  once its time is chosen (hooks/useEntryTime.ts). Undo on
 //                  Saved also sends time=<HH:MM>.
 //   editId=<id>    Opened by Edit on Today or in History: load that LIVE
-//                  entry, and SAVE updates it (same time) and goes back to
+//                  entry, and Save updates it (same time) and goes back to
 //                  that screen, without the Saved screen.
 //
 // Leaving with unsaved choices (X, Android Back, closing the tab on web)
@@ -25,15 +25,16 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { BristolOption } from '@/components/BristolOption';
 import { Chip } from '@/components/Chip';
-import { ChunkyButton } from '@/components/ChunkyButton';
+import { ChipGrid } from '@/components/ChipGrid';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { logContent, LogFooter, LogHeader, Section } from '@/components/LogScreenParts';
+import { PillButton } from '@/components/PillButton';
 import { GpCard } from '@/components/GpCard';
 import { TimeField } from '@/components/TimeField';
 import { getLiveStool, getStool, insertStool, updateStool } from '@/db/db';
@@ -52,19 +53,21 @@ import {
   type StoolForm,
   type StoolSymptoms,
 } from '@/lib/stool';
-import { colors, spacing, touchTarget, typeScale, type Tone } from '@/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { spacing } from '@/theme';
 
-/** The symptom chips, in screen order. Blood and Black use the warning tone. */
-const SYMPTOM_CHIPS: readonly { key: keyof StoolSymptoms; label: string; tone: Tone }[] = [
-  { key: 'urgency', label: SYMPTOM_LABEL.urgency, tone: 'berry' },
-  { key: 'straining', label: SYMPTOM_LABEL.straining, tone: 'berry' },
-  { key: 'pain', label: SYMPTOM_LABEL.pain, tone: 'berry' },
-  { key: 'mucus', label: SYMPTOM_LABEL.mucus, tone: 'berry' },
-  { key: 'blood', label: SYMPTOM_LABEL.blood, tone: 'brick' },
-  { key: 'black', label: SYMPTOM_LABEL.black, tone: 'brick' },
+/** The symptom chips, in screen order. Blood and Black are picked in the warning colour. */
+const SYMPTOM_CHIPS: readonly { key: keyof StoolSymptoms; label: string; warning?: boolean }[] = [
+  { key: 'urgency', label: SYMPTOM_LABEL.urgency },
+  { key: 'straining', label: SYMPTOM_LABEL.straining },
+  { key: 'pain', label: SYMPTOM_LABEL.pain },
+  { key: 'mucus', label: SYMPTOM_LABEL.mucus },
+  { key: 'blood', label: SYMPTOM_LABEL.blood, warning: true },
+  { key: 'black', label: SYMPTOM_LABEL.black, warning: true },
 ];
 
 export default function LogStoolScreen() {
+  const { colors } = useTheme();
   const db = useSQLiteContext();
   // oneParam: a missing, empty or repeated parameter becomes null (review fix B).
   const params = useLocalSearchParams<Record<'undoneId' | 'editId' | 'day' | 'time', string | string[] | undefined>>();
@@ -72,7 +75,7 @@ export default function LogStoolScreen() {
   const editId = oneParam(params.editId);
   const when = useEntryTime(params); // now, or a day and time (History's "+ Add to this day")
   // Edit mode: the entry as it was loaded ('loading' until then, 'missing' if
-  // it was undone or never existed). SAVE stays off until it's 'ready'.
+  // it was undone or never existed). Save stays off until it's 'ready'.
   const [edit, setEdit] = useState<{ status: 'loading' } | { status: 'ready'; original: StoolForm } | { status: 'missing' }>(
     { status: 'loading' },
   );
@@ -85,7 +88,7 @@ export default function LogStoolScreen() {
   // A ref changes instantly (state waits for the next render), so two taps
   // in the same frame still see `true` on the second one.
   const savingRef = useRef(false);
-  // A greyed SAVE (no type picked) scrolls to the Bristol types.
+  // A greyed Save (no type picked) scrolls to the Bristol types.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const typesYRef = useRef(0);
   const reduceMotion = useReduceMotion(); // Reduce Motion: jump there, don't glide
@@ -125,7 +128,7 @@ export default function LogStoolScreen() {
   // otherwise ('ask') we show the dialog. A genuinely new, untouched form
   // isn't guarded at all, so it closes straight away.
   const disablePrevention = usePreventRemove(decision !== 'leave', ({ repeat }) => {
-    // The ref is checked too: it's true from the very first tap of SAVE,
+    // The ref is checked too: it's true from the very first tap of Save,
     // even before React has re-rendered with saving = true.
     if (decision === 'wait' || savingRef.current) return;
     setPendingLeave({ repeat });
@@ -152,7 +155,7 @@ export default function LogStoolScreen() {
       .then((entry) => {
         // Skip if the screen closed, the entry is gone, the user already
         // tapped, or the entry is still LIVE (only an undone entry is
-        // corrected here; copying a live one would let SAVE make a duplicate).
+        // corrected here; copying a live one would let Save make a duplicate).
         if (cancelled || !entry || !entry.deleted || touchedRef.current) return;
         setForm({ bristolType: entry.bristolType, symptoms: entry.symptoms });
         setPrefilled(true);
@@ -202,7 +205,7 @@ export default function LogStoolScreen() {
   /** To "When was it?", at the top. */
   const scrollToTime = () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
 
-  /** SAVE (passed = true) or TRIED, NOTHING PASSED (passed = false). */
+  /** Save (passed = true) or Nothing passed (passed = false). */
   async function save(passed: boolean) {
     if (savingRef.current) return; // 1. already saving: ignore the extra tap
     if (!when.stillPast()) {
@@ -252,24 +255,10 @@ export default function LogStoolScreen() {
   const canSave = form.bristolType !== null && !when.missing && !saving && !editBlocked;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Close without saving"
-          hitSlop={spacing.sm}
-          style={styles.close}>
-          <Svg width={24} height={24} viewBox="0 0 24 24">
-            <Path d="M6 6l12 12M18 6L6 18" stroke={colors.muted} strokeWidth={3} strokeLinecap="round" />
-          </Svg>
-        </Pressable>
-      </View>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['top', 'bottom']}>
+      <LogHeader title={editId ? 'Change this entry' : 'What did it look like?'} onClose={() => router.back()} />
 
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
-        <AppText weight="black" style={styles.title} accessibilityRole="header">
-          {editId ? 'Change this entry' : 'What did it look like?'}
-        </AppText>
+      <ScrollView ref={scrollRef} contentContainerStyle={logContent}>
         {editId && edit.status === 'missing' ? (
           <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
         ) : null}
@@ -292,67 +281,56 @@ export default function LogStoolScreen() {
         </View>
 
         {/* Group 2: symptoms, checkboxes (tick any). */}
-        <View style={styles.group}>
-          <AppText weight="black" style={styles.subtitle}>
-            Anything else?
-          </AppText>
-          <View style={styles.chips}>
+        <Section title="Anything else?">
+          <ChipGrid>
             {SYMPTOM_CHIPS.map((c) => (
               <Chip
                 key={c.key}
                 label={c.label}
-                tone={c.tone}
+                dense
+                warning={c.warning}
                 selected={form.symptoms[c.key]}
                 onToggle={(on) => toggleSymptom(c.key, on)}
               />
             ))}
-          </View>
+          </ChipGrid>
           {/* Blood or Black ticked: the GP card shows right here, as on the
               heartburn form. An edit goes back to Today or History (not Saved), which
               only shows a small triangle, so this is where an edit sees it. */}
           {hasRedFlag(form.symptoms) ? <GpCard /> : null}
-        </View>
+        </Section>
       </ScrollView>
 
       {/* Pinned footer: outside the ScrollView, so always on screen. */}
-      <View style={styles.footer}>
-        {error ? (
-          <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.error}>
-            {error}
-          </AppText>
-        ) : null}
-        <View style={styles.buttons}>
-          <ChunkyButton
-            label="TRIED, NOTHING PASSED"
-            variant="outline"
-            size="besideSave"
-            onPress={() => save(false)}
-            disabled={saving || editBlocked || when.missing}
-            onPressDisabled={when.missing && !saving ? scrollToTime : undefined}
-            accessibilityLabel={when.missing ? 'Tried, nothing passed, choose a time first' : undefined}
-            style={styles.buttonWide}
-          />
-          <ChunkyButton
-            label="SAVE"
-            size="lg"
-            onPress={() => save(true)}
-            disabled={!canSave}
-            // Greyed out for want of a type: a tap scrolls to the types, so it
-            // always shows a result (CLAUDE.md Motion: respond fast).
-            onPressDisabled={
-              when.missing && !saving
-                ? scrollToTime
-                : form.bristolType === null && !saving && !editBlocked
-                  ? () => scrollRef.current?.scrollTo({ y: typesYRef.current, animated: !reduceMotion })
-                  : undefined
-            }
-            accessibilityLabel={
-              when.missing ? 'Save, choose a time first' : form.bristolType === null ? 'Save, pick a type first' : 'Save'
-            }
-            style={styles.button}
-          />
-        </View>
-      </View>
+      <LogFooter error={error}>
+        <PillButton
+          label="Nothing passed"
+          variant="second"
+          size="lg"
+          onPress={() => save(false)}
+          disabled={saving || editBlocked || when.missing}
+          onPressDisabled={when.missing && !saving ? scrollToTime : undefined}
+          accessibilityLabel={`Tried, nothing passed${when.missing ? ', choose a time first' : ''}`}
+        />
+        <PillButton
+          label="Save"
+          size="lg"
+          onPress={() => save(true)}
+          disabled={!canSave}
+          // Greyed out for want of a type: a tap scrolls to the types, so it
+          // always shows a result (CLAUDE.md Motion: respond fast).
+          onPressDisabled={
+            when.missing && !saving
+              ? scrollToTime
+              : form.bristolType === null && !saving && !editBlocked
+                ? () => scrollRef.current?.scrollTo({ y: typesYRef.current, animated: !reduceMotion })
+                : undefined
+          }
+          accessibilityLabel={
+            when.missing ? 'Save, choose a time first' : form.bristolType === null ? 'Save, pick a type first' : 'Save'
+          }
+        />
+      </LogFooter>
 
       {/* Shown when leaving was blocked because of unsaved choices. */}
       <ConfirmDialog
@@ -369,26 +347,6 @@ export default function LogStoolScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  header: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
-  close: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
-  title: { ...typeScale.title },
-  subtitle: { ...typeScale.body },
+  safe: { flex: 1 },
   group: { gap: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  footer: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-    borderTopWidth: 2,
-    borderTopColor: colors.track,
-    backgroundColor: colors.bg,
-  },
-  buttons: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
-  // The long label gets a bit more of the row, so it fits on 2 lines at 360dp.
-  buttonWide: { flex: 1.3 },
-  button: { flex: 1 },
-  error: { textAlign: 'center' },
 });

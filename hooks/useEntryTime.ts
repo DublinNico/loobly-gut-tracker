@@ -52,7 +52,7 @@ export function useEntryTime(params: { day?: RouteValue; time?: RouteValue; edit
       setError(null);
       setTime(next);
     },
-    /** LOG IT tapped too early: say what's missing, until a time is chosen. */
+    /** Log it tapped too early: say what's missing, until a time is chosen. */
     ask: () => setError('Choose a time first.'),
     /**
      * Ask just before saving: the phone's clock may have gone back since the time

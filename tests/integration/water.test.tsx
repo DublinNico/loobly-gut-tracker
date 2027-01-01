@@ -137,25 +137,25 @@ describe('+ Glass of water (Scenario 1)', () => {
     addGlass('gone');
     mockState.db!.raw.prepare(SQL.softDeleteWater).run('x', 'x', 'gone');
     await openToday();
-    expect(await screen.findByText('500 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 500 ml today' })).toBeTruthy();
     expect(waterButton().props.accessibilityLabel).toBe('Add a glass of water, 500 ml today');
   });
 
-  it('TC-FR05-01 water reads the same on the tile, the stats bar and Daily goals (one rule: ml under a litre, then "1.25 L")', async () => {
+  it('TC-FR05-01 water reads the same on the tile and in Daily goals (one rule: ml under a litre, then "1.25 L")', async () => {
     for (const id of ['a', 'b', 'c', 'd', 'e']) addGlass(id); // 1.25 L
     await openToday();
-    expect(await screen.findByText('1.25 L today')).toBeTruthy(); // the tile
-    expect(screen.getByLabelText('Water today, 1.25 L')).toBeTruthy(); // the stats bar, with the space
-    expect(screen.getByText('1.25 L')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 1.25 L today' })).toBeTruthy(); // the tile
+    expect(screen.getByText('1.25')).toBeTruthy();
+    expect(screen.getByText('litres')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Drink 2 L water, 1.25 L / 2 L' })).toBeTruthy(); // Daily goals
   });
 
   it('TC-FR05-01 a tap adds 250 ml on screen BEFORE the save finishes, then saves one glass', async () => {
     await openToday();
-    await screen.findByText('0 ml today');
+    await screen.findByRole('button', { name: 'Add a glass of water, 0 ml today' });
     const writes = controlWrites('INSERT INTO water_log', 'hold');
     await fireEvent.press(waterButton());
-    expect(screen.getByText('250 ml today')).toBeTruthy(); // straight away
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 250 ml today' })).toBeTruthy(); // straight away
     expect(rows()).toHaveLength(0); // not saved yet
     await writes.release();
     expect(live()).toHaveLength(1);
@@ -164,9 +164,9 @@ describe('+ Glass of water (Scenario 1)', () => {
 
   it('TC-FR05-01 every tap is its own glass: three taps = 750 ml and three rows', async () => {
     await openToday();
-    await screen.findByText('0 ml today');
+    await screen.findByRole('button', { name: 'Add a glass of water, 0 ml today' });
     for (let i = 0; i < 3; i++) await fireEvent.press(waterButton());
-    expect(await screen.findByText('750 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 750 ml today' })).toBeTruthy();
     await waitFor(() => expect(live()).toHaveLength(3));
     // No toast; TalkBack hears each glass and the new total.
     expect(screen.queryByText(/water added/)).toBeNull();
@@ -175,11 +175,11 @@ describe('+ Glass of water (Scenario 1)', () => {
 
   it('TC-FR05-05 a failed save takes the glass back off and says so', async () => {
     await openToday();
-    await screen.findByText('0 ml today');
+    await screen.findByRole('button', { name: 'Add a glass of water, 0 ml today' });
     controlWrites('INSERT INTO water_log', 'fail');
     await fireEvent.press(waterButton());
     expect(await screen.findByText("Couldn't add water. Please try again.")).toBeTruthy();
-    expect(screen.getByText('0 ml today')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 0 ml today' })).toBeTruthy();
     expect(rows()).toHaveLength(0);
   });
 
@@ -200,28 +200,28 @@ describe('+ Glass of water (Scenario 1)', () => {
     expect(await screen.findByText("Couldn't load today's water.")).toBeTruthy();
     await fireEvent.press(waterButton());
     await waitFor(() => expect(live()).toHaveLength(2));
-    expect(screen.queryByText('250 ml today')).toBeNull(); // the real total is 500 ml
+    expect(screen.queryByRole('button', { name: 'Add a glass of water, 250 ml today' })).toBeNull(); // the real total is 500 ml
     expect(screen.queryByRole('button', { name: 'Remove the last glass of water' })).toBeNull();
     reads.restore();
     await fireEvent.press(screen.getAllByRole('button', { name: 'Try again' })[0]);
-    expect(await screen.findByText('500 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 500 ml today' })).toBeTruthy();
   });
 
   it('TC-FR05-10 past 4 L, + asks first: "No, that\'s all" adds nothing, "Add a glass" adds one', async () => {
     for (let i = 0; i < 16; i++) addGlass(`g${i}`, 0.1);
     await openToday();
-    expect(await screen.findByText('4 L today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 4 L today' })).toBeTruthy();
     await fireEvent.press(waterButton());
     expect(screen.getByText("You've logged 4 L today. Add another glass?")).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: "No, that's all" }));
     expect(live()).toHaveLength(16);
     await fireEvent.press(waterButton());
     await fireEvent.press(screen.getByRole('button', { name: 'Add a glass' }));
-    expect(await screen.findByText('4.25 L today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 4.25 L today' })).toBeTruthy();
     await waitFor(() => expect(live()).toHaveLength(17));
     // 4.25 L: not a whole litre, so the next tap adds straight away.
     await fireEvent.press(waterButton());
-    expect(await screen.findByText('4.5 L today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 4.5 L today' })).toBeTruthy();
   });
 });
 
@@ -259,21 +259,21 @@ describe('useTodayWater: reads, taps and midnight', () => {
 
   it('TC-FR05-11 fast − taps are queued, none dropped (even while saves are still running)', async () => {
     await openToday();
-    await screen.findByText('0 ml today');
+    await screen.findByRole('button', { name: 'Add a glass of water, 0 ml today' });
     const writes = controlWrites('INSERT INTO water_log', 'hold');
     for (let i = 0; i < 3; i++) await fireEvent.press(waterButton());
     for (let i = 0; i < 3; i++) await fireEvent.press(minus());
     writes.restore();
     await writes.release();
     await waitFor(() => expect(live()).toHaveLength(0));
-    expect(await screen.findByText('0 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 0 ml today' })).toBeTruthy();
   });
 });
 
 describe('Removing water any time (− and Remove all)', () => {
   it('TC-FR05-09 at 0 ml there is no − and no Remove all (long press does nothing)', async () => {
     await openToday();
-    await screen.findByText('0 ml today');
+    await screen.findByRole('button', { name: 'Add a glass of water, 0 ml today' });
     expect(screen.queryByRole('button', { name: 'Remove the last glass of water' })).toBeNull();
     expect(waterButton().props.accessibilityActions).toBeUndefined();
     await fireEvent(waterButton(), 'longPress');
@@ -284,9 +284,9 @@ describe('Removing water any time (− and Remove all)', () => {
     addGlass('a', 2);
     addGlass('b', 1);
     await openToday();
-    expect(await screen.findByText('500 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 500 ml today' })).toBeTruthy();
     await fireEvent.press(minus());
-    expect(await screen.findByText('250 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 250 ml today' })).toBeTruthy();
     expect(live().map((r) => r.id)).toEqual(['a']);
     expect(rows()).toHaveLength(2); // never a hard delete
     expect(announced()).toContain('250 ml removed. 250 ml today.');
@@ -295,10 +295,10 @@ describe('Removing water any time (− and Remove all)', () => {
   it('TC-FR05-09 tapping − again and again removes one glass each time, down to 0', async () => {
     for (let i = 0; i < 4; i++) addGlass(`g${i}`, 4 - i);
     await openToday();
-    expect(await screen.findByText('1 L today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 1 L today' })).toBeTruthy();
     for (const left of ['750 ml today', '500 ml today', '250 ml today', '0 ml today']) {
       await fireEvent.press(minus());
-      expect(await screen.findByText(left)).toBeTruthy();
+      expect(await screen.findByRole('button', { name: `Add a glass of water, ${left}` })).toBeTruthy();
     }
     expect(live()).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Remove the last glass of water' })).toBeNull();
@@ -307,21 +307,21 @@ describe('Removing water any time (− and Remove all)', () => {
   it('TC-FR05-09 + then − straight away (save still running) removes that glass', async () => {
     addGlass('before', 1);
     await openToday();
-    expect(await screen.findByText('250 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 250 ml today' })).toBeTruthy();
     const writes = controlWrites('INSERT INTO water_log', 'hold');
     await fireEvent.press(waterButton());
     await fireEvent.press(minus()); // − waits for that save before removing
     writes.restore();
     await writes.release();
     await waitFor(() => expect(live().map((r) => r.id)).toEqual(['before']));
-    expect(await screen.findByText('250 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 250 ml today' })).toBeTruthy();
   });
 
   it('TC-FR05-09 long press on the tile: Remove all asks first; Keep it changes nothing; Remove all takes off all 14 L of today only', async () => {
     for (let i = 0; i < 56; i++) addGlass(`g${i}`, 0.1);
     addGlass('yesterday', 30);
     await openToday();
-    expect(await screen.findByText('14 L today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 14 L today' })).toBeTruthy();
     expect(waterButton().props.accessibilityActions).toEqual([{ name: 'longpress', label: 'Remove all water today' }]);
     await fireEvent(waterButton(), 'longPress');
     expect(screen.getByText('All 14 L logged today will be removed.')).toBeTruthy();
@@ -330,7 +330,7 @@ describe('Removing water any time (− and Remove all)', () => {
 
     await fireEvent(waterButton(), 'longPress');
     await fireEvent.press(screen.getByRole('button', { name: 'Remove all' }));
-    expect(await screen.findByText('0 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 0 ml today' })).toBeTruthy();
     expect(live().map((r) => r.id)).toEqual(['yesterday']);
     expect(rows()).toHaveLength(57); // soft delete only
     expect(announced()).toContain('14 L removed. 0 ml today.');
@@ -339,17 +339,17 @@ describe('Removing water any time (− and Remove all)', () => {
   it('TC-FR05-09 a failed removal changes nothing and says so', async () => {
     addGlass('a');
     await openToday();
-    expect(await screen.findByText('250 ml today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 250 ml today' })).toBeTruthy();
     controlWrites('UPDATE water_log', 'fail');
     await fireEvent.press(minus());
     expect(await screen.findByText("Couldn't remove water. Please try again.")).toBeTruthy();
-    expect(screen.getByText('250 ml today')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 250 ml today' })).toBeTruthy();
     expect(live()).toHaveLength(1);
   });
 
   it('TC-FR05-04 no Undo toast appears for water', async () => {
     await openToday();
-    await screen.findByText('0 ml today');
+    await screen.findByRole('button', { name: 'Add a glass of water, 0 ml today' });
     await fireEvent.press(waterButton());
     await fireEvent.press(minus());
     expect(screen.queryByRole('button', { name: /undo/i })).toBeNull();

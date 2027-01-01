@@ -469,7 +469,7 @@ describe('Meals on Today', () => {
     expect(titles).toEqual(['Lunch', 'Type 4: Smooth and soft · Healthy']); // the meal is newer
     expect(screen.getByText('Spicy')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Log a meal' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Log a meal,/ }));
     expect(router.push).toHaveBeenCalledWith('/log-meal');
   });
 

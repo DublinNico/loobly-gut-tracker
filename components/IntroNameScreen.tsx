@@ -2,7 +2,7 @@
 // components/IntroNameScreen.tsx: screen 2 of the first-launch intro (FR-26)
 // -----------------------------------------------------------------------------
 // docs/animations.md 2: Gus shrinks up from where screen 1 left him (the
-// middle of the screen, at screen 1's size), the white "Loobly" name pops in,
+// middle of the screen, at screen 1's size), the "Loobly" name pops in,
 // then "Get to know your gut" rises in. `still` (Reduce Motion): all shown at
 // once, nothing moves. app/intro.tsx runs the timeline around it.
 // =============================================================================
@@ -92,13 +92,13 @@ export function NameScreen({ still }: { still: boolean }) {
       }}>
       <Animated.View style={gusStyle} testID="intro-name-gus">
         {/* Still here: only the shrink moves him (the idle drop-in would repeat screen 1). */}
-        <Mascot mood="onOlive" size={NAME_GUS_SIZE} />
+        <Mascot mood="onIntro" size={NAME_GUS_SIZE} />
       </Animated.View>
       <Animated.View style={nameStyle}>
         <Wordmark width={220} />
       </Animated.View>
       <Animated.View style={tagStyle}>
-        <AppText weight="black" color="white" style={styles.tagline}>
+        <AppText weight="black" variant="heading" color="onColour" style={styles.tagline}>
           Get to know your gut
         </AppText>
       </Animated.View>

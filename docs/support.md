@@ -27,8 +27,8 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ### "I logged it by mistake."
 - **Likely cause:** the entry was saved. Right after saving, the Saved screen offers "Logged by mistake? Undo" (`app/saved.tsx`). After that, today's entries are on the Today tab with **Edit** and **Delete** (`app/(tabs)/index.tsx`, Stage 4).
 - **Fix:**
-  1. If you're still on the Saved screen, tap **Logged by mistake? Undo**. The form opens again with the same choices: change them and tap **SAVE**, or tap **X** and then **Discard**.
-  2. Otherwise, open **Today**, find the entry and tap **Edit** (change it and tap **SAVE**) or **Delete** (then **Delete** again to confirm).
+  1. If you're still on the Saved screen, tap **Logged by mistake? Undo**. The form opens again with the same choices: change them and tap **Save**, or tap **X** and then **Discard**.
+  2. Otherwise, open **Today**, find the entry and tap **Edit** (change it and tap **Save**) or **Delete** (then **Delete** again to confirm).
   3. For an earlier day, open **History**, tap the day, then **Edit** or **Delete** in the same way (Stage 9a). Edit keeps the entry's day and time. To add something forgotten, tap the day, then **+ Add to this day** (Stage 9b). To change an entry's time, delete it and add it again.
 - **Tier:** 1
 
@@ -69,14 +69,14 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   3. Encrypted backup and restore is planned for a later update. Don't promise a date.
 - **Tier:** 1. See [Known risks](#known-risks-no-reports-yet): on a new phone the app may also fail to open.
 
-### "SAVE is greyed out." / "SAVE MEAL is greyed out." / "DONE is greyed out."
+### "Save is greyed out." / "Save meal is greyed out." / "Done is greyed out."
 - **Likely cause:** on Log stool, no stool type is picked yet (`app/log-stool.tsx`). On Log meal, no meal type is picked yet (Breakfast, Lunch, Dinner or Snack), or nothing is ticked under **What was in it? (food and drink)** (`app/log-meal.tsx`, #56). Both are needed: a description, "Large meal" or "Lay down within 3 hours after" alone isn't enough. There's no grey hint line on these screens. On Log heartburn, no severity (1–5) is picked yet (`app/log-reflux.tsx`); there's no grey line there.
 - **Fix:**
-  1. Log stool: tap the type that matches best, or **TRIED, NOTHING PASSED** if nothing came out. Tapping the greyed-out SAVE scrolls to the types.
+  1. Log stool: tap the type that matches best, or **Nothing passed** if nothing came out. Tapping the greyed-out Save scrolls to the types.
   2. Log meal: tap the meal type at the top, then tick what was in it, or **None of these** for a plain meal. Tapping the greyed-out button scrolls to whatever is missing.
-  3. Log heartburn: tap how bad it is (1–5), or **NO HEARTBURN** if there was none.
-  4. Mood check-in: pick one of the five faces (`app/check-in.tsx`). Tapping the greyed-out DONE scrolls to them. The rest is optional.
-  5. An old favourite or recent meal saved with no food tag: **LOG IT** fills in the form instead of saving. Tick what was in it, then SAVE MEAL.
+  3. Log heartburn: tap how bad it is (1–5), or **No heartburn** if there was none.
+  4. Mood check-in: pick one of the five faces (`app/check-in.tsx`). Tapping the greyed-out Done scrolls to them. The rest is optional.
+  5. An old favourite or recent meal saved with no food tag: **Log it** fills in the form instead of saving. Tick what was in it, then Save meal.
 - **Tier:** 1
 
 ### "It says Couldn't load this meal / today's meals / your last choices / your check-in."
@@ -89,7 +89,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ### "How do I log a meal I had before?" / "Where are my favourites?"
 - **Likely cause:** past meals show at the top of Log meal, under **Your favourites** and **Recent meals** (up to 3 each), but only meals logged **with a description**, which is how they're named. They don't show when editing a meal (`app/log-meal.tsx`).
 - **Fix:**
-  1. Tap **LOG IT** next to the meal. It's logged straight away; logged the wrong one? Tap **Logged by mistake? Undo** on the Saved screen.
+  1. Tap **Log it** next to the meal. It's logged straight away; logged the wrong one? Tap **Logged by mistake? Undo** on the Saved screen.
   2. To keep a recent meal handy, tap **Save as favourite** under it. You can also tick **Save as a favourite too** (it appears once you type a description) when logging a new meal.
   3. To take a favourite off the list, tap **Remove** under it, then **Remove** again in the box that asks "Remove this favourite?". Meals you already logged stay. It can show under Recent meals again, if you logged it with a description, didn't undo it, and it's one of your 3 most recent meals.
   5. Names match whatever the case for plain letters (A–Z): "Toast" and "TOAST" are the same meal. Accented capitals (for example "Éclair" and "éclair") are treated as two different meals for now.
@@ -110,20 +110,20 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   4. If it keeps happening, send us your phone model, Android version and Loobly version.
 - **Tier:** 1 the first time. 2 if it keeps happening.
 
-### "How do I log heartburn?" / "What's NO HEARTBURN for?"
-- **Likely cause:** Today → **LOG HEARTBURN** opens the form (`app/log-reflux.tsx`). Pick how bad it was (1–5), tick anything that fits, then **SAVE**.
+### "How do I log heartburn?" / "What's No heartburn for?"
+- **Likely cause:** Today → the **Heartburn** tile opens the form (`app/log-reflux.tsx`). Pick how bad it was (1–5), tick anything that fits, then **Save**.
 - **Fix:**
-  1. **SAVE** stays grey until a severity (1–5) is picked.
-  2. **NO HEARTBURN** saves a heartburn-free check for today. Those days help insights compare good days with bad ones. It isn't counted as an episode.
-  3. If something was already picked, NO HEARTBURN asks "Save no heartburn instead?" first; **Keep editing** keeps the choices.
+  1. **Save** stays grey until a severity (1–5) is picked.
+  2. **No heartburn** saves a heartburn-free check for today. Those days help insights compare good days with bad ones. It isn't counted as an episode.
+  3. If something was already picked, No heartburn asks "Save no heartburn instead?" first; **Keep editing** keeps the choices.
   4. Food triggers (spicy, alcohol, a large meal, lying down after eating…) go on **Log meal**, not here.
 - **Tier:** 1
 
 ### "How does the mood check-in work?" / "Can I check in twice?"
 - **Likely cause:** there's one check-in per day. The **Mood** tile on Today opens today's check-in again if there is one (`app/check-in.tsx`).
 - **Fix:**
-  1. Today → **Mood**, pick a face, then **DONE**. Stress, sleep and movement are optional.
-  2. To change it later the same day, tap **Mood** again (or **Edit** in Today's log), then **DONE**. It replaces the earlier answers.
+  1. Today → **Mood**, pick a face, then **Done**. Stress, sleep and movement are optional.
+  2. To change it later the same day, tap **Mood** again (or **Edit** in Today's log), then **Done**. It replaces the earlier answers.
   3. Sleep shows "–" until they tap − or +. **Clear** removes the answer; tapping a picked stress or movement answer again removes that one.
   4. To remove the whole check-in, tap **Mood**, then **Delete this check-in** (or **Delete** in Today's log), then **Delete** to confirm.
 - **Tier:** 1. Don't ask how they've been feeling.
@@ -137,19 +137,19 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   4. If they describe chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: **call 112 or 999**. The heartburn screen always shows that line.
 - **Tier:** 1
 
-### "How do I log water?" / "I tapped + Glass of water by mistake."
-- **Likely cause:** each tap on the **+ Glass of water** tile on Today adds one 250 ml glass straight away (`app/(tabs)/index.tsx`). The total shows on the button. There's no Undo bar: the **−** on the tile fixes a wrong tap at any time today.
+### "How do I log water?" / "I added a glass of water by mistake."
+- **Likely cause:** each tap on the **Water** tile on Today adds one 250 ml glass straight away (`app/(tabs)/index.tsx`). The total shows on the button. There's no Undo bar: the **−** on the tile fixes a wrong tap at any time today.
 - **Fix:**
-  1. Tapped by mistake? Tap the round **−** on the + Glass of water tile (top right): it removes the newest glass. Tap it again for each glass.
-  2. To start the day's water again, **press and hold** the + Glass of water tile, then tap **Remove all** in the box that asks first. With TalkBack: the tile's actions menu has "Remove all water today". This can't be undone; they can add the glasses again with + Glass of water.
+  1. Tapped by mistake? Tap the round **−** on the Water tile (bottom right): it removes the newest glass. Tap it again for each glass.
+  2. To start the day's water again, **press and hold** the Water tile, then tap **Remove all** in the box that asks first. With TalkBack: the tile's actions menu has "Remove all water today". This can't be undone; they can add the glasses again by tapping the Water tile.
   3. Glasses don't appear in **Today's log**; only the total does. That's by design.
   4. The glass size is fixed at 250 ml for now.
 - **Tier:** 1
 
 ### "How do I change my water goal?" / "Why did Gus pop up?"
-- **Likely cause:** the goal starts at 2 L. Tapping the **Drink 2 L water** row in Daily goals (it says **Set your water goal**) opens **Daily water goal**: pick 1 L to 4 L, then **SAVE**. When today's water reaches the goal, Gus pops up once that day to say well done (`components/GoalCelebration.tsx`).
+- **Likely cause:** the goal starts at 2 L. Tapping the **Drink 2 L water** row in Daily goals (it says **Set your water goal**) opens **Daily water goal**: pick 1 L to 4 L, then **Save**. When today's water reaches the goal, Gus pops up once that day to say well done (`components/GoalCelebration.tsx`).
 - **Fix:**
-  1. To change the goal: tap the water row, pick an amount, tap **SAVE**. **Cancel** keeps the old one.
+  1. To change the goal: tap the water row, pick an amount, tap **Save**. **Cancel** keeps the old one.
   2. To close Gus's popup: tap **Thanks, Gus** or anywhere outside it. It shows once a day only, even if they remove a glass and add it again; setting a different goal lets it show again when the new goal is reached.
   3. If a doctor has given them a fluid limit, they should follow it; the app never suggests an amount.
 - **Tier:** 1
@@ -167,12 +167,12 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ### "It says Couldn't add water / Couldn't load today's water."
 - **Likely cause:** writing or reading the phone's database failed for a moment. A failed add is taken back off the total, so the total stays correct.
 - **Fix:**
-  1. Tap **+ Glass of water** again, or **Try again** under the message.
+  1. Tap the **Water** tile again, or **Try again** under the message.
   2. If it keeps failing, free up some space (**Settings → Storage**), then close Loobly fully and reopen it.
 - **Tier:** 1 (Tier 2 if it keeps happening after a restart)
 
 ### "I logged that nothing came out, but there's no type."
-- **Likely cause:** that's by design. **TRIED, NOTHING PASSED** saves no stool type (`passed = 0`). It counts as a log for the day, but not as a bowel movement.
+- **Likely cause:** that's by design. **Nothing passed** saves no stool type (`passed = 0`). It counts as a log for the day, but not as a bowel movement.
 - **Fix:** nothing to fix. Explain that it's saved.
 - **Tier:** 1
 
@@ -182,9 +182,15 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   1. Explain that the card appears whenever Blood or Black is ticked. It isn't a diagnosis.
   2. Repeat the card's advice: it's worth mentioning to their GP, especially if it happens again.
   3. Don't ask what they saw. Don't reassure or interpret it.
-  4. If it was ticked by mistake and they're still on the Saved screen: **Logged by mistake? Undo**, untick it and **SAVE**.
+  4. If it was ticked by mistake and they're still on the Saved screen: **Logged by mistake? Undo**, untick it and **Save**.
   5. If they describe chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: **call 112 or 999**.
 - **Tier:** 1
+
+### "How do I turn dark mode on or off?"
+- **Likely cause:** the app follows the phone's own light or dark setting until they tap the switch (`components/DarkModeSwitch.tsx`, `hooks/useTheme.tsx`).
+- **What to tell them:**
+  1. Tap the switch at the top of **Today** (sun = light, moon = dark). It changes straight away and is kept on the phone.
+  2. If it says the choice couldn't be saved, it works until the app closes; restart the phone and choose again.
 
 ### "I saw a green screen with Gus and the Loobly name when I first opened the app."
 - **Likely cause:** the first-launch intro (`app/intro.tsx`, FR-26). It plays once only, then goes to Today. "Seen" is kept in `user_profile.intro_seen_at`.
@@ -206,8 +212,8 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Fix:** close the form with **X**. The entry is gone from Today; if it should be there, log it again.
 - **Tier:** 1
 
-### "I'm stuck on the Saved screen and CONTINUE does nothing."
-- **Likely cause:** a known rare timing problem. Tapping X or Back at the exact moment SAVE is working can leave the Saved screen with nothing behind it (found in the PR #42 review; not fixed yet).
+### "I'm stuck on the Saved screen and Continue does nothing."
+- **Likely cause:** a known rare timing problem. Tapping X or Back at the exact moment Save is working can leave the Saved screen with nothing behind it (found in the PR #42 review; not fixed yet).
 - **Fix:**
   1. Press the phone's Back button, or close Loobly fully and open it again.
   2. The entry was saved.
@@ -250,7 +256,7 @@ For a release that makes the app fail to open (failed migration), loses or hides
 
 Add a section for each of these when its stage is built:
 - 5-second Undo toast on cigarettes, vapes and medicine doses (water uses − instead, since Stage 7)
-- Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries logged from Today are saved at the time SAVE is pressed, so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
+- Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries logged from Today are saved at the time Save is pressed, so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Hiding tags by diet (onboarding); renaming a favourite
 - Removing water from an earlier day, and a custom glass size
 - Badges

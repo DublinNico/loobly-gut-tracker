@@ -57,42 +57,41 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 ## Folder layout
 
 - `app/` routes (tabs: index = Today, history, medicines, insights; modals: log-stool, log-meal, log-reflux, check-in, saved; onboarding stack shown once before tabs)
-- `components/` ChunkyButton, Chip, ProgressBar, Mascot, Card
+- `components/` PillButton, Chip, Card, GoalRing, TodayTile, LogScreenParts (header and footer of every log screen), Mascot
 - `db/` schema.sql, db.ts (all queries live here)
 - `lib/` pure logic (streak, xp, insights, entitlement) + tests
 - `hooks/` React hooks that hold state or talk to the database or the phone (e.g. useTodayWater, useReduceMotion) + tests; the logic they use stays pure in `lib/`
-- `theme.ts` colours, radii, spacing, fonts
+- `theme.ts` both colour sets, radii, spacing, fonts
 
-## Design tokens — "Bean pantry" palette
+## Design tokens: the "Gold" look, in light and dark
 
-- Page background #FAFAF7 (off-white), cards #FFFFFF, ink #3B2A20 (cocoa), muted text #6B5B4E, border #EADFD0, track #F1E8DA
-- Olive #4E7A22 (shadow #36561A, tint #EEF4E4, light #7FAE45 with ink text) — primary actions (SAVE, CONTINUE), healthy stools, Gus the bean
-- Terracotta #E07A4F (shadow #B5562D, tint #FBE6DC, text on tint #8F3B17; text on terracotta = ink) — food, constipated
-- Slate teal #3E7C8C (shadow #2B5966, tint #E2EFF1, light #5E9AA8) — water, loose stools, sleep
-- Berry #A24C70 (shadow #7A3553, tint #F7E6ED, text on tint #6E2C49) — mood, XP
-- Brick #B83A2E (tint #FBE3E0, text on tint #8A2318) — warnings (blood)
-- Mustard #E9B44C (shadow #B8862A, tint #FBF0D6, text on tint #6E4F0C; text on mustard = ink) — heartburn/reflux, badges, stars
-- Font: Nunito 700–900. Radius 14–18. Buttons: solid colour + 5px darker bottom border, press = shift down 3px.
-- Type scale (size/line height in dp, set once in `theme.ts`; never use other sizes):
-  - display 36/40: big numbers, Saved screen
-  - title 24/31: screen and card titles
-  - body 16/26: default text, buttons, inputs
-  - small 13/20: captions, timestamps, chips
-  - tiny 12/16: not used now (the tab bar has icons only)
-  - Respect the phone's font size setting: never turn off font scaling, and let text wrap rather than cut off. One exception: the streak, XP and water numbers at the top of Today always share one line; they grow with the font size until the line is full (`lib/statsBar.ts`).
-- Touch targets ≥ 44px. Text contrast ≥ 4.5:1.
-- Reference phone: Samsung Galaxy A27 (6.7", 1080×2340, ~412×892 dp). Wireframes are drawn at 412×892. On every screen, the content area scrolls and the action buttons (SAVE, DONE, footers, tab bar) stay pinned and visible; test layouts at this size and at a small phone (360×780).
+Full spec: `docs/REDESIGN.md`. Values live once in `theme.ts` (two colour sets with the same names); screens read them through `useTheme()` and `makeStyles()` in `hooks/useTheme.tsx`. Never a hard-coded colour in a screen or component.
+
+- Light: page #FAF9F5, cards #FFFFFF with a 1px #ECE9DD outline, text #0C0B06, muted #5F5C4F. Dark: page #0C0B06, cards #1D1B14 with no outline, text #FFFFFF, muted #B8B4A5
+- Main button: gold with near-black text, in both modes. Second button: a soft neutral. Selected rows and chips: mint tint plus a 2px outline, never a solid fill; the open tab: mint tint only
+- Three meanings, the same in both modes, always with #0C0B06 text on them: mint #9FD1C9 = healthy, mood; gold #AE9B56 = constipated, food, streak; blue #7E9DC1 = loose, soft, water, sleep
+- Brick is for warnings only (blood, GP card, errors, over a limit): light #B83A2E (tint #FBE3E0, text #8A2318), dark #E5837A (tint #45201B, text #FFC9C2)
+- Each kind of log has its own colour wherever its icon, mark or ring part shows: stool brown (`stoolIcon`), meals gold, heartburn orange (`heartburnIcon`), water blue, mood mint
+- Mint, gold and blue are pale on white: never the only sign of something. Put words, a number or a shape beside them
+- Gus, the faces and the stool drawings keep the same colours in both modes. The splash screen and the intro are blue #7E9DC1 in both modes, with near-black words
+- Font: Nunito 700–900. Sizes live once in `theme.ts` (`typeScale`), from 38 (screen title) to 12 (labels); never use other sizes, and nothing below 12.
+  - Respect the phone's font size setting: never turn off font scaling, and let text wrap rather than cut off. One exception: the streak and XP pills at the top of Today each stay on one line; they grow with the font size until the line is full (`lib/statsBar.ts`). If the tab names no longer fit, the tabs show icons only.
+- Shape: cards 28, list rows 22, chips 14, stool picture box 12; `innerRadius()` for nested corners. Main and second buttons are flat pills, 60 high, in sentence case ("Save"). Smaller buttons inside a card are 44. Pressed = a slightly different shade, no movement. No shadows, gradients or glows.
+- Screen side padding 20, 12 between cards.
+- Appearance: matches the phone until the user taps the light/dark switch at the top of Today; the choice is saved on the phone with expo-secure-store. Settings (not linked yet) also has Match my phone.
+- Touch targets ≥ 44px. Text contrast ≥ 4.5:1 in both modes (`lib/__tests__/contrast.test.ts`).
+- Reference phone: Samsung Galaxy A27 (6.7", 1080×2340, ~412×892 dp). On every screen, the content area scrolls and the action buttons (Save, Done, footers, tab bar) stay pinned and visible (Today's "Log stool" is the exception: it scrolls); nothing may end up hidden behind the floating tab bar. Test layouts at this size and at a small phone (360×780).
 
 ## Design principles
 
 Check these in every briefing; CodeRabbit (`.coderabbit.yaml`) checks them on every PR.
 
-- One solid primary button per screen (olive); other actions use tint or outline styles, so the main action stands out. Exception: Today's log tiles (Stool, Meal, Heartburn, Mood, + Glass of water) are solid in their log type's colour, as in the wireframe, because the colour says what each tile logs; History's "+ Add to this day" pop-up uses the same tiles.
+- One solid main button per screen; every other action uses the second (soft) style, so the main action stands out. On Today it is "Log stool", under Gus; it scrolls with the page.
 - Chips are choices the user taps; buttons are actions. They must look clearly different.
 - Group with spacing: `spacing.sm` inside a group, `spacing.lg` between groups.
 - Cards only for grouped or tappable content, never around every element.
 - Most-used actions first; order Today's buttons by the user's main goal.
-- Each screen does one job. A log takes under 10 seconds, with SAVE reachable without scrolling.
+- Each screen does one job. A log takes under 10 seconds, with Save reachable without scrolling.
 - Keep Gus and icons simple shapes, readable at 24px.
 - Avoid AI design slop: no sparkle icons (including for AI), no arrows on every button, no pulsing dots, no glows or blurs, no serif or italic display fonts, no made-up stats (numbers come only from the user's own logs), and Gus speaks in friendly full sentences, not two-word fragments. See also "Avoid the AI-built look" below.
 
@@ -100,18 +99,17 @@ Check these in every briefing; CodeRabbit (`.coderabbit.yaml`) checks them on ev
 
 - No small label or pill above a heading. A heading must make sense on its own.
 - No centred heading over a row of identical icon cards.
-- No coloured stripe down the side of a card or box, unless the colour carries meaning (brick for a warning, the tone colour for a selected state).
+- No coloured stripe down the side of a card or box, unless the colour carries meaning (brick for a warning, an outline for a selected state).
 - Font is Nunito (700–900) only. Never fall back to Inter.
-- Page background stays #FAFAF7. No cream backgrounds, even if a wireframe shows one.
-- Terracotta is an accent only (food, constipated), never the main colour of a screen.
+- Page background comes from the `page` token. No cream backgrounds, even if an old wireframe shows one.
 
 ### Motion
 
 Applies from Stage 6; existing screens are updated when we next work on them.
 
-- **Confirm saves:** a quick log's button (+ Glass of water, + Cigarette, + Vape) draws a tick and pulses once (~300ms) with the haptic, never just a label swap. Full logs (stool, meal, heartburn, check-in) confirm on the Saved screen.
-- **Stage the focus:** when a modal, sheet or pop-up opens, dim the screen behind it (~50% ink #3B2A20, fade ~200ms). Only the pop-up is interactive.
-- **Frequency of use:** the more often an action is used, the less it animates. + Glass of water, + Cigarette, + Vape, chips and tab changes: 150ms or less, no Gus. Saved screen: short, and never blocks the next tap. Big Gus moments are for streak milestones, badges and the daily goal only.
+- **Confirm saves:** a quick log's button (the Water tile, + Cigarette, + Vape) draws a tick and pulses once (~300ms) with the haptic, never just a label swap. Full logs (stool, meal, heartburn, check-in) confirm on the Saved screen.
+- **Stage the focus:** when a modal, sheet or pop-up opens, dim the screen behind it (the `scrim` token, fade ~200ms). Only the pop-up is interactive.
+- **Frequency of use:** the more often an action is used, the less it animates. Water tile, + Cigarette, + Vape, chips and tab changes: 150ms or less, no Gus. Saved screen: short, and never blocks the next tap. Big Gus moments are for streak milestones, badges and the daily goal only.
 - **Respond fast:** every tap gives visible feedback within 100ms, and every log shows its result within 400ms. Quick logs update the screen straight away, then write to SQLite; if the write fails, roll back and show an error. Full logs write first (it's fast) and show the result as soon as it's saved. No spinners for local data.
 - **Reduce Motion:** replace pulses, bounces and scaling with a simple fade or no animation. Haptics still follow their own toggle.
 - **Interruptible:** a tap during any animation responds immediately. Never lock the screen until an animation ends.
@@ -120,15 +118,15 @@ Applies from Stage 6; existing screens are updated when we next work on them.
 ## Rules
 
 - Data stays on device. No analytics. The only network calls allowed are Google Play Billing/RevenueCat and the opt-in AI proxy (stats only, never raw logs).
-- Medicines: the user enters their own medicines and schedules (daily, weekly, every N days, as needed). The app tracks doses (taken / skipped), reminds on the user's schedule, and for injections records and suggests rotating the site. Never suggest, change or comment on doses; always say to follow the doctor or pharmacist. Medicines tab colour: berry.
-- Undo everywhere: quick logs (cigarette, vape, medicine dose) show an "Undo" toast for 5 seconds; water has a − on the + Glass of water tile (removes the newest glass, any time) and a long press for "Remove all water today" (asks first) instead; full logs (stool, meal, heartburn, check-in) open the Saved screen, which has "Logged by mistake? Undo". Undo = soft delete (set deleted_at), never a hard delete, and all counts, streaks, XP and insights ignore deleted rows. Past entries can be edited or deleted from the Today timeline. As-needed medicines have a − button next to "+ Log dose".
+- Medicines: the user enters their own medicines and schedules (daily, weekly, every N days, as needed). The app tracks doses (taken / skipped), reminds on the user's schedule, and for injections records and suggests rotating the site. Never suggest, change or comment on doses; always say to follow the doctor or pharmacist. The Medicines tab looks like the other tabs.
+- Undo everywhere: quick logs (cigarette, vape, medicine dose) show an "Undo" toast for 5 seconds; water has a − on the Water tile (removes the newest glass, any time) and a long press for "Remove all water today" (asks first) instead; full logs (stool, meal, heartburn, check-in) open the Saved screen, which has "Logged by mistake? Undo". Undo = soft delete (set deleted_at), never a hard delete, and all counts, streaks, XP and insights ignore deleted rows. Past entries can be edited or deleted from the Today timeline. As-needed medicines have a − button next to "+ Log dose".
 - Reminders: user-controlled per type (medicines, stool, meals, heartburn, check-in, water), each with on/off, frequency and time; quiet hours 10pm–7am apply to everything except medicines. Ask for notification permission only when the user first turns a reminder on.
-- Launch: **every launch** shows only the native splash (expo-splash-screen: Gus on olive #4E7A22, white outline), held only while fonts and the DB load, then straight to Today. **First launch only** (no `onboarded` flag): a two-screen intro before onboarding: 1) olive background, Gus drops in with a squash-and-stretch bounce and waves (~1s); 2) Gus shrinks up and the white "Loobly" wordmark (Nunito 900) pops in with "Get to know your gut" (~1s), then onboarding. Tap anywhere skips. Reduce Motion: show screen 2 static for 1s. Gus on olive uses a lighter body (#8FBF52) with a white outline so he stands out. No sound.
+- Launch: **every launch** shows only the native splash (expo-splash-screen: Gus on blue #7E9DC1, white outline), held only while fonts and the DB load, then straight to Today. **First launch only** (no `onboarded` flag): a two-screen intro before onboarding: 1) blue background, Gus drops in with a squash-and-stretch bounce and waves (~1s); 2) Gus shrinks up and the near-black "Loobly" wordmark (Nunito 900) pops in with "Get to know your gut" (~1s), then onboarding. Tap anywhere skips. Reduce Motion: show screen 2 static for 1s. Gus on the blue uses a lighter body (#8FBF52) with a white outline so he stands out. No sound.
 - Onboarding: welcome + 9 one-question-per-screen steps (age, about you, habits, gut baseline, symptoms, diet, health, goal, reminders + privacy). Every step skippable; answers saved to `user_profile` and editable in Settings. App is 16+: "Under 16" blocks continuing (GDPR digital age of consent in Ireland). Use answers to personalise: hide irrelevant food tags, order Home buttons and goals by main goal, schedule the reminder, set AI opt-in.
 - Bristol 1–2 = constipated, 3–4 = healthy, 5 = soft, 6–7 = diarrhoea.
 - Data quality (`docs/data-model.md`): every log table has `id`, `logged_at`, `utc_offset_min`, `created_at`, `updated_at`, `deleted_at`, and days are the user's local day (`localDay()` / `LOCAL_DAY_SQL`, never `date(logged_at)`). Insights: unlogged is not "no" (count only days the user logged that kind of thing); show each tag's rate beside the rate without it, with both sample sizes, minimum 5 per side; count each stool once; ignore deleted rows.
 - "Tried, nothing passed": a button on Log stool that saves a stool entry with `passed = 0` and no Bristol type (straining and pain can still be ticked). It counts as a log for streak, XP and the daily goal, and as a constipation sign in Insights, but it is NOT a bowel movement: exclude it from stool frequency, Bristol averages and food-pattern stats. Insights shows "X days since your last logged poo" (passed = 1 only) as information; no GP card for this.
-- Sounds: light, short (≤ ~400ms), soft (≤ ~50% volume, no harsh highs), bundled with the app. **Off by default** (setting `sounds_enabled`, offered on the onboarding privacy/reminders step and in Settings); haptics have their own toggle and stay on. Respect silent mode and mix with the user's music (never interrupt it). All playback goes through one `useSound()` hook in `lib/sound.ts` that preloads every sound once; nothing else touches audio. Every sound is paired with a haptic. Map: chip/card tap = soft tok (or haptic only); log saved = two-note bloop; Saved screen = Gus squeak + confetti pop; + Glass of water = glug; daily goal done = 3-note chime; streak milestone = small fanfare; badge = sparkle; undo = soft reverse whoop; medicine done = calm single bell; "nothing passed" = none or neutral tap. **Never** play sounds on red-flag/GP cards, the chest-pain warning, errors, app open or tab changes. Record each sound's source and licence in `docs/sound-credits.md`.
+- Sounds: light, short (≤ ~400ms), soft (≤ ~50% volume, no harsh highs), bundled with the app. **Off by default** (setting `sounds_enabled`, offered on the onboarding privacy/reminders step and in Settings); haptics have their own toggle and stay on. Respect silent mode and mix with the user's music (never interrupt it). All playback goes through one `useSound()` hook in `lib/sound.ts` that preloads every sound once; nothing else touches audio. Every sound is paired with a haptic. Map: chip/card tap = soft tok (or haptic only); log saved = two-note bloop; Saved screen = Gus squeak + confetti pop; Water tile = glug; daily goal done = 3-note chime; streak milestone = small fanfare; badge = sparkle; undo = soft reverse whoop; medicine done = calm single bell; "nothing passed" = none or neutral tap. **Never** play sounds on red-flag/GP cards, the chest-pain warning, errors, app open or tab changes. Record each sound's source and licence in `docs/sound-credits.md`.
 - Smoking, vaping and alcohol tracking: Today has compact quick-log buttons **+ Cigarette**, **+ Vape** (one tap = +1, Undo toast) and **+ Drink** (opens Log drink: Pint / Glass of wine / Spirit or shot / Can or bottle, plus how many). Saved in `consumption_log` (soft delete). Buttons show only if onboarding smoking isn't 'never' (cigarette/vape) or alcohol isn't 'rarely' (drink); Settings can turn each on or off. Optional personal daily limits (`user_profile.cigarette_limit`, `vape_limit`, `drink_limit`; NULL = off) appear as a "Under N (your limit)" row in Daily goals (bar turns brick if over; never counted as a goal "done"). Insights card "Smoking & drinking": this week vs last week, days under limit, and plain-fact comparisons with heartburn and stools from the user's own logs. Count drinks as the user logs them; no units/standard-drink maths, no judgement, no advice to quit or cut down.
 - Red flags (blood, black stool, diarrhoea 3+ days, trouble swallowing, vomiting with reflux) → show a gentle "see your GP" card. Never diagnose.
 - The heartburn screen always shows: "Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn. Call 112 or 999."

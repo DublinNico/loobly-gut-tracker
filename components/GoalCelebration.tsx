@@ -8,7 +8,7 @@
 //   │ Well done! You've hit your   │
 //   │ water goal!                  │
 //   │ 2 L today                    │
-//   │ [ Thanks, Gus ]  (olive)     │
+//   │ [ Thanks, Gus ]              │
 //   └──────────────────────────────┘
 //
 // Shows at most once a day (hooks/useWaterGoal.ts decides). CLAUDE.md:
@@ -23,14 +23,15 @@
 
 import * as Haptics from 'expo-haptics';
 import { useEffect } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { ChunkyButton } from '@/components/ChunkyButton';
+import { PillButton } from '@/components/PillButton';
 import { Confetti } from '@/components/Confetti';
 import { Mascot } from '@/components/Mascot';
 import { formatWater, WATER_GOAL_REACHED } from '@/lib/water';
-import { colors, radii, scrim, spacing, typeScale } from '@/theme';
+import { makeStyles } from '@/hooks/useTheme';
+import { radii, spacing } from '@/theme';
 
 type GoalCelebrationProps = {
   visible: boolean;
@@ -40,6 +41,7 @@ type GoalCelebrationProps = {
 };
 
 export function GoalCelebration({ visible, totalMl, onClose }: GoalCelebrationProps) {
+  const styles = useStyles();
   // The success buzz as it opens (Reduce Motion too: haptics have their own setting).
   useEffect(() => {
     if (visible) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -68,35 +70,34 @@ export function GoalCelebration({ visible, totalMl, onClose }: GoalCelebrationPr
             {/* Jumps once (crouch, jump, squash, sprout settles); still with Reduce Motion. */}
             <Mascot mood="cheering" size={110} animation="cheer" playKey={visible ? 1 : 0} />
           </View>
-          <AppText weight="black" style={styles.title} accessibilityRole="header">
+          <AppText weight="black" variant="question" style={styles.center} accessibilityRole="header">
             {WATER_GOAL_REACHED}
           </AppText>
           {totalMl !== null ? (
-            <AppText color="muted" style={styles.message}>
+            <AppText color="muted" style={styles.center}>
               {formatWater(totalMl)} today
             </AppText>
           ) : null}
-          <ChunkyButton label="Thanks, Gus" onPress={onClose} style={styles.button} />
+          <PillButton size="lg" label="Thanks, Gus" onPress={onClose} style={styles.button} />
         </Pressable>
       </Pressable>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, scrim) => ({
   scrim: { flex: 1, backgroundColor: scrim, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
   card: {
     width: '100%',
     maxWidth: 360,
     backgroundColor: colors.card,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.lg,
     gap: spacing.sm,
     alignItems: 'center',
   },
   // The confetti bursts from behind Gus's middle.
   gus: { alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  title: { ...typeScale.title, textAlign: 'center' },
-  message: { ...typeScale.body, textAlign: 'center' },
+  center: { textAlign: 'center' },
   button: { alignSelf: 'stretch', marginTop: spacing.md },
-});
+}));

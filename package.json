@@ -53,7 +53,8 @@
   "jest": {
     "preset": "jest-expo",
     "setupFiles": [
-      "<rootDir>/tests/setup/reanimated.js"
+      "<rootDir>/tests/setup/reanimated.js",
+      "<rootDir>/tests/setup/safe-area.js"
     ],
     "collectCoverageFrom": [
       "lib/**/*.ts",

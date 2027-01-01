@@ -14,7 +14,8 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useReduceMotion } from '@/hooks/useReduceMotion';
-import { colors, radii, type ColorName } from '@/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { radii, type ColorName } from '@/theme';
 
 /** How long the burst lasts. */
 export const CONFETTI_MS = 900;
@@ -24,32 +25,34 @@ type Piece = { x: number; y: number; spin: number; color: ColorName; dot: boolea
 // Fixed end points (not random), so every burst looks the same and tests can
 // rely on it. Spread across −110…110 wide and −90…40 high, as the spec says.
 const PIECES: readonly Piece[] = [
-  { x: -110, y: -40, spin: 300, color: 'terracotta', dot: false },
-  { x: -80, y: -90, spin: 200, color: 'tealLight', dot: true },
-  { x: -45, y: 30, spin: 260, color: 'mustard', dot: false },
-  { x: -20, y: -80, spin: 340, color: 'berry', dot: false },
-  { x: 10, y: 40, spin: 180, color: 'oliveLight', dot: true },
-  { x: 30, y: -90, spin: 240, color: 'brick', dot: false },
-  { x: 55, y: -20, spin: 320, color: 'mustard', dot: true },
-  { x: 80, y: -70, spin: 220, color: 'terracotta', dot: false },
-  { x: 100, y: 20, spin: 280, color: 'tealLight', dot: false },
-  { x: 110, y: -50, spin: 360, color: 'berry', dot: true },
+  { x: -110, y: -40, spin: 300, color: 'gold', dot: false },
+  { x: -80, y: -90, spin: 200, color: 'mint', dot: true },
+  { x: -45, y: 30, spin: 260, color: 'gold', dot: false },
+  { x: -20, y: -80, spin: 340, color: 'mint', dot: false },
+  { x: 10, y: 40, spin: 180, color: 'gold', dot: true },
+  { x: 30, y: -90, spin: 240, color: 'mint', dot: false },
+  { x: 55, y: -20, spin: 320, color: 'gold', dot: true },
+  { x: 80, y: -70, spin: 220, color: 'gold', dot: false },
+  { x: 100, y: 20, spin: 280, color: 'mint', dot: false },
+  { x: 110, y: -50, spin: 360, color: 'mint', dot: true },
 ];
 
-export function Confetti({ playKey }: { playKey: number }) {
+/** `spread` = how far the pieces fly: 1 is 110 dp to each side. */
+export function Confetti({ playKey, spread = 1 }: { playKey: number; spread?: number }) {
   const reduceMotion = useReduceMotion();
   if (reduceMotion || playKey === 0) return null;
   // A new key draws fresh pieces, so each burst starts from the middle again.
   return (
     <View style={styles.origin} pointerEvents="none" aria-hidden key={playKey}>
       {PIECES.map((p, i) => (
-        <ConfettiPiece key={i} piece={p} />
+        <ConfettiPiece key={i} piece={p} spread={spread} />
       ))}
     </View>
   );
 }
 
-function ConfettiPiece({ piece }: { piece: Piece }) {
+function ConfettiPiece({ piece, spread }: { piece: Piece; spread: number }) {
+  const { colors } = useTheme();
   // 0 -> 1 over the burst; every part of the movement is worked out from it.
   const progress = useSharedValue(0);
   useEffect(() => {
@@ -60,8 +63,8 @@ function ConfettiPiece({ piece }: { piece: Piece }) {
     return {
       // Out to its end point, plus a 20 dp fall that speeds up (p squared).
       transform: [
-        { translateX: piece.x * p },
-        { translateY: piece.y * p + 20 * p * p },
+        { translateX: piece.x * spread * p },
+        { translateY: piece.y * spread * p + 20 * p * p },
         { rotate: `${piece.spin * p}deg` },
       ],
       // Fades out over the last third (the last 300ms).

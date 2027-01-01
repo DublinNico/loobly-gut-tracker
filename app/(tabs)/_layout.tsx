@@ -1,10 +1,11 @@
 import { Tabs } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TAB_HEIGHT, TabButton, type TabName } from '@/components/TabButton';
-import { colors, spacing } from '@/theme';
+import { TabButton, type TabName } from '@/components/TabButton';
+import { BAR_PADDING, BAR_SIDE, useTabBar } from '@/hooks/useTabBar';
+import { useTheme } from '@/hooks/useTheme';
+import { edge, radii } from '@/theme';
 
-/** The four tabs, in order: the route file's name and what TalkBack calls it. */
+/** The four tabs, in order: the route file's name and the name shown. */
 const TABS: { name: string; title: TabName }[] = [
   { name: 'index', title: 'Today' },
   { name: 'history', title: 'History' },
@@ -12,28 +13,29 @@ const TABS: { name: string; title: TabName }[] = [
   { name: 'insights', title: 'Insights' },
 ];
 
-/** The line along the top of the bar. */
-const TOP_LINE = 2;
-/** Half the 6dp between two tabs in the wireframe, on each side of a tab. */
-const HALF_GAP = 3;
-
 export default function TabLayout() {
-  // Room for the phone's own navigation bar, so it never covers the tabs.
-  const bottom = Math.max(useSafeAreaInsets().bottom, spacing.sm);
+  const { colors } = useTheme();
+  const { bottom, height, tabHeight, showNames } = useTabBar();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarItemStyle: { marginHorizontal: HALF_GAP },
+        sceneStyle: { backgroundColor: colors.page },
+        // A floating card. Each screen leaves room for it (useTabBar's `space`).
         tabBarStyle: {
-          height: TOP_LINE + spacing.sm + TAB_HEIGHT + bottom,
-          paddingTop: spacing.sm,
-          paddingBottom: bottom,
-          paddingHorizontal: spacing.sm + spacing.xs - HALF_GAP,
-          backgroundColor: colors.bg,
-          borderTopWidth: TOP_LINE,
-          borderTopColor: colors.track,
-          elevation: 0, // Android's own shadow; the wireframe has only the line
+          position: 'absolute',
+          bottom,
+          height,
+          marginHorizontal: BAR_SIDE,
+          paddingTop: BAR_PADDING,
+          paddingBottom: BAR_PADDING,
+          paddingHorizontal: BAR_PADDING,
+          borderRadius: radii.tabBar,
+          borderWidth: edge.card,
+          borderTopWidth: edge.card, // the navigator's own hairline would win otherwise
+          borderColor: colors.cardEdge,
+          backgroundColor: colors.card,
+          elevation: 0, // no shadow
         },
       }}>
       {TABS.map(({ name, title }) => (
@@ -43,7 +45,14 @@ export default function TabLayout() {
           options={{
             title,
             tabBarButton: ({ onPress, onLongPress, 'aria-selected': selected }) => (
-              <TabButton tab={title} selected={selected === true} onPress={onPress} onLongPress={onLongPress} />
+              <TabButton
+                tab={title}
+                selected={selected === true}
+                height={tabHeight}
+                showName={showNames}
+                onPress={onPress}
+                onLongPress={onLongPress}
+              />
             ),
           }}
         />

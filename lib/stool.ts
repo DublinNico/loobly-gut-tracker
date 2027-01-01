@@ -55,7 +55,7 @@ export type NewStool =
 
 /** What the Log stool screen holds while you fill it in. */
 export type StoolForm = {
-  /** null = no type picked yet, so SAVE stays disabled. */
+  /** null = no type picked yet, so Save stays disabled. */
   bristolType: BristolType | null;
   symptoms: StoolSymptoms;
 };
@@ -130,15 +130,15 @@ export function hasRedFlag(symptoms: StoolSymptoms): boolean {
 
 /**
  * Turns the form into an entry ready to save.
- * - passed = true (SAVE): needs a Bristol type, else it throws. The screen
- *   disables SAVE without one, and the database refuses it too.
+ * - passed = true (Save): needs a Bristol type, else it throws. The screen
+ *   disables Save without one, and the database refuses it too.
  * - passed = false ("Tried, nothing passed"): any picked type is dropped,
  *   because "nothing passed" never has a Bristol type. Symptoms are kept.
  */
 export function toNewStool(form: StoolForm, passed: boolean, now: Date): NewStool {
   const base = { loggedAt: now, symptoms: { ...form.symptoms } };
   if (!passed) return { ...base, passed: false };
-  // Safety net: users never see this, because SAVE is disabled until a type is
+  // Safety net: users never see this, because Save is disabled until a type is
   // picked. Keep it: it also tells TypeScript that bristolType isn't null below,
   // and it stops a stool with no type if that button is ever broken.
   if (form.bristolType === null) {

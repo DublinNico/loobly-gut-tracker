@@ -94,7 +94,7 @@ afterEach(() => mockState.db!.raw.close());
 
 // ---- Tests -------------------------------------------------------------------
 describe('Today', () => {
-  it('TC-FR12-01 an empty day: Gus says so in a full sentence, and the Stool tile opens the form', async () => {
+  it('TC-FR12-01 an empty day: Gus says so in a full sentence, and Log stool opens the form', async () => {
     await openToday();
     expect(await screen.findByText("Nothing logged yet today. Log a stool, a meal, heartburn or your mood to get started.")).toBeTruthy();
     expect(screen.getByText('Your entries for today will show here.')).toBeTruthy();
@@ -130,7 +130,7 @@ describe('Today', () => {
     expect(screen.getByLabelText(/^\d.*Type 4:.*\. Worth a chat with your GP$/)).toBeTruthy();
   });
 
-  it('TC-FR13-01 the wireframe layout: stats bar, Gus in a bubble, goals counted from the logs', async () => {
+  it('TC-FR13-01 the layout: Gus in a bubble, the four tiles, goals counted from the logs', async () => {
     addEntry('a', { bristolType: 4 });
     addEntry('b', { passed: false }); // "Tried, nothing passed" counts for the goal
     await openToday();
@@ -142,9 +142,11 @@ describe('Today', () => {
     // The water row is a button (it opens the goal picker, #53).
     expect(screen.getByRole('button', { name: 'Drink 2 L water, 0 ml / 2 L' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Add a glass of water/ })).toBeTruthy();
-    expect(screen.getByText('+ Glass of water')).toBeTruthy(); // the tile says what a tap adds
     expect(within(screen.getByTestId('daily-goals')).getByLabelText('Mood check-in, 0/1')).toBeTruthy();
-    expect(screen.getByLabelText('Water today, 0 ml')).toBeTruthy();
+    // The tiles: each says what it does, then today's value.
+    for (const name of ['Log a meal, 0 of 3', 'Add a glass of water, 0 ml today', 'Log heartburn, not logged', 'Mood check-in, not logged']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
   });
 
   it('TC-FR13-01 placeholders: no made-up numbers, dimmed, and not tappable', async () => {
@@ -278,7 +280,7 @@ describe('Log stool in edit mode', () => {
     expect(await screen.findByText("This entry was deleted, so it can't be changed.")).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: /^Type 6:/ }));
     expect(screen.getByRole('button', { name: /^Save/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'TRIED, NOTHING PASSED' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tried, nothing passed' })).toBeDisabled();
     expect(rows()).toHaveLength(1);
   });
 

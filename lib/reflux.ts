@@ -119,7 +119,7 @@ export type NewReflux = {
 
 /** What the Log heartburn screen holds while you fill it in. */
 export type RefluxForm = {
-  /** null = none picked yet, so SAVE stays off. */
+  /** null = none picked yet, so Save stays off. */
   severity: EpisodeSeverity | null;
   /** A Set: each tag at most once, O(1) to check or toggle. */
   tags: ReadonlySet<RefluxTag>;
@@ -160,13 +160,13 @@ export function toggleRefluxTag(form: RefluxForm, tag: RefluxTag, on: boolean): 
   return { ...form, tags };
 }
 
-/** Form -> an episode ready to save. Throws if no severity is picked (SAVE is off then). */
+/** Form -> an episode ready to save. Throws if no severity is picked (Save is off then). */
 export function toNewReflux(form: RefluxForm, now: Date): NewReflux {
   if (form.severity === null) throw new Error('Pick how bad it was before saving.');
   return { loggedAt: now, severity: form.severity, tags: sortRefluxTags(form.tags) };
 }
 
-/** NO HEARTBURN: severity 0 and no tags, whatever the form held. */
+/** No heartburn: severity 0 and no tags, whatever the form held. */
 export function noHeartburn(now: Date): NewReflux {
   return { loggedAt: now, severity: 0, tags: [] };
 }

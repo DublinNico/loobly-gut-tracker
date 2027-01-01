@@ -52,7 +52,7 @@ const popup = () => screen.queryByText(WATER_GOAL_REACHED);
 async function openToday() {
   await render(<TodayScreen />);
   await screen.findByText('Your entries for today will show here.');
-  await screen.findByText(/ml today|L today/);
+  await screen.findByRole('button', { name: /^Add a glass of water, .* today$/ });
 }
 async function tapPlus() {
   await fireEvent.press(waterButton());
@@ -315,7 +315,7 @@ describe('"Goal reached" popup', () => {
     await setWaterGoal(db(), 3000); // the goal changes (here straight in the database)...
     await fireEvent.press(screen.getByRole('button', { name: /^Drink .* water/ })); // ...and Today learns it via the picker
     await fireEvent.press(screen.getByRole('radio', { name: '3 L' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'SAVE' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await act(async () => {});
     release(); // the 2 L crossing lands, for the old 2 L goal
     await act(async () => {});
@@ -429,7 +429,7 @@ describe('"Goal reached" popup', () => {
     await openToday();
     await tapPlus();
     expect(screen.queryByText(/Add another glass\?/)).toBeNull();
-    expect(screen.getByText('4.25 L today')).toBeTruthy(); // added straight away
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 4.25 L today' })).toBeTruthy(); // added straight away
     raw.getFirstAsync = real;
   });
 
@@ -464,7 +464,7 @@ describe('Daily water goal picker', () => {
     expect(sheet.getByText(WATER_GOAL_SAFETY)).toBeTruthy(); // the safety line
     expect(sheet.getByRole('radio', { name: '2 L' }).props.accessibilityState).toMatchObject({ checked: true });
     await fireEvent.press(sheet.getByRole('radio', { name: '2.5 L' }));
-    await fireEvent.press(sheet.getByRole('button', { name: 'SAVE' }));
+    await fireEvent.press(sheet.getByRole('button', { name: 'Save' }));
     await act(async () => {});
     expect(screen.queryByTestId('water-goal-sheet')).toBeNull();
     expect(row('Drink 2.5 L water, 0 ml / 2.5 L')).toBeTruthy();
@@ -484,7 +484,7 @@ describe('Daily water goal picker', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Thanks, Gus' }));
     await fireEvent.press(row('Drink 2 L water, 2 L / 2 L, done'));
     await fireEvent.press(screen.getByRole('radio', { name: '2.5 L' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'SAVE' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await act(async () => {});
     await tapPlus(); // 2.25 L
     expect(popup()).toBeNull();
@@ -512,7 +512,7 @@ describe('Daily water goal picker', () => {
     await fireEvent.press(row('Drink 2 L water, 0 ml / 2 L'));
     mockState.db!.raw.exec('DROP TABLE user_profile');
     await fireEvent.press(screen.getByRole('radio', { name: '3 L' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'SAVE' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await act(async () => {});
     expect(screen.getByText("Couldn't save your goal. Please try again.")).toBeTruthy();
     expect(screen.getByTestId('water-goal-sheet')).toBeTruthy();
@@ -525,7 +525,7 @@ describe('Daily water goal picker', () => {
     await openToday();
     await tapPlus(); // no question at 4 L with a 3 L goal
     expect(screen.queryByText(/Add another glass\?/)).toBeNull();
-    expect(screen.getByText('4.25 L today')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 4.25 L today' })).toBeTruthy();
   });
 
   it('TC-FR05-14 with a 3 L goal and 5 L logged, + asks first and adds nothing until you say so', async () => {
@@ -534,9 +534,9 @@ describe('Daily water goal picker', () => {
     await openToday();
     await fireEvent.press(waterButton());
     expect(screen.getByText("You've logged 5 L today. Add another glass?")).toBeTruthy();
-    expect(screen.getByText('5 L today')).toBeTruthy(); // unchanged
+    expect(screen.getByRole('button', { name: 'Add a glass of water, 5 L today' })).toBeTruthy(); // unchanged
     await fireEvent.press(screen.getByRole('button', { name: 'Add a glass' }));
-    expect(await screen.findByText('5.25 L today')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add a glass of water, 5.25 L today' })).toBeTruthy();
   });
 
   it('TC-FR05-12 Cancel during a slow save, then reopen: the old save finishing doesn\'t close the new picker', async () => {
@@ -547,7 +547,7 @@ describe('Daily water goal picker', () => {
     await fireEvent.press(screen.getByRole('radio', { name: '3 L' }));
     // Start the save without waiting for it (fireEvent would wait, and hold
     // every later update until it ends): call the button's own press handler.
-    const saveButton = screen.getByRole('button', { name: 'SAVE' });
+    const saveButton = screen.getByRole('button', { name: 'Save' });
     await act(async () => {
       saveButton.props.onClick?.({ nativeEvent: {} });
     });

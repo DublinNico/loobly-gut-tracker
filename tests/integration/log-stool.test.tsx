@@ -179,7 +179,7 @@ describe('Log stool -> database -> Saved', () => {
   it('TC-FR01-05 TRIED, NOTHING PASSED with Straining -> passed 0, no type', async () => {
     await openLogStool();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Straining' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'TRIED, NOTHING PASSED' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Tried, nothing passed' }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
     expect(rows()).toHaveLength(1);
@@ -222,7 +222,7 @@ describe('Log stool -> database -> Saved', () => {
     expect(targets).toEqual(expect.arrayContaining([-24, 15, -15])); // the jump and the arm swing
     // Nothing waits for it: CONTINUE works straight away (no timers advanced).
     router.back.mockClear();
-    await fireEvent.press(screen.getByRole('button', { name: 'CONTINUE' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
@@ -367,7 +367,7 @@ describe('Discard this log? (unsaved choices)', () => {
     mockState.guard = { on: false, disabled: false, callback: null };
     await openLogStool();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Straining' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'TRIED, NOTHING PASSED' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Tried, nothing passed' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledTimes(2));
     expect(mockState.left).toBe(true);
     expect(dialog()).toBeNull();
@@ -446,7 +446,7 @@ describe('Undo', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
 
     await openSaved(savedIdFromRouter());
-    await fireEvent.press(screen.getByRole('button', { name: 'CONTINUE' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     expect(router.back).toHaveBeenCalledTimes(1);
     expect(liveCount()).toBe(1);
   });
@@ -567,8 +567,8 @@ describe('PR #42 review fixes', () => {
     // is checked right after: Saved is still on screen while Log stool
     // replaces it, and once Undo has started CONTINUE must stay dead.)
     await fireEvent.press(screen.getByRole('button', { name: 'Logged by mistake? Undo' }));
-    expect(screen.getByRole('button', { name: 'CONTINUE' })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('button', { name: 'CONTINUE' }));
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     expect(router.back).not.toHaveBeenCalled(); // never "kept" after Undo began
     expect(liveCount()).toBe(0);
     expect(router.replace).toHaveBeenCalledWith({ pathname: '/log-stool', params: { undoneId: id } });
@@ -576,7 +576,7 @@ describe('PR #42 review fixes', () => {
 
   it('TC-EN03-04 an undone "nothing passed" with no symptoms still asks before closing', async () => {
     const id = await saveOne(async () => {
-      await fireEvent.press(screen.getByRole('button', { name: 'TRIED, NOTHING PASSED' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Tried, nothing passed' }));
     });
     undoRow(id);
     mockState.left = false;
@@ -657,7 +657,7 @@ describe('PR #42 review fixes, round 2', () => {
 
     expect(await screen.findByText("Couldn't undo. Please try again.")).toBeTruthy();
     expect(router.replace).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'CONTINUE' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
     expect(mockState.guard.on).toBe(false); // Back is no longer held
     expect(liveCount()).toBe(1); // the entry is still there
   });

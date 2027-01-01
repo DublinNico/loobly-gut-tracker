@@ -1,13 +1,13 @@
 // =============================================================================
-// components/WaterControls.tsx: the + Glass of water tile with its − corner button
+// components/WaterControls.tsx: the Water tile with its − button
 // -----------------------------------------------------------------------------
-//   [ (drop)            ( − ) ]   <- − : only when there's water today
-//   [ + Glass of water                 ]
-//   [ 750 ml today            ]
+//   (drop) Water   ( + )
+//   1.25           ( − )   <- − : only when there's water today
+//   litres
 //
 // - Tap the tile: one glass (250 ml), straight away (QuickLogButton).
 // - −: takes off today's newest glass, any time. A separate button sitting
-//   on the tile's corner (not inside it), so TalkBack reads it on its own.
+//   over the tile's corner (not inside it), so TalkBack reads it on its own.
 // - Long press on the tile (or TalkBack's "Remove all water today" action):
 //   asks first, then takes off every glass of today.
 // - Past 4 L, at each whole litre (4 L, 5 L…), + asks first: catches a run of
@@ -18,12 +18,15 @@
 
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { PillButton } from '@/components/PillButton';
 import { QuickLogButton } from '@/components/QuickLogButton';
+import { RoundButton } from '@/components/RoundButton';
+import { TILE_PADDING, TILE_ROUND } from '@/lib/layout';
+import { waterTile } from '@/lib/todayTiles';
 import {
   needsWaterCheck,
   REMOVE_ALL_WATER,
@@ -31,9 +34,8 @@ import {
   removeAllWaterMessage,
   waterButtonLabel,
   waterCheckMessage,
-  waterTodayText,
 } from '@/lib/water';
-import { colors, spacing, touchTarget } from '@/theme';
+import { spacing, touchTarget } from '@/theme';
 
 type WaterControlsProps = {
   /** Today's total in ml, or null before the first read. */
@@ -71,10 +73,12 @@ export function WaterControls({
 
   return (
     <View style={[styles.group, style]}>
-      <View>
+      <View style={styles.tile}>
         <QuickLogButton
-          label="+ Glass of water"
-          detail={ml === null ? undefined : waterTodayText(ml)}
+          style={styles.tile}
+          name="Water"
+          icon="water"
+          {...waterTile(ml)}
           accessibilityLabel={waterButtonLabel(ml)}
           onPress={() => (needsWaterCheck(ml, goalMl) ? setConfirmMore(true) : onAdd())}
           confirmKey={confirmKey}
@@ -82,18 +86,17 @@ export function WaterControls({
           longPressLabel={REMOVE_ALL_WATER}
         />
         {hasWater ? (
-          <Pressable
+          <RoundButton
+            icon="minus"
+            look="soft"
+            drawn={TILE_ROUND}
+            label={REMOVE_LAST_GLASS}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              onRemoveLast(); // like + Glass of water: the tap doesn't wait for the save
+              onRemoveLast(); // like +: the tap doesn't wait for the save
             }}
-            accessibilityRole="button"
-            accessibilityLabel={REMOVE_LAST_GLASS}
-            style={({ pressed }) => [styles.minus, pressed && styles.minusPressed]}>
-            <AppText weight="black" color="white" variant="title">
-              −
-            </AppText>
-          </Pressable>
+            style={styles.minus}
+          />
         ) : null}
       </View>
 
@@ -105,7 +108,7 @@ export function WaterControls({
       {loadFailed ? (
         <>
           <AppText color="brickText">Couldn&apos;t load today&apos;s water.</AppText>
-          <ChunkyButton label="Try again" variant="outline" onPress={onRetryLoad} />
+          <PillButton label="Try again" variant="second" onPress={onRetryLoad} />
         </>
       ) : null}
 
@@ -137,20 +140,11 @@ export function WaterControls({
   );
 }
 
+/** 44dp to tap around a smaller circle: this lines the circle up with the + above it. */
+const MINUS_EDGE = TILE_PADDING - (touchTarget - TILE_ROUND) / 2;
+
 const styles = StyleSheet.create({
   group: { gap: spacing.sm },
-  // A 44dp circle on the tile's top-right corner, in the tile's darker teal
-  // (white text on it passes 4.5:1, contrast test).
-  minus: {
-    position: 'absolute',
-    top: spacing.sm,
-    right: spacing.sm,
-    width: touchTarget,
-    height: touchTarget,
-    borderRadius: touchTarget / 2,
-    backgroundColor: colors.tealShadow,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  minusPressed: { opacity: 0.7 },
+  tile: { flexGrow: 1 }, // as high as the tile beside it
+  minus: { position: 'absolute', right: MINUS_EDGE, bottom: MINUS_EDGE },
 });

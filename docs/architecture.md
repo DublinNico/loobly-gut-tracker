@@ -27,7 +27,7 @@ Loobly is a **local-first** Android app. Everything works offline; nothing leave
 | Folder | Responsibility | Rule |
 |---|---|---|
 | `app/` | Screens and navigation (tabs + modals) | No SQL, minimal logic |
-| `components/` | Reusable UI (ChunkyButton, Chip, Card, Mascot) | Presentational only |
+| `components/` | Reusable UI (PillButton, Chip, Card, Mascot) | Presentational only |
 | `lib/` | Pure functions | No React, no DB — fully unit-tested |
 | `db/` | Schema and all queries | The only place that touches SQLite |
 

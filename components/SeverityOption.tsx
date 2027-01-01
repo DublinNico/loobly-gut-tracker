@@ -2,9 +2,9 @@
 // components/SeverityOption.tsx: one of the five "How bad?" buttons on Log
 // heartburn (Stage 6, FR-03)
 // -----------------------------------------------------------------------------
-// A flame and the number. Flames up to the picked one are mustard (the
+// A flame and the number. Flames up to the picked one are orange (the
 // heartburn colour); the rest are pale, so the row reads like a scale.
-// Selected = mustard tint and border. The five act as ONE radio group, and
+// Selected = mint tint and outline. The five act as ONE radio group, and
 // TalkBack reads "3, Uncomfortable, radio button, selected".
 // =============================================================================
 
@@ -12,8 +12,10 @@ import { Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
+import { choiceStyle } from '@/components/choiceStyle';
+import { useTheme } from '@/hooks/useTheme';
 import { SEVERITY_LABEL, type EpisodeSeverity } from '@/lib/reflux';
-import { colors, radii, spacing, touchTarget, typeScale } from '@/theme';
+import { radii, spacing, touchTarget } from '@/theme';
 
 type SeverityOptionProps = {
   severity: EpisodeSeverity;
@@ -25,15 +27,16 @@ type SeverityOptionProps = {
 };
 
 export function SeverityOption({ severity, selected, lit, onSelect }: SeverityOptionProps) {
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={() => onSelect(severity)}
       accessibilityRole="radio"
       accessibilityLabel={`${severity}, ${SEVERITY_LABEL[severity]}`}
       accessibilityState={{ checked: selected }}
-      style={[styles.option, selected ? styles.selected : styles.unselected]}>
-      <Flame color={lit ? colors.mustard : colors.border} />
-      <AppText weight="black" style={styles.number}>
+      style={[styles.option, choiceStyle(colors, selected)]}>
+      <Flame color={lit ? colors.heartburnIcon : colors.track} />
+      <AppText weight="black">
         {severity}
       </AppText>
     </Pressable>
@@ -56,11 +59,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    borderRadius: radii.md,
-    borderWidth: 2,
-    borderBottomWidth: 4,
+    borderRadius: radii.chip,
   },
-  unselected: { backgroundColor: colors.card, borderColor: colors.border },
-  selected: { backgroundColor: colors.mustardTint, borderColor: colors.mustard },
-  number: { ...typeScale.body },
 });

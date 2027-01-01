@@ -1,19 +1,19 @@
 // =============================================================================
 // app/log-meal.tsx: the Log meal modal (Stage 5 and 5b, FR-02 #6)
 // -----------------------------------------------------------------------------
-// Layout (Loobly Wireframes, LogMeal artboard):
-//   top     X (close, saves nothing) + "What did you eat?"
+// Layout (the same as Log stool):
+//   top     "What did you eat?" + X (close, saves nothing)              <- pinned
 //   middle  your favourites · recent meals (Stage 5b, below) ·
 //           meal type (pick one) · description (optional) ·
 //           what was in it (food and drink) · anything else about it  <- scrolls
-//   footer  SAVE MEAL                                                   <- pinned
+//   footer  Save meal                                                   <- pinned
 //
 // Route params, same as Log stool:
 //   undoneId=<id>  Opened by Undo on Saved: pre-fill with that undone meal.
 //   day=<YYYY-MM-DD>  "+ Add to this day" in History: a new log for that day,
 //                  once its time is chosen (hooks/useEntryTime.ts). Undo on
 //                  Saved also sends time=<HH:MM>.
-//   editId=<id>    Opened by Edit on Today or in History: load that live meal; SAVE MEAL
+//   editId=<id>    Opened by Edit on Today or in History: load that live meal; Save meal
 //                  updates it (same time) and goes back there.
 //
 // Leaving with unsaved choices asks "Discard this log?" first (the same rules
@@ -21,7 +21,7 @@
 //
 // Logging a past meal again (Stage 5b, FR-02 Scenario 2), new logs only:
 //   - "Your favourites" then "Recent meals" sit at the top (most-used first),
-//     up to 3 each. LOG IT logs that meal straight away and opens Saved,
+//     up to 3 each. Log it logs that meal straight away and opens Saved,
 //     where Undo catches a mistake.
 //   - Recent meals = the newest of each different meal you logged with a
 //     description; "Save as favourite" moves one into Your favourites.
@@ -33,14 +33,14 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { Chip } from '@/components/Chip';
-import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { logContent, LogFooter, LogHeader, Section } from '@/components/LogScreenParts';
+import { PillButton } from '@/components/PillButton';
 import { MealPickRow } from '@/components/MealPickRow';
 import { TimeField } from '@/components/TimeField';
 import {
@@ -77,7 +77,8 @@ import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useEntryTime } from '@/hooks/useEntryTime';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
-import { colors, fonts, radii, spacing, touchTarget, typeScale } from '@/theme';
+import { makeStyles, useTheme } from '@/hooks/useTheme';
+import { buttonHeight, edge, fonts, radii, spacing, typeScale } from '@/theme';
 
 /** The two tag headings, in screen order. */
 const TAG_SECTIONS: readonly { group: MealTagGroup; title: string }[] = [
@@ -93,6 +94,8 @@ const formOf = (m: SavedMeal): MealForm => ({
 });
 
 export default function LogMealScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const db = useSQLiteContext();
   const params = useLocalSearchParams<Record<'undoneId' | 'editId' | 'day' | 'time', string | string[] | undefined>>();
   const undoneId = oneParam(params.undoneId);
@@ -104,7 +107,7 @@ export default function LogMealScreen() {
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false); // instant double-tap guard
   const touchedRef = useRef(false); // a late pre-fill must not overwrite taps
-  // A greyed SAVE MEAL (no contents ticked) scrolls to the food and drink tags (#56).
+  // A greyed Save meal (no contents ticked) scrolls to the food and drink tags (#56).
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const contentsYRef = useRef(0);
   const typesYRef = useRef(0); // ...and with no meal type, to "Which meal was it?"
@@ -120,9 +123,9 @@ export default function LogMealScreen() {
   }
 
   /**
-   * A favourite or recent meal saved before #56 with no food/drink tag: LOG IT
+   * A favourite or recent meal saved before #56 with no food/drink tag: Log it
    * can't save it as it is, so it fills the form (type, tags, name) and
-   * scrolls to the tags; the user ticks what was in it and taps SAVE MEAL.
+   * scrolls to the tags; the user ticks what was in it and taps Save meal.
    */
   function fillFromPick(pick: { name: string; mealType: MealType; tags: readonly MealTag[] }) {
     setError(null);
@@ -242,7 +245,7 @@ export default function LogMealScreen() {
 
   /**
    * Runs one list change (Save as favourite, Remove) with the screen locked,
-   * like SAVE MEAL and LOG IT: the phone's database runs one all-or-nothing
+   * like Save meal and Log it: the phone's database runs one all-or-nothing
    * save at a time, so a second tap must wait (stage review, PR 5b).
    */
   async function whileLocked(task: () => Promise<void>) {
@@ -259,11 +262,11 @@ export default function LogMealScreen() {
   }
 
   /**
-   * LOG IT: log a favourite or a recent meal (now, or at the chosen time), then open Saved (whose
+   * Log it: log a favourite or a recent meal (now, or at the chosen time), then open Saved (whose
    * Undo catches mistakes). `log` returns null if it was removed meanwhile.
    */
   async function logPick(log: () => Promise<string | null>, goneMessage: string) {
-    if (savingRef.current) return; // double tap, or a SAVE MEAL already running
+    if (savingRef.current) return; // double tap, or a Save meal already running
     if (when.missing) {
       when.ask();
       scrollToY(0);
@@ -384,7 +387,7 @@ export default function LogMealScreen() {
   // In edit mode the form only appears once the meal is loaded, so nothing
   // typed during loading can be overwritten by the loaded meal.
   const showForm = editId === null || edit.status === 'ready';
-  // SAVE MEAL needs a meal type AND a food/drink tag or "None of these" (#56);
+  // Save meal needs a meal type AND a food/drink tag or "None of these" (#56);
   // a description or "Large meal" alone isn't enough.
   const saveBlock = mealSaveBlock(form);
   const canSave = saveBlock === null && !when.missing && !saving && !editBlocked;
@@ -397,23 +400,9 @@ export default function LogMealScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {/* iOS: lift the content above the keyboard. Android resizes the window itself. */}
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.header}>
-          <Pressable
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Close without saving"
-            hitSlop={spacing.sm}
-            style={styles.close}>
-            <Svg width={24} height={24} viewBox="0 0 24 24">
-              <Path d="M6 6l12 12M18 6L6 18" stroke={colors.muted} strokeWidth={3} strokeLinecap="round" />
-            </Svg>
-          </Pressable>
-        </View>
+        <LogHeader title={editId ? 'Change this meal' : 'What did you eat?'} onClose={() => router.back()} />
 
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <AppText weight="black" style={styles.title} accessibilityRole="header">
-            {editId ? 'Change this meal' : 'What did you eat?'}
-          </AppText>
+        <ScrollView ref={scrollRef} contentContainerStyle={logContent} keyboardShouldPersistTaps="handled">
           {editId && edit.status === 'loading' ? <AppText color="muted">Loading this meal…</AppText> : null}
           {editId && edit.status === 'missing' ? (
             <AppText color="brickText">This meal was deleted, so it can&apos;t be changed.</AppText>
@@ -421,13 +410,13 @@ export default function LogMealScreen() {
           {editId && edit.status === 'failed' ? (
             <View style={styles.group}>
               <AppText color="brickText">Couldn&apos;t load this meal.</AppText>
-              <ChunkyButton label="Try again" variant="outline" onPress={retryEdit} />
+              <PillButton label="Try again" variant="second" onPress={retryEdit} />
             </View>
           ) : null}
           {prefillFailed ? (
             <View style={styles.group}>
               <AppText color="brickText">Couldn&apos;t bring back your last choices.</AppText>
-              <ChunkyButton label="Try again" variant="outline" onPress={retryPrefill} />
+              <PillButton label="Try again" variant="second" onPress={retryPrefill} />
             </View>
           ) : null}
 
@@ -435,10 +424,7 @@ export default function LogMealScreen() {
 
           {/* Past meals first: the quickest way to log (new logs only). */}
           {!editId && favList.length > 0 ? (
-            <View style={styles.group}>
-              <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
-                Your favourites
-              </AppText>
+            <Section title="Your favourites">
               {favList.map((f) => (
                 <MealPickRow
                   key={f.id}
@@ -457,13 +443,10 @@ export default function LogMealScreen() {
                   }}
                 />
               ))}
-            </View>
+            </Section>
           ) : null}
           {!editId && recentList.length > 0 ? (
-            <View style={styles.group}>
-              <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
-                Recent meals
-              </AppText>
+            <Section title="Recent meals">
               {recentList.map((m) => (
                 <MealPickRow
                   key={m.id}
@@ -481,16 +464,16 @@ export default function LogMealScreen() {
                   }}
                 />
               ))}
-            </View>
+            </Section>
           ) : null}
           {!editId && favs.status === 'failed' ? (
             <View style={styles.group}>
               <AppText color="brickText">Couldn&apos;t load your past meals.</AppText>
-              <ChunkyButton label="Try again" variant="outline" onPress={() => reloadFavourites({ showLoading: true })} />
+              <PillButton label="Try again" variant="second" onPress={() => reloadFavourites({ showLoading: true })} />
             </View>
           ) : null}
           {hasPicks && showForm ? (
-            <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
+            <AppText weight="extraBold" variant="heading" accessibilityRole="header">
               Log a new meal
             </AppText>
           ) : null}
@@ -498,23 +481,19 @@ export default function LogMealScreen() {
           {showForm ? (
             <>
               {/* Group 1: meal type, pick one. Labelled, so it's clearly a step. */}
-              <View style={styles.group} onLayout={(e) => (typesYRef.current = e.nativeEvent.layout.y)}>
-                <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
-                  Which meal was it?
-                </AppText>
+              <Section title="Which meal was it?" onLayout={(e) => (typesYRef.current = e.nativeEvent.layout.y)}>
                 <View accessibilityRole="radiogroup" style={styles.chips}>
                   {MEAL_TYPES.map((t) => (
                     <Chip
                       key={t.key}
                       label={t.label}
                       role="radio"
-                      tone="terracotta"
                       selected={form.mealType === t.key}
                       onToggle={() => changeForm((f) => ({ ...f, mealType: t.key }))}
                     />
                   ))}
                 </View>
-              </View>
+              </Section>
 
               {/* Group 2: an optional short description. */}
               <TextInput
@@ -533,7 +512,6 @@ export default function LogMealScreen() {
                   <View style={styles.chips}>
                     <Chip
                       label="Save as a favourite too"
-                      tone="terracotta"
                       selected={saveAsFavourite}
                       onToggle={setSaveAsFavourite}
                     />
@@ -546,40 +524,31 @@ export default function LogMealScreen() {
               {/* Groups 3 and 4: tags, tick any. Food and drink first, then facts
                   about the meal itself (they're reflux triggers, not ingredients). */}
               {TAG_SECTIONS.map((section) => (
-                <View
+                <Section
                   key={section.group}
-                  style={styles.group}
-                  // Where the food and drink tags start: a greyed SAVE MEAL scrolls here (#56).
+                  title={section.title}
+                  // Where the food and drink tags start: a greyed Save meal scrolls here (#56).
                   onLayout={section.group === 'contents' ? (e) => (contentsYRef.current = e.nativeEvent.layout.y) : undefined}>
-                  <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
-                    {section.title}
-                  </AppText>
                   <View style={styles.chips}>
                     {tagsInGroup(section.group).map((t) => (
                       <Chip
                         key={t.key}
                         label={t.label}
-                        tone="terracotta"
                         selected={form.tags.has(t.key)}
                         onToggle={(on) => changeForm((f) => toggleTag(f, t.key, on))}
                       />
                     ))}
                   </View>
-                </View>
+                </Section>
               ))}
             </>
           ) : null}
         </ScrollView>
 
         {/* Pinned footer: outside the ScrollView, so always on screen. */}
-        <View style={styles.footer}>
-          {error ? (
-            <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.center}>
-              {error}
-            </AppText>
-          ) : null}
-          <ChunkyButton
-            label="SAVE MEAL"
+        <LogFooter error={error}>
+          <PillButton
+            label="Save meal"
             size="lg"
             onPress={save}
             disabled={!canSave}
@@ -604,7 +573,7 @@ export default function LogMealScreen() {
                     : 'Save meal'
             }
           />
-        </View>
+        </LogFooter>
       </KeyboardAvoidingView>
 
       <ConfirmDialog
@@ -629,35 +598,20 @@ export default function LogMealScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((colors) => ({
+  safe: { flex: 1, backgroundColor: colors.page },
   flex: { flex: 1 },
-  header: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
-  close: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
-  title: { ...typeScale.title },
-  subtitle: { ...typeScale.body },
   group: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   input: {
-    minHeight: touchTarget + spacing.xs,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderRadius: radii.md,
+    minHeight: buttonHeight,
+    borderWidth: edge.card,
+    borderColor: colors.cardEdge,
+    borderRadius: radii.row,
     backgroundColor: colors.card,
     paddingHorizontal: spacing.md,
     fontFamily: fonts.bold,
     ...typeScale.body,
-    color: colors.ink,
+    color: colors.text,
   },
-  footer: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-    borderTopWidth: 2,
-    borderTopColor: colors.track,
-    backgroundColor: colors.bg,
-  },
-  center: { textAlign: 'center' },
-});
+}));

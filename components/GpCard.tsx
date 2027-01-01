@@ -6,10 +6,11 @@
 // It can't be dismissed: it's information, and it's only on the Saved screen.
 // =============================================================================
 
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { colors, radii, spacing, typeScale } from '@/theme';
+import { makeStyles } from '@/hooks/useTheme';
+import { edge, radii, spacing } from '@/theme';
 
 type GpCardProps = {
   /** The heading. */
@@ -23,10 +24,11 @@ export const GP_CARD_BLOOD_MESSAGE =
   "Blood or a black colour can have simple causes, but it's worth mentioning to your GP, especially if it happens again.";
 
 export function GpCard({ title = GP_CARD_TITLE, message = GP_CARD_BLOOD_MESSAGE }: GpCardProps) {
+  const styles = useStyles();
   return (
     // accessible: TalkBack reads the card as one item, heading then message.
     <View style={styles.card} accessible accessibilityLabel={`${title}. ${message}`} testID="gp-card">
-      <AppText weight="black" color="brickText" style={styles.title}>
+      <AppText weight="extraBold" variant="heading" color="brickText">
         {title}
       </AppText>
       <AppText color="brickText">{message}</AppText>
@@ -34,15 +36,14 @@ export function GpCard({ title = GP_CARD_TITLE, message = GP_CARD_BLOOD_MESSAGE 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: {
     width: '100%',
     gap: spacing.xs,
     padding: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: 2,
+    borderRadius: radii.row,
+    borderWidth: edge.selected,
     borderColor: colors.brick,
     backgroundColor: colors.brickTint,
   },
-  title: { ...typeScale.body },
-});
+}));

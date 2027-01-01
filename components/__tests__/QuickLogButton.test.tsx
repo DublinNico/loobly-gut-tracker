@@ -31,16 +31,16 @@ afterEach(() => {
 
 async function renderButton(confirmKey = 0, onPress = jest.fn()) {
   const view = await render(
-    <QuickLogButton label="+ Glass of water" detail="250 ml today" accessibilityLabel="Add a glass of water, 250 ml today" onPress={onPress} confirmKey={confirmKey} />,
+    <QuickLogButton name="Water" icon="water" value="250" unit="ml" accessibilityLabel="Add a glass of water, 250 ml today" onPress={onPress} confirmKey={confirmKey} />,
   );
   return { view, onPress };
 }
 
 describe('QuickLogButton', () => {
-  it('TC-FR05-07 shows the label and detail, and TalkBack reads the action and total', async () => {
+  it('TC-FR05-07 shows the name and the amount, and TalkBack reads the action and total', async () => {
     await renderButton();
-    expect(screen.getByText('+ Glass of water')).toBeTruthy();
-    expect(screen.getByText('250 ml today')).toBeTruthy();
+    expect(screen.getByText('Water')).toBeTruthy();
+    expect(screen.getByText('250')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add a glass of water, 250 ml today' })).toBeTruthy();
   });
 
@@ -59,7 +59,7 @@ describe('QuickLogButton', () => {
 
   it('TC-FR05-07 a counted tap shows the tick and pulses once; the drop comes back', async () => {
     const { view, onPress } = await renderButton(0);
-    await view.rerender(<QuickLogButton label="+ Glass of water" accessibilityLabel="Add" onPress={onPress} confirmKey={1} />);
+    await view.rerender(<QuickLogButton name="Water" icon="water" value="250" unit="ml" accessibilityLabel="Add" onPress={onPress} confirmKey={1} />);
     expect(screen.getByTestId('quick-log-tick')).toBeTruthy();
     expect(Animated.sequence).toHaveBeenCalledTimes(1);
     await act(() => jest.advanceTimersByTime(TICK_MS));
@@ -71,7 +71,7 @@ describe('QuickLogButton', () => {
     const { view, onPress } = await renderButton(0);
     await act(async () => {}); // let the Reduce Motion read finish
     (Animated.sequence as unknown as jest.Mock).mockClear();
-    await view.rerender(<QuickLogButton label="+ Glass of water" accessibilityLabel="Add" onPress={onPress} confirmKey={1} />);
+    await view.rerender(<QuickLogButton name="Water" icon="water" value="250" unit="ml" accessibilityLabel="Add" onPress={onPress} confirmKey={1} />);
     expect(screen.getByTestId('quick-log-tick')).toBeTruthy();
     expect(Animated.sequence).not.toHaveBeenCalled();
   });
@@ -79,7 +79,7 @@ describe('QuickLogButton', () => {
   it('TC-FR05-07 a long press runs onLongPress with a haptic, and TalkBack gets it as a named action', async () => {
     const onLongPress = jest.fn();
     await render(
-      <QuickLogButton label="+ Glass of water" accessibilityLabel="Add" onPress={jest.fn()} confirmKey={0} onLongPress={onLongPress} longPressLabel="Remove all water today" />,
+      <QuickLogButton name="Water" icon="water" value="250" unit="ml" accessibilityLabel="Add" onPress={jest.fn()} confirmKey={0} onLongPress={onLongPress} longPressLabel="Remove all water today" />,
     );
     const tile = screen.getByRole('button', { name: 'Add' });
     expect(tile.props.accessibilityActions).toEqual([{ name: 'longpress', label: 'Remove all water today' }]);
