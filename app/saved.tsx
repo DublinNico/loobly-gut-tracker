@@ -1,12 +1,12 @@
 // =============================================================================
 // app/saved.tsx: the Saved screen, shown after every new log or check-in
 // -----------------------------------------------------------------------------
-// Layout (Loobly Wireframes, Saved artboard, Stage 3 version):
-//   Gus (cheering, or calm after a red flag) · heading · Gus's message
+// Layout (docs/REDESIGN.md, Saved):
+//   Gus on a blue circle (cheering, or calm after a red flag) · heading · Gus's message
 //   GP card (blood or black stool, FR-17; trouble swallowing or vomiting
 //   with heartburn, FR-03 Scenario 3)
-//   pinned: CONTINUE (olive) + "Logged by mistake? Undo"
-//   STREAK and XP EARNED tiles (Stage 8, FR-13), never beside a GP card
+//   streak and XP cards (Stage 8, FR-13), never beside a GP card
+//   pinned: Continue + "Logged by mistake? Undo"
 // Not yet: badge progress (with badges, FR-21), so no made-up numbers now.
 //
 // Route params:
@@ -26,15 +26,15 @@ import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-r
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
-import { ChunkyButton } from '@/components/ChunkyButton';
 import { Confetti } from '@/components/Confetti';
 import { GpCard } from '@/components/GpCard';
+import { LogFooter } from '@/components/LogScreenParts';
 import { Mascot } from '@/components/Mascot';
+import { PillButton } from '@/components/PillButton';
 import { RewardTiles } from '@/components/RewardTiles';
 import {
   getLiveCheckIn,
@@ -55,7 +55,14 @@ import { hasRefluxRedFlag, REFLUX_GP_MESSAGE, REFLUX_GP_TITLE, refluxSavedCopy }
 import { hasRedFlag, savedCopy } from '@/lib/stool';
 import { dayRange } from '@/lib/today';
 import { XP_PER_LOG } from '@/lib/xp';
-import { colors, spacing, touchTarget, typeScale } from '@/theme';
+import { makeStyles } from '@/hooks/useTheme';
+import { radii, screenEdge, spacing, touchTarget } from '@/theme';
+
+/** Gus's circle: a share of the screen's width, up to this size. */
+const CIRCLE_SHARE = 0.62;
+const CIRCLE_MAX = 260;
+/** The confetti's own reach is 110 to each side; this takes it past the circle's edge. */
+const CONFETTI_REACH = 185;
 
 export default function SavedScreen() {
   const params = useLocalSearchParams<Record<'id' | 'redFlag' | 'kind' | 'day' | 'time', string | string[] | undefined>>();
@@ -119,6 +126,8 @@ type SavedContentProps = {
 
 /** The Saved screen itself, only rendered with a real id. */
 function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps) {
+  const styles = useStyles();
+  const circle = Math.min(CIRCLE_MAX, useWindowDimensions().width * CIRCLE_SHARE);
   const db = useSQLiteContext();
 
   // The streak, with this entry already in it (it was saved before Saved opened).
@@ -129,15 +138,15 @@ function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps
 
   // The entry, read back from the database (the database is the truth).
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
-  // Guards Undo against double-taps, like SAVE on Log stool. The ref blocks a
-  // second tap in the same frame; the state disables CONTINUE on screen.
+  // Guards Undo against double-taps, like Save on Log stool. The ref blocks a
+  // second tap in the same frame; the state disables Continue on screen.
   const undoingRef = useRef(false);
   const [undoing, setUndoing] = useState(false);
   // True once Undo has finished and is handing over to the Log stool form.
   const [handedOff, setHandedOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // While Undo is saving, Android Back is ignored too (CONTINUE is already
+  // While Undo is saving, Android Back is ignored too (Continue is already
   // disabled). Leaving mid-way would hide a failure's error and retry on a
   // closed screen, or let the late hand-over jump from somewhere else.
   const disablePrevention = usePreventRemove(undoing && !handedOff, () => {
@@ -170,10 +179,10 @@ function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps
     };
   }, [db, id, kind]);
 
-  /** CONTINUE: close the modal and go back to the tabs. The entry stays. */
+  /** Continue: close the modal and go back to the tabs. The entry stays. */
   function done() {
     // Undo has already started hiding the entry: leaving now would tell the
-    // user it's kept when it isn't. CONTINUE and Undo can't both happen.
+    // user it's kept when it isn't. Continue and Undo can't both happen.
     if (undoingRef.current) return;
     router.back();
   }
@@ -240,29 +249,29 @@ function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView testID="saved-content" contentContainerStyle={styles.content}>
         {/* Calm Gus after a red flag (or while we don't know yet): cheering
             next to a GP card would feel wrong. */}
         {/* Cheering: Gus jumps once (crouch, jump, squash, arms swing, sprout
             settles) with a confetti burst from behind him. Short, and nothing
-            waits for it: CONTINUE and Undo work straight away. Still with
+            waits for it: Continue and Undo work straight away. Still with
             Reduce Motion (Mascot and Confetti check it). */}
-        <View style={styles.gus}>
-          {cheer ? <Confetti playKey={1} /> : null}
+        <View style={[styles.circle, { width: circle, height: circle }]}>
+          {cheer ? <Confetti playKey={1} spread={circle / CONFETTI_REACH} /> : null}
           <Mascot
             mood={cheer ? 'cheering' : 'happy'}
-            size={160}
+            size={circle * 0.72}
             animation={cheer ? 'cheer' : 'none'}
             playKey={cheer ? 1 : 0}
             accessibilityLabel={cheer ? 'Gus the bean, cheering' : 'Gus the bean'}
           />
         </View>
         <View style={styles.words}>
-          <AppText weight="black" color="oliveShadow" style={styles.heading} accessibilityRole="header">
+          <AppText weight="black" variant="headline" style={styles.center} accessibilityRole="header">
             {copy.heading}
           </AppText>
           {copy.message ? (
-            <AppText weight="extraBold" color="muted" style={styles.message}>
+            <AppText color="muted" style={styles.center}>
               {copy.message}
             </AppText>
           ) : null}
@@ -271,40 +280,44 @@ function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps
         {redFlag ? kind === 'reflux' ? <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} /> : <GpCard /> : null}
       </ScrollView>
 
-      {/* Pinned footer: one solid primary (CONTINUE), Undo as a quiet link. */}
-      <View style={styles.footer}>
-        {error ? (
-          <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.center}>
-            {error}
-          </AppText>
-        ) : null}
-        <ChunkyButton label="CONTINUE" size="lg" onPress={done} disabled={undoing} />
-        <Pressable
-          onPress={undo}
-          accessibilityRole="button"
-          accessibilityLabel="Logged by mistake? Undo"
-          style={styles.undo}>
-          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-            <Path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" stroke={colors.muted} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-          <AppText weight="extraBold" color="muted" style={styles.undoText}>
-            Logged by mistake? Undo
-          </AppText>
-        </Pressable>
-      </View>
+      {/* Pinned: one main button, with Undo as a quiet link under it. */}
+      <LogFooter
+        error={error}
+        below={
+          <Pressable
+            onPress={undo}
+            accessibilityRole="button"
+            accessibilityLabel="Logged by mistake? Undo"
+            style={styles.undo}>
+            <AppText weight="extraBold" color="muted" style={styles.center}>
+              Logged by mistake?{' '}
+              <AppText weight="extraBold" color="muted" style={styles.link}>
+                Undo
+              </AppText>
+            </AppText>
+          </Pressable>
+        }>
+        <PillButton label="Continue" size="lg" onPress={done} disabled={undoing} />
+      </LogFooter>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.xl, gap: spacing.lg },
-  gus: { alignItems: 'center', justifyContent: 'center' },
+const useStyles = makeStyles((colors) => ({
+  safe: { flex: 1, backgroundColor: colors.page },
+  content: {
+    flexGrow: 1,
+    alignItems: 'center',
+    // From the top, not centred: the message and the cards arrive a moment after
+    // the screen opens, and centred content would jump up to make room for them.
+    paddingHorizontal: screenEdge,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.lg,
+    gap: spacing.lg,
+  },
+  circle: { alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, backgroundColor: colors.blue },
   words: { alignItems: 'center', gap: spacing.xs },
-  heading: { ...typeScale.display, textAlign: 'center' },
-  message: { ...typeScale.body, textAlign: 'center' },
-  footer: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.xs },
-  undo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: touchTarget },
-  undoText: { ...typeScale.body },
+  undo: { alignItems: 'center', justifyContent: 'center', minHeight: touchTarget },
+  link: { textDecorationLine: 'underline' },
   center: { textAlign: 'center' },
-});
+}));

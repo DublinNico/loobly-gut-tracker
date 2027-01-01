@@ -14,10 +14,9 @@ import SavedScreen from '@/app/saved';
 import { insertMeal, insertReflux, insertStool, insertWater, saveCheckIn } from '@/db/db';
 import { SQL } from '@/db/queries';
 import { useProgress } from '@/hooks/useProgress';
-import { fitStatsBar } from '@/lib/statsBar';
+import { pillFontLimit } from '@/lib/statsBar';
 import { NO_SYMPTOMS } from '@/lib/stool';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
-import { colors } from '@/theme';
 
 const mockState: { db: TestDb | null; params: Record<string, string> } = { db: null, params: {} };
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockState.db!.asExpo }));
@@ -96,7 +95,7 @@ describe('Today', () => {
   it('TC-FR13-05 Scenario 1: a log on each of the last 5 days shows 5, and 50 XP', async () => {
     for (let n = 0; n < 5; n++) await addStool(n);
     await openToday();
-    expect(within(await screen.findByLabelText('Streak, 5 days')).getByText('5')).toBeTruthy();
+    expect(within(await screen.findByLabelText('Streak, 5 days')).getByText('5 days')).toBeTruthy();
     expect(within(screen.getByLabelText('XP, 50')).getByText('50 XP')).toBeTruthy();
   });
 
@@ -123,11 +122,11 @@ describe('Today', () => {
     expect(await screen.findByLabelText('XP, 10')).toBeTruthy();
     expect(screen.getByLabelText('Streak, 1 day')).toBeTruthy();
     await add();
-    await screen.findByLabelText('Water today, 500 ml');
+    await screen.findByLabelText(/, 500 ml today$/);
     expect(screen.getByLabelText('XP, 10')).toBeTruthy();
     const removeLast = () => fireEvent.press(screen.getByRole('button', { name: 'Remove the last glass of water' }));
     await removeLast();
-    await screen.findByLabelText('Water today, 250 ml');
+    await screen.findByLabelText(/, 250 ml today$/);
     expect(screen.getByLabelText('XP, 10')).toBeTruthy();
     await removeLast();
     expect(await screen.findByLabelText('XP, 0')).toBeTruthy();
@@ -158,41 +157,37 @@ describe('Today', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByLabelText('XP, 10')).toBeTruthy();
     expect(screen.getByLabelText('Streak, 1 day')).toBeTruthy();
-    expect(screen.getByLabelText('Water today, 0 ml')).toBeTruthy();
+    expect(screen.getByLabelText(/, 0 ml today$/)).toBeTruthy();
   });
 
-  it('TC-FR13-09 the stats bar never wraps, and its three numbers share one size', async () => {
+  it('TC-FR13-09 the streak and XP each stay on one line, at the same size', async () => {
     await addStool(0);
     await openToday();
-    const bar = screen.getByTestId('stats-bar');
-    expect(StyleSheet.flatten(bar.props.style).flexWrap).toBeUndefined();
-    const numbers = ['1', '10 XP', '0 ml'].map((t) => within(bar).getByText(t));
-    for (const n of numbers) expect(n.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
-    expect(new Set(numbers.map((n) => StyleSheet.flatten(n.props.style).fontSize)).size).toBe(1);
-    expect(new Set(numbers.map((n) => n.props.maxFontSizeMultiplier)).size).toBe(1);
+    const pills = ['1 day', '10 XP'].map((t) => within(screen.getByTestId('stats-bar')).getByText(t));
+    for (const p of pills) expect(p.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(new Set(pills.map((p) => p.props.maxFontSizeMultiplier)).size).toBe(1);
   });
 
-  it("TC-FR13-10 the numbers are fitted to the room Today's real layout leaves on a 320 dp phone", async () => {
+  it("TC-FR13-10 the pills are fitted to the room Today's real layout leaves on a 320 dp phone", async () => {
     const window = Dimensions.get('window');
     Dimensions.set({ window: { ...window, width: 320, fontScale: 2 } });
     try {
       await addStool(0);
       await openToday();
-      const bar = screen.getByTestId('stats-bar');
-      // The side padding of everything the bar sits in, as the screen draws it.
+      const row = screen.getByTestId('stats-bar');
+      const styleOf = (el: typeof row) => StyleSheet.flatten([el.props.style, el.props.contentContainerStyle]);
+      // The side padding of everything the pills sit in, as the screen draws it.
       let edges = 0;
-      for (let box = bar.parent; box; box = box.parent) {
-        const style = StyleSheet.flatten([box.props.style, box.props.contentContainerStyle]);
-        edges += Number(style?.paddingHorizontal ?? 0);
-      }
+      for (let box = row.parent; box; box = box.parent) edges += Number(styleOf(box)?.paddingHorizontal ?? 0);
       expect(edges).toBeGreaterThan(0);
-      // Three 24 icons each with a gap, and two gaps between the items, as drawn.
-      const itemGap = Number(StyleSheet.flatten(bar.props.style).columnGap);
-      const iconGap = Number(StyleSheet.flatten(screen.getByLabelText('XP, 10').props.style).gap);
-      const room = 320 - 2 * edges - 3 * (24 + iconGap) - 2 * itemGap;
-      const { maxFontSizeMultiplier } = fitStatsBar(['1', '10 XP', '0 ml'], room, 2);
-      expect(maxFontSizeMultiplier).toBeGreaterThan(1);
-      expect(within(bar).getByText('10 XP').props.maxFontSizeMultiplier).toBeCloseTo(maxFontSizeMultiplier);
+      const pill = styleOf(screen.getByLabelText('XP, 10'));
+      const darkSwitch = styleOf(screen.getByRole('switch', { name: 'Dark mode' }));
+      const gap = Number(styleOf(row).gap);
+      const flame = 16 + Number(pill.gap);
+      const room = 320 - 2 * edges - 4 * (Number(pill.paddingHorizontal) + Number(pill.borderWidth)) - flame - 2 * gap - Number(darkSwitch.width);
+      const limit = pillFontLimit(['1 day', '10 XP'], room);
+      expect(limit).toBeGreaterThan(1);
+      expect(within(row).getByText('10 XP').props.maxFontSizeMultiplier).toBeCloseTo(limit);
     } finally {
       // Today is still on screen, so its redraw must happen inside act.
       await act(async () => Dimensions.set({ window }));
@@ -204,18 +199,20 @@ describe('Saved', () => {
   it('TC-FR13-06 Scenario 3: a stool shows its streak and +10 XP', async () => {
     await addStool(1);
     await openSaved(await addStool(0));
-    expect(within(await screen.findByLabelText('Streak, 2 days')).getByText('2 days')).toBeTruthy();
+    expect(within(await screen.findByLabelText('Streak, 2 days')).getByText('2')).toBeTruthy();
     expect(within(screen.getByLabelText('XP earned, 10')).getByText('+10')).toBeTruthy();
   });
 
-  it('TC-FR13-11 each tile is one solid colour, with no border for white to show through', async () => {
+  it('TC-FR13-11 the cards show a big number with its unit under it', async () => {
     await openSaved(await addStool(0));
-    await screen.findByTestId('reward-tiles');
-    for (const [id, color] of [['streak-tile', colors.terracotta], ['xp-tile', colors.berry]]) {
-      const tile = StyleSheet.flatten(screen.getByTestId(id).props.style);
-      expect(tile.backgroundColor).toBe(color);
-      expect(tile.borderWidth).toBeUndefined();
-    }
+    const tiles = within(await screen.findByTestId('reward-tiles'));
+    for (const text of ['1', 'day streak', '+10', 'XP earned']) expect(tiles.getByText(text)).toBeTruthy();
+  });
+
+  it('TC-FR14-05 Saved is laid out from the top, so Gus stays still when the cards arrive', async () => {
+    await openSaved(await addStool(0));
+    const content = StyleSheet.flatten(screen.getByTestId('saved-content').props.contentContainerStyle);
+    expect(content.justifyContent ?? 'flex-start').toBe('flex-start');
   });
 
   it('TC-FR13-06 a meal, a heartburn episode and a check-in show them too', async () => {

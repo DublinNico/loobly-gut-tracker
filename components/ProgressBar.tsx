@@ -1,29 +1,32 @@
 // =============================================================================
 // components/ProgressBar.tsx — a coloured bar showing progress towards a goal
 // -----------------------------------------------------------------------------
-// Example: "Drink 2 L water" at 1.2 litres -> a teal bar 60% full.
+// Example: "Drink 2 L water" at 1.2 litres -> a blue bar 60% full.
 //
 // The maths (how full?) lives in lib/progress.ts so it can be unit tested
 // without rendering anything. This file only draws the result.
 // =============================================================================
 
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
+import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { progressFraction } from '@/lib/progress';
-import { colors, radii, type ColorName } from '@/theme';
+import { radii, type ColorName } from '@/theme';
 
 type ProgressBarProps = {
   /** How much is done, e.g. 1.2 (litres) or 2 (meals). null = not known (an empty bar, and no number for TalkBack). */
   value: number | null;
   /** The goal, e.g. 2 (litres) or 3 (meals). */
   max: number;
-  /** Fill colour, e.g. 'teal' for water. The empty part is always `track`. */
+  /** Fill colour, e.g. 'blue' for water. The empty part is always `track`. */
   color: ColorName;
   /** What screen readers announce, e.g. "Water, 1.2 of 2 litres". */
   accessibilityLabel: string;
 };
 
 export function ProgressBar({ value, max, color, accessibilityLabel }: ProgressBarProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   // 0…1, safe for bad data (see lib/progress.ts).
   const fraction = value === null ? 0 : progressFraction(value, max);
 
@@ -45,15 +48,15 @@ export function ProgressBar({ value, max, color, accessibilityLabel }: ProgressB
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   track: {
     height: 14,
-    borderRadius: radii.progress, // half the height = fully rounded ends
+    borderRadius: radii.pill, // half the height = fully rounded ends
     backgroundColor: colors.track,
     overflow: 'hidden', // keeps the fill's corners inside the rounded track
   },
   fill: {
     height: '100%',
-    borderRadius: radii.progress,
+    borderRadius: radii.pill,
   },
-});
+}));

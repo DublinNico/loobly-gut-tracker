@@ -12,8 +12,8 @@
 //   waving   -> onboarding welcome
 //   cheering -> Saved screen
 //   thinking -> empty states ("nothing logged yet")
-//   onOlive  -> launch/intro screens: lighter body + white outline so he
-//               stands out on the olive background (CLAUDE.md "Launch")
+//   onIntro  -> launch/intro screens: lighter body + white outline so he
+//               stands out on the blue background (CLAUDE.md "Launch")
 //
 // Usage: <Mascot mood="waving" size={160} />
 //        <Mascot mood="happy" animation="idle" playKey={n} />   (Today)
@@ -44,9 +44,9 @@ import Animated, {
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 
 import { useReduceMotion } from '@/hooks/useReduceMotion';
-import { colors } from '@/theme';
+import { fixedColors as colors } from '@/theme'; // he looks the same in light and dark
 
-export type MascotMood = 'happy' | 'waving' | 'cheering' | 'thinking' | 'onOlive';
+export type MascotMood = 'happy' | 'waving' | 'cheering' | 'thinking' | 'onIntro';
 
 type MascotProps = {
   /** Which Gus to show. Defaults to 'happy'. */
@@ -84,7 +84,7 @@ const BODY =
 // The sprout: a short stem and one leaf.
 const STEM = 'M54 7q-2-7 3-12';
 const LEAF = 'M57 -5q10-7 18 1q-10 6-18-1z';
-// Arms raised in a wave (waving, onOlive) or high up (cheering).
+// Arms raised in a wave (waving, onIntro) or high up (cheering).
 const ARMS_WAVE = ['M18 60q-14-4-16-20', 'M89 56q12-6 12-22'];
 const ARMS_CHEER = ['M18 58q-16-12-14-34', 'M89 54q14-12 10-34'];
 
@@ -130,9 +130,9 @@ export const CHEER_LAND_MS = 400;
 export const CHEER_MS = 700;
 
 export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animation = 'none', playKey = 0 }: MascotProps) {
-  const onOlive = mood === 'onOlive';
+  const onIntro = mood === 'onIntro';
   // Waving moods draw their right arm in its own layer (it waves in the intro).
-  const waves = mood === 'waving' || onOlive;
+  const waves = mood === 'waving' || onIntro;
   const reduceMotion = useReduceMotion();
   // SVG units -> dp at this size (the drop and bob are in SVG units).
   const unit = size / VB.w;
@@ -320,7 +320,7 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
           moving Gus so it stays put while he drops and bobs. */}
       <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_SHADOW }, shadowStyle]}>
         <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
-          <Ellipse cx={52} cy={98} rx={28} ry={3.5} fill={colors.ink} fillOpacity={onOlive ? 0.2 : 0.1} />
+          <Ellipse cx={52} cy={98} rx={28} ry={3.5} fill={colors.gusInk} fillOpacity={onIntro ? 0.2 : 0.1} />
         </Svg>
       </Animated.View>
       {/* The whole of Gus: drops in, squashes, then bobs (pivot: bottom centre). */}
@@ -328,23 +328,23 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
         <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_SPROUT }, sproutStyle]}>
           <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
             {/* ---- Sprout ---- */}
-            {onOlive && <Path d={STEM} stroke={colors.white} strokeWidth={5} {...round} />}
+            {onIntro && <Path d={STEM} stroke={colors.white} strokeWidth={5} {...round} />}
             <Path
               d={LEAF}
               fill={colors.gusRim}
-              stroke={onOlive ? colors.white : undefined}
-              strokeWidth={onOlive ? 1.5 : 0}
+              stroke={onIntro ? colors.white : undefined}
+              strokeWidth={onIntro ? 1.5 : 0}
               strokeLinejoin="round"
             />
-            <Path d={STEM} stroke={colors.oliveShadow} strokeWidth={3} {...round} />
+            <Path d={STEM} stroke={colors.gusStem} strokeWidth={3} {...round} />
           </Svg>
         </Animated.View>
         {/* The right arm (waving moods): its own layer, so it can wave around the shoulder. */}
         {waves ? (
           <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN_ARM_R }, armStyle]}>
             <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
-              {onOlive ? <Path d={ARMS_WAVE[1]} stroke={colors.white} strokeWidth={9} {...round} /> : null}
-              <Path d={ARMS_WAVE[1]} stroke={onOlive ? colors.gusOnOlive : colors.gusRim} strokeWidth={7} {...round} />
+              {onIntro ? <Path d={ARMS_WAVE[1]} stroke={colors.white} strokeWidth={9} {...round} /> : null}
+              <Path d={ARMS_WAVE[1]} stroke={onIntro ? colors.gusOnIntro : colors.gusRim} strokeWidth={7} {...round} />
             </Svg>
           </Animated.View>
         ) : null}
@@ -365,16 +365,16 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
           <Svg width={size} height={size * ASPECT} viewBox={VIEW_BOX}>
             {/* ---- Arms (drawn first so the body sits on top of them) ---- */}
             {mood === 'waving' && <Path d={ARMS_WAVE[0]} stroke={colors.gusRim} strokeWidth={7} {...round} />}
-            {/* On olive: a wide white line under a narrower green one = a green arm with a white outline. */}
-            {onOlive && <Path d={ARMS_WAVE[0]} stroke={colors.white} strokeWidth={9} {...round} />}
-            {onOlive && <Path d={ARMS_WAVE[0]} stroke={colors.gusOnOlive} strokeWidth={7} {...round} />}
+            {/* On the intro: a wide white line under a narrower green one = a green arm with a white outline. */}
+            {onIntro && <Path d={ARMS_WAVE[0]} stroke={colors.white} strokeWidth={9} {...round} />}
+            {onIntro && <Path d={ARMS_WAVE[0]} stroke={colors.gusOnIntro} strokeWidth={7} {...round} />}
 
             {/* ---- Body and shine ---- */}
             <Path
               d={BODY}
-              fill={onOlive ? colors.gusOnOlive : colors.oliveLight}
-              stroke={onOlive ? colors.white : undefined}
-              strokeWidth={onOlive ? 2.5 : 0}
+              fill={onIntro ? colors.gusOnIntro : colors.gusBody}
+              stroke={onIntro ? colors.white : undefined}
+              strokeWidth={onIntro ? 2.5 : 0}
               strokeLinejoin="round"
             />
             {/* The little white shine on his top right, tilted 35 degrees. */}
@@ -384,7 +384,7 @@ export function Mascot({ mood = 'happy', size = 72, accessibilityLabel, animatio
               rx={8}
               ry={4}
               fill={colors.white}
-              fillOpacity={onOlive ? 0.6 : 0.55}
+              fillOpacity={onIntro ? 0.6 : 0.55}
               transform="rotate(35 72 22)"
             />
 
@@ -413,7 +413,7 @@ function Eyes({ mood }: { mood: MascotMood }) {
     return (
       <Path
         d="M43 46q5-7 10 0M65 46q5-7 10 0"
-        stroke={colors.ink}
+        stroke={colors.gusInk}
         strokeWidth={4}
         strokeLinecap="round"
         fill="none"
@@ -427,8 +427,8 @@ function Eyes({ mood }: { mood: MascotMood }) {
     <>
       <Ellipse cx={48} cy={46} rx={6} ry={8} fill={colors.white} />
       <Ellipse cx={70} cy={46} rx={6} ry={8} fill={colors.white} />
-      <Circle cx={49 + pupilX} cy={pupilY} r={3.5} fill={colors.ink} />
-      <Circle cx={71 + pupilX} cy={pupilY} r={3.5} fill={colors.ink} />
+      <Circle cx={49 + pupilX} cy={pupilY} r={3.5} fill={colors.gusInk} />
+      <Circle cx={71 + pupilX} cy={pupilY} r={3.5} fill={colors.gusInk} />
     </>
   );
 }
@@ -450,13 +450,13 @@ function Mouth({ mood }: { mood: MascotMood }) {
   if (mood === 'cheering') {
     return (
       <>
-        <Path d="M50 57q9 16 18 0z" fill={colors.ink} />
+        <Path d="M50 57q9 16 18 0z" fill={colors.gusInk} />
         <Path d="M54 66q5 3 10 0" stroke={colors.gusTongue} strokeWidth={4} strokeLinecap="round" fill="none" />
       </>
     );
   }
   if (mood === 'thinking') {
-    return <Path d="M53 64h12" stroke={colors.ink} strokeWidth={4} strokeLinecap="round" fill="none" />;
+    return <Path d="M53 64h12" stroke={colors.gusInk} strokeWidth={4} strokeLinecap="round" fill="none" />;
   }
-  return <Path d="M51 62q8 8 16 0" stroke={colors.ink} strokeWidth={4} strokeLinecap="round" fill="none" />;
+  return <Path d="M51 62q8 8 16 0" stroke={colors.gusInk} strokeWidth={4} strokeLinecap="round" fill="none" />;
 }

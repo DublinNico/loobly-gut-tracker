@@ -75,7 +75,7 @@ export const EMPTY_CHECK_IN: CheckInForm = { mood: null, stress: null, sleepHour
 /** A check-in ready to save: the mood is always there. */
 export type NewCheckIn = Omit<CheckInForm, 'mood'> & { loggedAt: Date; mood: Mood };
 
-/** Form -> check-in, or null while no mood is picked (DONE is off then). O(1). */
+/** Form -> check-in, or null while no mood is picked (Done is off then). O(1). */
 export function toNewCheckIn(form: CheckInForm, now: Date): NewCheckIn | null {
   if (form.mood === null) return null;
   return { loggedAt: now, mood: form.mood, stress: form.stress, sleepHours: form.sleepHours, movement: form.movement };

@@ -53,9 +53,9 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 
 ## Water (Stage 7)
 
-- `water_log`: **one row per glass** tapped on + Glass of water (250 ml), not a running total; follows the log-table rule. `amount_ml` is stored (CHECK 1–2000) so a custom glass size later needs no migration.
+- `water_log`: **one row per glass** tapped on the Water tile (250 ml), not a running total; follows the log-table rule. `amount_ml` is stored (CHECK 1–2000) so a custom glass size later needs no migration.
 - The day's total is `SUM(amount_ml)` of live rows on the local day (`waterTotalForDay`), 0 if none.
-- No Undo toast: − soft-deletes today's newest live glass and a long press on the tile ("Remove all water today", after a confirm) every live glass of today, any time, each in one transaction. Glasses aren't listed in Today's timeline; the total is shown on the + Glass of water button.
+- No Undo toast: − soft-deletes today's newest live glass and a long press on the tile ("Remove all water today", after a confirm) every live glass of today, any time, each in one transaction. Glasses aren't listed in Today's timeline; the total is shown on the Water tile.
 - Insights (later): a day counts as "water logged" only if it has at least one live glass; a day with none is unlogged, not "0 ml drunk".
 
 ## Daily mood check-in (Stage 7b)

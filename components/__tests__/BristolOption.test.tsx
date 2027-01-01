@@ -9,7 +9,8 @@ describe('BristolOption', () => {
   it('TC-FR01-07 is a radio named with its type, label and zone', async () => {
     await render(<BristolOption type={4} selected={false} onSelect={() => {}} />);
     expect(screen.getByRole('radio', { name: 'Type 4: Smooth and soft, Healthy' })).not.toBeChecked();
-    expect(screen.getByText('Type 4: Smooth and soft')).toBeTruthy();
+    expect(screen.getByText('Smooth and soft')).toBeTruthy();
+    expect(screen.getByText('Healthy')).toBeTruthy();
   });
 
   it('TC-FR01-07 reports checked when selected', async () => {

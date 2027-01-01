@@ -1,26 +1,40 @@
 // =============================================================================
 // components/CalendarGrid.tsx: a week or a month of days, for History
 // -----------------------------------------------------------------------------
-// Stage 9a (FR-29 #63). Each day is a button with its number and a dot for each
-// KIND of log it has. Dots only say "something was logged", never "good" or
+// Stage 9a (FR-29 #63). Each day is a button with its number and a mark for
+// each KIND of log it has, each with its own shape. Marks only say "something was logged", never "good" or
 // "bad". TalkBack hears the same in words, so nothing depends on colour alone.
 // Days still to come are faded and can't be tapped.
 // =============================================================================
 
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
+import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { dayNumber, LOG_KIND_LABEL, LOG_KINDS, spokenDay, type DayMarks, type LogKind } from '@/lib/calendar';
-import { colors, radii, screenEdge, spacing, touchTarget, type ColorName } from '@/theme';
+import { edge, radii, screenEdge, spacing, touchTarget, type ColorName } from '@/theme';
 
-/** Each kind's dot: the same colour as its tile on Today. */
-const DOT: Record<LogKind, ColorName> = {
-  stool: 'oliveLight',
-  meal: 'terracotta',
-  reflux: 'mustard',
-  checkin: 'berry',
-  water: 'teal',
+/** Each kind's mark: a shape of its own (never colour alone), in its meaning's colour. */
+const MARK: Record<LogKind, { color: ColorName; shape: string }> = {
+  stool: { color: 'stoolIcon', shape: 'M0 5a5 5 0 1 0 10 0a5 5 0 1 0-10 0z' }, // a dot
+  meal: { color: 'goldIcon', shape: 'M.5 .5h9v9h-9z' }, // a square
+  reflux: { color: 'heartburnIcon', shape: 'M5 0l5 10H0z' }, // a triangle
+  checkin: { color: 'selectedEdge', shape: 'M5 0l5 5-5 5-5-5z' }, // a diamond
+  water: { color: 'blueIcon', shape: 'M0 3h10v4H0z' }, // a bar
 };
+const MARK_SIZE = 7;
+
+function Mark({ kind, testID }: { kind: LogKind; testID?: string }) {
+  const { colors } = useTheme();
+  const { color, shape } = MARK[kind];
+  return (
+    <Svg width={MARK_SIZE} height={MARK_SIZE} viewBox="0 0 10 10" testID={testID}>
+      <Path d={shape} fill={colors[color]} />
+    </Svg>
+  );
+}
+
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 type CalendarGridProps = {
@@ -35,6 +49,7 @@ type CalendarGridProps = {
 };
 
 export function CalendarGrid({ days, marks, selected, today, month, onSelect }: CalendarGridProps) {
+  const styles = useStyles();
   const weeks = Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
   // Seven full-size buttons need 308dp. On a very narrow phone (under 348dp) the
   // calendar borrows the missing room from the screen's side edges.
@@ -73,12 +88,13 @@ export function CalendarGrid({ days, marks, selected, today, month, onSelect }: 
                 ]}>
                 <AppText
                   weight={day === today || isSelected ? 'black' : 'bold'}
-                  color={day === today ? 'olive' : outside ? 'muted' : 'ink'}>
+                  color={outside ? 'muted' : 'text'}
+                  style={day === today && styles.today}>
                   {dayNumber(day)}
                 </AppText>
                 <View style={styles.dots}>
                   {LOG_KINDS.filter((k) => kinds?.has(k)).map((k) => (
-                    <View key={k} testID={`dot-${day}-${k}`} style={[styles.dot, { backgroundColor: colors[DOT[k]] }]} />
+                    <Mark key={k} kind={k} testID={`dot-${day}-${k}`} />
                   ))}
                 </View>
               </Pressable>
@@ -86,11 +102,11 @@ export function CalendarGrid({ days, marks, selected, today, month, onSelect }: 
           })}
         </View>
       ))}
-      {/* What each colour means. Hidden from TalkBack, which hears the words per day. */}
+      {/* What each mark means. Hidden from TalkBack, which hears the words per day. */}
       <View style={styles.key} aria-hidden>
         {LOG_KINDS.map((k) => (
           <View key={k} style={styles.keyItem}>
-            <View style={[styles.dot, { backgroundColor: colors[DOT[k]] }]} />
+            <Mark kind={k} />
             <AppText variant="small" color="muted">
               {LOG_KIND_LABEL[k]}
             </AppText>
@@ -101,9 +117,7 @@ export function CalendarGrid({ days, marks, selected, today, month, onSelect }: 
   );
 }
 
-const DOT_SIZE = radii.calendarDot * 2;
-
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   grid: { gap: spacing.xs },
   week: { flexDirection: 'row' },
   letter: { flex: 1, textAlign: 'center' },
@@ -112,17 +126,17 @@ const styles = StyleSheet.create({
     minHeight: touchTarget + spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.sm,
+    borderRadius: radii.chip,
     // Always there but see-through, so nothing moves when a day is chosen.
-    borderWidth: 2,
+    borderWidth: edge.selected,
     borderColor: 'transparent',
   },
-  daySelected: { backgroundColor: colors.oliveTint },
-  dayEdge: { borderColor: colors.oliveLight },
+  daySelected: { backgroundColor: colors.selected },
+  dayEdge: { borderColor: colors.selectedEdge },
+  today: { textDecorationLine: 'underline' },
   future: { opacity: 0.4 },
-  // A fixed height, so days with and without dots keep their numbers in line.
-  dots: { flexDirection: 'row', gap: spacing.xxs, height: DOT_SIZE },
-  dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: radii.calendarDot },
+  // A fixed height, so days with and without marks keep their numbers in line.
+  dots: { flexDirection: 'row', gap: 1, height: MARK_SIZE },
   key: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: spacing.md, marginTop: spacing.xs },
   keyItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-});
+}));

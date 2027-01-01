@@ -13,7 +13,7 @@ import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Card } from '@/components/Card';
-import { ChunkyButton } from '@/components/ChunkyButton';
+import { PillButton } from '@/components/PillButton';
 import { countLiveStools, getSchemaVersion, isEncrypted } from '@/db/db';
 import { SEED_DAYS, seedDevData } from '@/db/seed';
 import { spacing } from '@/theme';
@@ -97,14 +97,14 @@ export function DatabaseStatus() {
       {error && (
         <>
           <AppText>{error}</AppText>
-          <ChunkyButton label="Try again" variant="outline" onPress={refresh} />
+          <PillButton label="Try again" variant="second" onPress={refresh} />
         </>
       )}
       {/* __DEV__ is false in release builds, so this button never ships. */}
       {__DEV__ && (
-        <ChunkyButton
+        <PillButton
           label={busy ? 'Adding…' : `Add ${SEED_DAYS} days of fake data`}
-          variant="outline"
+          variant="second"
           disabled={busy}
           onPress={addFakeData}
         />

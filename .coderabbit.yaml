@@ -53,7 +53,7 @@ reviews:
         Accessibility and layout:
         - Touch targets at least 44x44 dp. Every Pressable/button needs an accessibilityLabel and
           accessibilityRole. Text contrast at least 4.5:1 (add new pairs to the contrast test).
-        - Screen content scrolls; SAVE/DONE buttons, footers and the tab bar stay pinned and visible.
+        - Screen content scrolls; Save/Done buttons, footers and the tab bar stay pinned and visible (Today's "Log stool" scrolls).
         - Respect Reduce Motion for any animation.
         Safety and wording:
         - The heartburn screen must always show: "Chest pain with breathlessness, sweating, or pain
@@ -66,11 +66,11 @@ reviews:
         - Purchase gating only through useEntitlement(). Never paywall logging, safety cards,
           export or deleting your own data.
         Design principles (flag clear breaks):
-        - One solid primary button per screen (olive); other actions use tint or outline styles.
+        - One solid main button per screen; other actions use the second (soft) style. Flat pills in sentence case.
         - Chips are for choices the user taps; buttons are for actions. They must look different.
         - Group with spacing: small gaps inside a group, larger gaps between groups.
         - Cards only for grouped or tappable content, not around every element.
-        - A log should take under 10 seconds, with SAVE reachable without scrolling.
+        - A log should take under 10 seconds, with Save reachable without scrolling.
         Avoid "AI design slop":
         - No sparkle icons (including for AI features), no arrow icons on every button, no pulsing
           dots, no glows/blurs, no italic or serif display fonts.
@@ -79,7 +79,8 @@ reviews:
         - No coloured stripe down the side of a card unless the colour carries meaning
           (warning, selected state).
         - Font is Nunito 700-900 only; never fall back to Inter.
-        - Page background #FAFAF7 (no cream); terracotta is an accent only, never the main colour.
+        - No hard-coded colours outside theme.ts: use useTheme() or makeStyles(), so light and dark mode both work.
+        - Mint, gold and blue are never the only sign of something; brick is for warnings only.
         - No made-up statistics. Numbers shown to the user come only from their own logs.
         - Gus speaks in friendly full sentences, not two-word fragments.
 

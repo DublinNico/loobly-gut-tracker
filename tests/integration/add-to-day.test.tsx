@@ -148,7 +148,7 @@ describe('Saving on a past day', () => {
   it('TC-FR29-14 "Tried, nothing passed" and "No heartburn" use the time too', async () => {
     await open(LogStoolScreen, { day: YESTERDAY });
     await chooseTime(0, 0);
-    await press('TRIED, NOTHING PASSED');
+    await press('Tried, nothing passed');
     await waitFor(() => expect(rows('stool_log')).toHaveLength(1));
     expect(whenOf(rows('stool_log')[0])).toEqual([YESTERDAY, 0, 0]);
     await screen.unmount();
@@ -176,7 +176,7 @@ describe('Saving on a past day', () => {
     mockState.db!.raw.prepare("INSERT INTO meal_tag (meal_id, tag) VALUES (?, 'dairy')").run(old);
     await open(LogMealScreen, { day: YESTERDAY });
     await screen.findByText('Recent meals');
-    const logIt = screen.getByText('LOG IT');
+    const logIt = screen.getByText('Log it');
     await fireEvent.press(logIt);
     expect(await screen.findByText('Choose a time first.')).toBeTruthy();
     expect(rows('meal_log')).toHaveLength(1);
@@ -201,11 +201,11 @@ describe('Saving on a past day', () => {
 
   it.each([
     ['SAVE (stool)', 'stool_log', LogStoolScreen, /^Type 4/, 'Save'],
-    ['TRIED, NOTHING PASSED', 'stool_log', LogStoolScreen, null, 'TRIED, NOTHING PASSED'],
+    ['Tried, nothing passed', 'stool_log', LogStoolScreen, null, 'Tried, nothing passed'],
     ['SAVE (heartburn)', 'reflux_log', LogRefluxScreen, /Bad/, 'Save'],
-    ['NO HEARTBURN', 'reflux_log', LogRefluxScreen, null, 'No heartburn'],
-    ['SAVE MEAL', 'meal_log', LogMealScreen, 'Lunch', 'Save meal'],
-    ['LOG IT', 'meal_log', LogMealScreen, null, /Soup/],
+    ['No heartburn', 'reflux_log', LogRefluxScreen, null, 'No heartburn'],
+    ['Save meal', 'meal_log', LogMealScreen, 'Lunch', 'Save meal'],
+    ['Log it', 'meal_log', LogMealScreen, null, /Soup/],
   ] as const)('TC-FR29-14 %s: if the clock went back after the time was chosen, it asks again and saves nothing', async (name, table, Form, choice, button) => {
     if (table === 'meal_log') {
       const old = add('meal_log', 'meal_type, description', "'lunch', 'Soup'", 20);
@@ -216,16 +216,16 @@ describe('Saving on a past day', () => {
     if (table === 'meal_log') await screen.findByText('Recent meals');
     await chooseTime(11, 30);
     if (choice) await press(choice, 'radio');
-    if (name === 'SAVE MEAL') await press('None of these', 'checkbox');
+    if (name === 'Save meal') await press('None of these', 'checkbox');
     jest.setSystemTime(new Date(2026, 11, 31, 7, 0)); // e.g. a flight west
-    if (name === 'LOG IT') await fireEvent.press(screen.getByText('LOG IT'));
+    if (name === 'Log it') await fireEvent.press(screen.getByText('Log it'));
     else await press(button);
     expect(await screen.findByText(FUTURE_TIME)).toBeTruthy();
     expect(screen.getByText('Choose a time')).toBeTruthy();
     expect(rows(table)).toHaveLength(before);
     if (choice) expect(screen.getByRole('radio', { name: choice })).toBeChecked(); // the answers stay
     await chooseTime(6, 45);
-    if (name === 'LOG IT') await fireEvent.press(screen.getByText('LOG IT'));
+    if (name === 'Log it') await fireEvent.press(screen.getByText('Log it'));
     else await press(button);
     await waitFor(() => expect(rows(table)).toHaveLength(before + 1));
     expect(whenOf(rows(table).at(-1)!)).toEqual(['2026-12-31', 6, 45]);

@@ -1,16 +1,11 @@
 // =============================================================================
-// components/QuickLogButton.tsx: a one-tap log tile, e.g. "+ Glass of water"
+// components/QuickLogButton.tsx: a tile that logs with one tap, e.g. Water
 // -----------------------------------------------------------------------------
-// Quick logs (+ Glass of water now; more later) save on one tap, with no form.
-// CLAUDE.md Motion, "Confirm saves": the tile draws a tick and pulses once
-// (~300ms) with a haptic, never just a label swap.
+// Quick logs save on one tap, with no form. CLAUDE.md Motion, "Confirm saves":
+// the tile's icon turns into a tick and the tile pulses once (~300ms) with a
+// haptic, never just a label swap.
 //
-//   [ (drop)               ]      [ (tick)               ]  <- right after a tap
-//   [ + Glass of water              ]      [ + Glass of water              ]
-//   [ 750 ml today         ]      [ 1 L today            ]
-//
-// - Looks like the other Today tiles (LogTile): solid in its log type's
-//   colour (teal for water), chunky bottom edge, press-down.
+// - Looks like the other Today tiles (TodayTile).
 // - Optional long press (with a TalkBack action of the same name), e.g.
 //   "Remove all water today".
 // - The haptic fires on the tap itself (feedback within 100ms); the tick and
@@ -21,13 +16,10 @@
 
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
-import { AppText } from '@/components/AppText';
-import { chunkyPressStyle } from '@/components/ChunkyButton';
-import { TileIconView, tileStyle, type TileIcon } from '@/components/LogTile';
+import { TileFace, useTileStyle, type TileIcon } from '@/components/TodayTile';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
-import { buttonVariants, colors, type ButtonVariant } from '@/theme';
 
 /** The pulse: up to 106% and back, in 300ms (CLAUDE.md Motion). */
 export const PULSE_MS = 300;
@@ -36,14 +28,13 @@ const PULSE_SCALE = 1.06;
 export const TICK_MS = 1200;
 
 type QuickLogButtonProps = {
-  /** Text on the tile, e.g. "+ Glass of water". */
-  label: string;
-  /** The log type's colour (default teal, for water). */
-  variant?: ButtonVariant;
-  /** The icon until the tick shows (default the water drop). */
-  icon?: TileIcon;
-  /** Small text under the label, e.g. "750 ml today". Optional. */
-  detail?: string;
+  /** The tile's name, e.g. "Water". */
+  name: string;
+  /** The icon until the tick shows. */
+  icon: TileIcon;
+  /** The big value and its unit, e.g. "750" and "ml". */
+  value: string;
+  unit: string;
   /** What TalkBack reads, e.g. "Add a glass of water, 750 ml today". */
   accessibilityLabel: string;
   /** The tap. Called straight away; the parent updates the screen first, then saves. */
@@ -59,10 +50,10 @@ type QuickLogButtonProps = {
 };
 
 export function QuickLogButton({
-  label,
-  variant = 'teal',
-  icon = 'water',
-  detail,
+  name,
+  icon,
+  value,
+  unit,
   accessibilityLabel,
   onPress,
   confirmKey,
@@ -70,7 +61,7 @@ export function QuickLogButton({
   longPressLabel,
   style,
 }: QuickLogButtonProps) {
-  const textColor = buttonVariants[variant].text;
+  const tileStyle = useTileStyle();
   const reduceMotion = useReduceMotion();
   // One animated value for the button's whole life (made once, not per render).
   const [scale] = useState(() => new Animated.Value(1));
@@ -132,20 +123,14 @@ export function QuickLogButton({
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'longpress') longPress();
         }}
-        style={({ pressed }) => [tileStyle(variant), chunkyPressStyle(pressed)]}>
-        <View testID={ticked ? 'quick-log-tick' : 'quick-log-icon'}>
-          <TileIconView icon={ticked ? 'tick' : icon} color={colors[textColor]} />
-        </View>
-        <View>
-          <AppText weight="black" color={textColor}>
-            {label}
-          </AppText>
-          {detail ? (
-            <AppText weight="extraBold" color={textColor} variant="small">
-              {detail}
-            </AppText>
-          ) : null}
-        </View>
+        style={({ pressed }) => tileStyle(pressed)}>
+        <TileFace
+          name={name}
+          icon={ticked ? 'tick' : icon}
+          value={value}
+          unit={unit}
+          iconTestID={ticked ? 'quick-log-tick' : 'quick-log-icon'}
+        />
       </Pressable>
     </Animated.View>
   );

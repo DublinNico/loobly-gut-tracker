@@ -42,7 +42,7 @@ Suggested `app.json` settings:
         "image": "./assets/images/loobly/splash-gus.png",
         "imageWidth": 220,
         "resizeMode": "contain",
-        "backgroundColor": "#4E7A22"
+        "backgroundColor": "#7E9DC1"
       }],
       ["expo-notifications", {
         "icon": "./assets/images/loobly/notification-icon.png",

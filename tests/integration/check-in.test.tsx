@@ -393,7 +393,7 @@ describe('Today', () => {
     await render(<TodayScreen />);
     const goals = await screen.findByTestId('daily-goals');
     expect(within(goals).getByLabelText('Mood check-in, 0/1')).toBeTruthy();
-    await press('button', 'Mood check-in');
+    await press('button', 'Mood check-in, not logged');
     expect(router.push).toHaveBeenCalledWith('/check-in');
   });
 

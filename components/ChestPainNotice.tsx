@@ -14,9 +14,11 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { CHEST_PAIN_WARNING } from '@/lib/reflux';
-import { colors, spacing, typeScale } from '@/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { spacing } from '@/theme';
 
 export function ChestPainNotice() {
+  const { colors } = useTheme();
   return (
     // accessible: TalkBack reads it as one sentence.
     <View style={styles.row} accessible accessibilityLabel={CHEST_PAIN_WARNING} testID="chest-pain-notice">
@@ -24,7 +26,7 @@ export function ChestPainNotice() {
         <Circle cx={12} cy={12} r={10} stroke={colors.brick} strokeWidth={2.4} />
         <Path d="M12 7v6M12 16.5v.5" stroke={colors.brick} strokeWidth={2.6} strokeLinecap="round" />
       </Svg>
-      <AppText style={styles.text}>{CHEST_PAIN_WARNING}</AppText>
+      <AppText variant="small" style={styles.text}>{CHEST_PAIN_WARNING}</AppText>
     </View>
   );
 }
@@ -32,6 +34,6 @@ export function ChestPainNotice() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   // Small size (your choice, 2026-12-30), but ink, not muted, so it stays easy to read.
-  text: { flex: 1, ...typeScale.small },
+  text: { flex: 1 },
   icon: { marginTop: spacing.xxs }, // lines the icon up with the first line of small text
 });

@@ -1,5 +1,5 @@
 // =============================================================================
-// components/Wordmark.tsx: the "Loobly" name as a drawing (white, Nunito 900)
+// components/Wordmark.tsx: the "Loobly" name as a drawing (near-black, Nunito 900)
 // -----------------------------------------------------------------------------
 // Copied from assets/svg/brand/wordmark-white.svg (docs/artwork.md). A
 // drawing, not text, so it can be any size on the launch screen without
@@ -9,7 +9,7 @@
 import { View } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 
-import { colors } from '@/theme';
+import { fixedColors } from '@/theme';
 
 /** Each letter: [its transform, its outline]. */
 const LETTERS: [string, string][] = [
@@ -27,7 +27,7 @@ export function Wordmark({ width = 200 }: { width?: number }) {
     // The label sits on a View (an Svg can't take it on web).
     <View accessible accessibilityRole="image" accessibilityLabel="Loobly">
       <Svg width={width} height={width * ASPECT} viewBox="0 0 3298 1364">
-        <G fill={colors.white}>
+        <G fill={fixedColors.onColour}>
           {LETTERS.map(([transform, d]) => (
             <Path key={transform} transform={transform} d={d} />
           ))}

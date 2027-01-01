@@ -22,6 +22,7 @@ Read this at the start of every session.
 | 8 | Streaks and XP on Today and Saved (FR-13 #17, part of FR-14 #18) | ✅ Done (2026-12-31) |
 | 9a | History: look back at any day, edit and delete its entries (FR-29 #63) | ✅ Done (2027-01-01) |
 | 9b | Add a forgotten entry to a past day (FR-29 #63) | ✅ Done (2027-01-01) |
+| Redesign | The "Gold" look on every screen, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
 | 10+ | Badges · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
@@ -36,7 +37,28 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Support email set up, and added to `docs/support.md`.
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
-- [ ] Native splash (Gus on olive, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+- [ ] Native splash (Gus on blue #7E9DC1, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Redesign: the Gold look, light and dark (2027-01-01)
+
+**Done**
+- Every screen restyled to `docs/REDESIGN.md`: new colours, flat pill buttons, cards, goals ring, floating bottom menu. Both colour sets live in `theme.ts`.
+- A light/dark switch at the top of Today. Until the first tap the app matches the phone; after that it keeps the choice.
+- No change to the database or to what is logged. No new packages.
+- Tests: 1053 (was 991). Phone test ✅.
+
+**Decisions** (made while testing, so they differ from the original spec)
+- The main button is gold in light mode too, and "Log stool" scrolls with the page, under Gus.
+- Each kind of log has its own colour: stool brown, meals gold, heartburn orange, water blue, mood mint. Red is only for warnings.
+- The launch screen and intro are blue #7E9DC1 with near-black words.
+- The water amount shows on its tile only, not in the Daily goals card.
+
+**Left over**
+- Nothing opens Settings (`app/settings.tsx`) since the switch replaced the gear. It needs a way in when there's more to set; that also brings back "Match my phone".
+- Insights is only restyled: its charts are their own stage.
+- README pictures still show the old look.
+
+**Next:** badges (FR-21 #25).
 
 ## Stage 9b: Add a forgotten entry (2027-01-01)
 

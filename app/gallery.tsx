@@ -19,17 +19,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
-import { ChunkyButton } from '@/components/ChunkyButton';
+import { PillButton, type ButtonVariant } from '@/components/PillButton';
 import { DatabaseStatus } from '@/components/gallery/DatabaseStatus';
 import { resetIntroSeen } from '@/db/db';
 import { GalleryGoal, GallerySection } from '@/components/gallery/GalleryParts';
 import { Mascot, type MascotMood } from '@/components/Mascot';
-import { spacing, typeScale, type ButtonVariant, type Tone } from '@/theme';
+import { ZoneLabel } from '@/components/ZoneLabel';
+import { spacing, type Tone } from '@/theme';
 
 // Data for the gallery. Keeping it in arrays means the JSX below can loop
 // over them with .map() instead of repeating the same lines.
-const VARIANTS: ButtonVariant[] = ['olive', 'oliveLight', 'terracotta', 'teal', 'berry', 'mustard', 'outline'];
-const TONES: Tone[] = ['olive', 'terracotta', 'teal', 'berry', 'mustard'];
+const VARIANTS: ButtonVariant[] = ['main', 'second'];
+const TONES: Tone[] = ['mint', 'gold', 'blue'];
 const MOODS: MascotMood[] = ['happy', 'waving', 'cheering', 'thinking'];
 const SYMPTOMS = ['Urgent', 'Straining', 'Pain', 'Felt complete', 'Blood', 'Mucus'];
 
@@ -38,8 +39,6 @@ export default function GalleryScreen() {
   // Which chips are switched on. A Set holds each label at most once and can
   // check "is this one on?" quickly (O(1)). Starts with one chip selected.
   const [selected, setSelected] = useState<Set<string>>(new Set(['Felt complete']));
-  // How many times "+ Glass of water" was tapped, to show a button doing something.
-  const [glasses, setGlasses] = useState(0);
 
   // Switch one chip on or off. React state must not be changed in place, so
   // we copy the Set, change the copy, and hand the copy back to React.
@@ -63,7 +62,7 @@ export default function GalleryScreen() {
         <View style={styles.hero}>
           <Mascot mood="happy" size={72} />
           <View style={styles.heroText}>
-            <AppText weight="black" style={styles.title}>
+            <AppText weight="black" variant="question">
               Component gallery
             </AppText>
             <AppText color="muted">
@@ -74,8 +73,8 @@ export default function GalleryScreen() {
 
         {/* ---- Launch intro (FR-26): watch it again without reinstalling ---- */}
         <GallerySection title="Launch intro">
-          <ChunkyButton label="Play the intro now" variant="outline" onPress={() => router.push('/intro')} />
-          <ChunkyButton label="Show it on next launch" variant="outline" onPress={() => resetIntroSeen(db)} />
+          <PillButton label="Play the intro now" variant="second" onPress={() => router.push('/intro')} />
+          <PillButton label="Show it on next launch" variant="second" onPress={() => resetIntroSeen(db)} />
         </GallerySection>
 
         {/* ---- Database (Stage 2 check): ready, version, count, seed button ---- */}
@@ -85,57 +84,15 @@ export default function GalleryScreen() {
 
         {/* ---- Buttons: every colour variant ---- */}
         <GallerySection title="Buttons">
-          <ChunkyButton label="Save" size="lg" onPress={() => {}} />
+          <PillButton label="Save" size="lg" onPress={() => {}} />
           {VARIANTS.map((variant) => (
-            <ChunkyButton key={variant} label={variant} variant={variant} onPress={() => {}} />
+            <PillButton key={variant} label={variant} variant={variant} onPress={() => {}} />
           ))}
-          <ChunkyButton label="Disabled" disabled onPress={() => {}} />
-          <ChunkyButton
+          <PillButton label="Disabled" disabled onPress={() => {}} />
+          <PillButton
             label="A much longer label that has to wrap onto a second line"
-            variant="outline"
+            variant="second"
             onPress={() => {}}
-          />
-        </GallerySection>
-
-        {/* ---- Buttons with icons, in rows like the Today wireframe ---- */}
-        <GallerySection title="Buttons with icons">
-          <View style={styles.row}>
-            <ChunkyButton
-              label="Stool"
-              variant="oliveLight"
-              icon={{ ios: 'plus.circle', android: 'add_circle', web: 'add_circle' }}
-              onPress={() => {}}
-              style={styles.flex}
-            />
-            <ChunkyButton
-              label="Meal"
-              variant="terracotta"
-              icon={{ ios: 'fork.knife', android: 'restaurant', web: 'restaurant' }}
-              onPress={() => {}}
-              style={styles.flex}
-            />
-          </View>
-          <View style={styles.row}>
-            <ChunkyButton
-              label="Heartburn"
-              variant="mustard"
-              icon={{ ios: 'flame', android: 'local_fire_department', web: 'local_fire_department' }}
-              onPress={() => {}}
-              style={styles.flex}
-            />
-            <ChunkyButton
-              label="Mood"
-              variant="berry"
-              icon={{ ios: 'face.smiling', android: 'mood', web: 'mood' }}
-              onPress={() => {}}
-              style={styles.flex}
-            />
-          </View>
-          <ChunkyButton
-            label={`+ Glass of water (${glasses} tapped)`}
-            variant="teal"
-            icon={{ ios: 'drop', android: 'water_drop', web: 'water_drop' }}
-            onPress={() => setGlasses((n) => n + 1)}
           />
         </GallerySection>
 
@@ -148,14 +105,13 @@ export default function GalleryScreen() {
                 label={label}
                 selected={selected.has(label)}
                 onToggle={(next) => toggleChip(label, next)}
-                tone="berry"
               />
             ))}
           </View>
-          <AppText color="muted">Every tone, selected:</AppText>
+          <AppText color="muted">Every label:</AppText>
           <View style={styles.wrap}>
             {TONES.map((tone) => (
-              <Chip key={tone} label={tone} selected tone={tone} onToggle={() => {}} />
+              <ZoneLabel key={tone} label={tone} tone={tone} />
             ))}
           </View>
         </GallerySection>
@@ -163,13 +119,13 @@ export default function GalleryScreen() {
         {/* ---- Card holding progress bars, like "Daily goals" ---- */}
         <GallerySection title="Card with progress bars">
           <Card>
-            <AppText weight="extraBold" style={styles.cardTitle}>
+            <AppText weight="extraBold" variant="heading">
               Daily goals
             </AppText>
-            <GalleryGoal label="Log a stool" value={1} max={1} color="oliveLight" />
-            <GalleryGoal label="Log 3 meals" value={2} max={3} color="terracotta" />
-            <GalleryGoal label="Drink 2 L water" value={1.2} max={2} shown="1.2 L / 2 L" color="teal" />
-            <GalleryGoal label="Mood check-in" value={0} max={1} color="berry" />
+            <GalleryGoal label="Log a stool" value={1} max={1} color="gold" />
+            <GalleryGoal label="Log 3 meals" value={2} max={3} color="gold" />
+            <GalleryGoal label="Drink 2 L water" value={1.2} max={2} shown="1.2 L / 2 L" color="blue" />
+            <GalleryGoal label="Mood check-in" value={0} max={1} color="mint" />
           </Card>
           <Card onPress={() => {}} accessibilityLabel="Tappable card example">
             <AppText>This card is tappable: it dims while you hold it.</AppText>
@@ -197,10 +153,6 @@ const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl },
   hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroText: { flex: 1, gap: spacing.xs },
-  title: { ...typeScale.title },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  flex: { flex: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  cardTitle: { ...typeScale.body },
   gusItem: { alignItems: 'center', gap: spacing.xs },
 });

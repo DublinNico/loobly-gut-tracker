@@ -1,11 +1,11 @@
 // =============================================================================
 // app/check-in.tsx: the daily mood check-in modal (Stage 7b, FR-04 #8)
 // -----------------------------------------------------------------------------
-// Layout (Loobly Wireframes, CheckIn artboard):
-//   top     X (close, saves nothing)
-//   middle  "How are you feeling?" (5 faces) · Stress level (1-5) ·
+// Layout (the same as Log stool):
+//   top     "How are you feeling?" + X (close, saves nothing)       <- pinned
+//   middle  5 faces · Stress level (1-5) ·
 //           Sleep last night (− / +) · Moved today?                  <- scrolls
-//   footer  error (if any) · DONE · Delete this check-in (existing)  <- pinned
+//   footer  error (if any) · Done · Delete this check-in (existing)  <- pinned
 //
 // Only the mood is needed; the rest can be left out (saved as "not answered").
 //
@@ -17,7 +17,7 @@
 //                   or a new one for it (saved at midday: no time is asked).
 //   undoneId=<id>   Undo on Saved: a new form with the undone answers.
 //
-// DONE on a NEW check-in opens Saved (with Undo). DONE on an existing one goes
+// Done on a NEW check-in opens Saved (with Undo). Done on an existing one goes
 // straight back: Undo there would remove the whole day's check-in, not just
 // the change. If midnight passes while it's open, an existing check-in is
 // still the one that changes, and a new one belongs to the day of the tap.
@@ -35,12 +35,12 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { Chip } from '@/components/Chip';
-import { ChunkyButton } from '@/components/ChunkyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { logContent, LogFooter, LogHeader, Section } from '@/components/LogScreenParts';
+import { PillButton } from '@/components/PillButton';
 import { MoodOption, StressOption } from '@/components/MoodOption';
 import { SleepStepper } from '@/components/SleepStepper';
 import { getCheckIn, getCheckInForDay, getLiveCheckIn, saveCheckIn, softDeleteCheckIn, updateCheckIn } from '@/db/db';
@@ -63,7 +63,8 @@ import { localDay } from '@/lib/localDay';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
 import { dayRange, dayRangeFor } from '@/lib/today';
-import { colors, spacing, touchTarget } from '@/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { spacing, touchTarget } from '@/theme';
 
 export const DAY_NOT_STARTED = "That day hasn't started yet on this phone. Please check the phone's date and time.";
 
@@ -91,13 +92,14 @@ export default function CheckInScreen() {
   const undoneId = oneParam(params.undoneId);
   const editId = oneParam(params.editId);
   // "+ Add to this day" in History. Kept even when it's today: if midnight passes
-  // before DONE, the check-in still belongs to the day that was picked.
+  // before Done, the check-in still belongs to the day that was picked.
   const day = dayParam(oneParam(params.day), dayRange(new Date()).day);
   return <CheckInContent key={`${editId ?? ''}|${undoneId ?? ''}|${day ?? ''}`} editId={editId} undoneId={undoneId} day={day} />;
 }
 
 /** The check-in screen itself, for one entry (or a new one). */
 function CheckInContent({ editId, undoneId, day }: { editId: string | null; undoneId: string | null; day: string | null }) {
+  const { colors } = useTheme();
   const db = useSQLiteContext();
   const [target, setTarget] = useState<Target>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0); // + 1 = Try again
@@ -182,7 +184,7 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
 
   const change = (part: Partial<CheckInForm>) => setForm((f) => ({ ...f, ...part }));
 
-  /** DONE: one save at a time. New -> Saved; existing -> back where you were. */
+  /** Done: one save at a time. New -> Saved; existing -> back where you were. */
   async function save() {
     const now = new Date();
     // Midday for a picked day that's over (decided now: midnight may have passed).
@@ -246,25 +248,14 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
   const canSave = ready && form.mood !== null && !saving;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Close without saving"
-          hitSlop={spacing.sm}
-          style={styles.close}>
-          <Svg width={24} height={24} viewBox="0 0 24 24">
-            <Path d="M6 6l12 12M18 6L6 18" stroke={colors.muted} strokeWidth={3} strokeLinecap="round" />
-          </Svg>
-        </Pressable>
-      </View>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['top', 'bottom']}>
+      <LogHeader
+        title={target.status === 'existing' ? 'Change your check-in' : pastDay ? 'How were you feeling?' : 'How are you feeling?'}
+        onClose={() => router.back()}
+      />
 
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} contentContainerStyle={logContent}>
         <View style={styles.heading}>
-          <AppText weight="black" variant="title" accessibilityRole="header">
-            {target.status === 'existing' ? 'Change your check-in' : pastDay ? 'How were you feeling?' : 'How are you feeling?'}
-          </AppText>
           {pastDay ? <AppText weight="extraBold">{pastDay}</AppText> : null}
           {ready ? <AppText color="muted">Only your mood is needed. The rest is optional.</AppText> : null}
         </View>
@@ -272,10 +263,10 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
           <AppText color="brickText">This check-in was deleted, so it can&apos;t be changed.</AppText>
         ) : null}
         {target.status === 'failed' ? (
-          <View style={styles.group}>
+          <Section>
             <AppText color="brickText">Couldn&apos;t load your check-in.</AppText>
-            <ChunkyButton label="Try again" variant="outline" onPress={tryAgain} />
-          </View>
+            <PillButton label="Try again" variant="second" onPress={tryAgain} />
+          </Section>
         ) : null}
 
         {ready ? (
@@ -286,10 +277,7 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
               ))}
             </View>
 
-            <View style={styles.group}>
-              <AppText weight="black" accessibilityRole="header">
-                Stress level
-              </AppText>
+            <Section title="Stress level">
               <View accessibilityRole="radiogroup" accessibilityLabel="Stress level" style={styles.row}>
                 {STRESS_LEVELS.map((s) => (
                   <StressOption
@@ -308,19 +296,13 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
                   {STRESS_HIGH}
                 </AppText>
               </View>
-            </View>
+            </Section>
 
-            <View style={styles.group}>
-              <AppText weight="black" accessibilityRole="header">
-                {pastDay ? 'Sleep the night before' : 'Sleep last night'}
-              </AppText>
+            <Section title={pastDay ? 'Sleep the night before' : 'Sleep last night'}>
               <SleepStepper hours={form.sleepHours} onChange={(sleepHours) => change({ sleepHours })} />
-            </View>
+            </Section>
 
-            <View style={styles.group}>
-              <AppText weight="black" accessibilityRole="header">
-                {pastDay ? 'Moved that day?' : 'Moved today?'}
-              </AppText>
+            <Section title={pastDay ? 'Moved that day?' : 'Moved today?'}>
               <View
                 accessibilityRole="radiogroup"
                 accessibilityLabel={pastDay ? 'Moved that day' : 'Moved today'}
@@ -335,20 +317,31 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
                   />
                 ))}
               </View>
-            </View>
+            </Section>
           </>
         ) : null}
       </ScrollView>
 
       {/* Pinned footer: always on screen. */}
-      <View style={styles.footer}>
-        {error ? (
-          <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.center}>
-            {error}
-          </AppText>
-        ) : null}
-        <ChunkyButton
-          label="DONE"
+      <LogFooter
+        error={error}
+        below={
+          // A quiet link, so Done stays the one solid button.
+          target.status === 'existing' ? (
+            <Pressable
+              onPress={() => setConfirmDelete(true)}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityLabel="Delete this check-in"
+              style={styles.delete}>
+              <AppText weight="extraBold" color="muted">
+                Delete this check-in
+              </AppText>
+            </Pressable>
+          ) : null
+        }>
+        <PillButton
+          label="Done"
           size="lg"
           onPress={save}
           disabled={!canSave}
@@ -360,20 +353,7 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
           }
           accessibilityLabel={ready && form.mood === null ? 'Done, pick how you feel first' : 'Done'}
         />
-        {/* A quiet link, so DONE stays the one solid button. */}
-        {target.status === 'existing' ? (
-          <Pressable
-            onPress={() => setConfirmDelete(true)}
-            disabled={saving}
-            accessibilityRole="button"
-            accessibilityLabel="Delete this check-in"
-            style={styles.delete}>
-            <AppText weight="extraBold" color="muted">
-              Delete this check-in
-            </AppText>
-          </Pressable>
-        ) : null}
-      </View>
+      </LogFooter>
 
       <ConfirmDialog
         visible={pendingLeave !== null}
@@ -398,24 +378,10 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  header: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
-  close: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
+  safe: { flex: 1 },
   heading: { gap: spacing.xs },
-  group: { gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm },
   wrap: { flexWrap: 'wrap' },
   ends: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  footer: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-    borderTopWidth: 2,
-    borderTopColor: colors.track,
-    backgroundColor: colors.bg,
-  },
   delete: { minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  center: { textAlign: 'center' },
 });

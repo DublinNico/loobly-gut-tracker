@@ -6,10 +6,10 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { StyleSheet, Text } from 'react-native';
+import { Dimensions, StyleSheet, Text } from 'react-native';
 
 import TabLayout from '@/app/(tabs)/_layout';
-import { colors } from '@/theme';
+import { palettes } from '@/theme';
 
 const page = (name: string) =>
   function Page() {
@@ -33,42 +33,62 @@ const openApp = async () => {
 const tab = (name: string) => screen.getByRole('tab', { name });
 const box = (name: string) => StyleSheet.flatten(tab(name).props.style);
 
+/** Runs `test` with this phone font size, then puts the window back. */
+async function withFontScale(fontScale: number, test: () => Promise<void>) {
+  const window = Dimensions.get('window');
+  Dimensions.set({ window: { ...window, width: 412, fontScale } });
+  try {
+    await test();
+    await screen.unmount();
+  } finally {
+    Dimensions.set({ window });
+  }
+}
+
 describe('The bottom menu', () => {
-  it('TC-EN03-06 has four tabs in order, each with its name for TalkBack and no visible words', async () => {
-    await openApp();
-    expect(screen.getAllByRole('tab').map((t) => t.props.accessibilityLabel)).toEqual(['Today', 'History', 'Medicines', 'Insights']);
-    expect(screen.queryByText('Medicines')).toBeNull();
+  it('TC-EN03-06 has four tabs in order, each with its name for TalkBack and under its icon', async () => {
+    await withFontScale(1, async () => {
+      await openApp();
+      const names = ['Today', 'History', 'Medicines', 'Insights'];
+      expect(screen.getAllByRole('tab').map((t) => t.props.accessibilityLabel)).toEqual(names);
+      for (const name of names) expect(screen.getByText(name)).toBeTruthy();
+    });
   });
 
-  it.each([
-    ['Today', colors.oliveTint, colors.oliveTintEdge],
-    ['History', colors.terracottaTint, colors.terracottaTintEdge],
-    ['Medicines', colors.berryTint, colors.berryTintEdge],
-    ['Insights', colors.tealTint, colors.tealTintEdge],
-  ])('TC-EN03-06 tapping %s opens it, and only that tab has a box', async (name, fill, edge) => {
+  it('TC-EN03-06 with a very large font only the icons show (TalkBack still has the names)', async () => {
+    await withFontScale(2, async () => {
+      await openApp();
+      expect(screen.queryByText('Medicines')).toBeNull();
+      expect(tab('Medicines')).toBeTruthy();
+    });
+  });
+
+  it.each(['Today', 'History', 'Medicines', 'Insights'])('TC-EN03-06 tapping %s opens it, and only that tab is tinted', async (name) => {
     await openApp();
     await fireEvent.press(tab(name));
     expect(await screen.findByText(`${name} screen`)).toBeTruthy();
     expect(tab(name)).toBeSelected();
-    expect(box(name)).toMatchObject({ backgroundColor: fill, borderColor: edge });
+    expect(box(name).backgroundColor).toBe(palettes.light.selected);
     for (const other of ['Today', 'History', 'Medicines', 'Insights'].filter((t) => t !== name)) {
       expect(tab(other)).not.toBeSelected();
       expect(box(other).backgroundColor).toBeUndefined();
-      expect(box(other).borderColor).toBe('transparent');
     }
   });
 
-  // BVA: no phone buttons (0) and a three-button bar (48). The tabs keep their height.
+  // BVA: no phone buttons (0), a gesture line (24) and a three-button bar (48).
   it.each([
-    [0, 70, 8],
-    [48, 110, 48],
-  ])('TC-EN03-07 with %s dp of phone buttons the bar is %s high, %s of it below the tabs', async (inset, height, below) => {
+    [0, 18],
+    [24, 32],
+    [48, 56],
+  ])('TC-EN03-07 with %s dp of phone buttons the bar floats %s above the bottom, 76 high', async (inset, above) => {
     mockBottomInset = inset;
-    await openApp();
-    // The nearest box around the tabs that has the bar's own padding.
-    let node = tab('Today').parent;
-    while (node && StyleSheet.flatten(node.props.style)?.paddingBottom === undefined) node = node.parent;
-    if (!node) throw new Error('No box with bottom padding found around the tabs.');
-    expect(StyleSheet.flatten(node.props.style)).toMatchObject({ height, paddingBottom: below });
+    await withFontScale(1, async () => {
+      await openApp();
+      // The nearest box around the tabs that floats: the bar itself.
+      let node = tab('Today').parent;
+      while (node && StyleSheet.flatten(node.props.style)?.bottom !== above) node = node.parent;
+      if (!node) throw new Error(`No box floating ${above} above the bottom.`);
+      expect(StyleSheet.flatten(node.props.style)).toMatchObject({ position: 'absolute', height: 76, marginHorizontal: 16 });
+    });
   });
 });

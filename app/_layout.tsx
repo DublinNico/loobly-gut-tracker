@@ -8,12 +8,13 @@ import { DefaultTheme, router, Stack, ThemeProvider, useRootNavigationState } fr
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect, useMemo } from 'react';
 import 'react-native-reanimated';
 
 import { DB_NAME, initDatabase, introSeen } from '@/db/db';
+import { AppearanceProvider, useTheme } from '@/hooks/useTheme';
 import { shouldShowIntro } from '@/lib/launch';
-import { colors } from '@/theme';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -28,19 +29,6 @@ export const unstable_settings = {
 // Order: fonts load -> database opens and migrates -> AppShell mounts and
 // hides the splash -> Today appears. Users only ever see the splash.
 SplashScreen.preventAutoHideAsync();
-
-// Navigation colours, so screen transitions never flash white or dark.
-const looblyTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: colors.olive,
-    background: colors.bg,
-    card: colors.card,
-    text: colors.ink,
-    border: colors.border,
-  },
-};
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
@@ -60,9 +48,12 @@ export default function RootLayout() {
     // ErrorBoundary above, and its Retry mounts the provider again, which
     // opens the database again. (The `useSuspense` mode would remember the
     // first failure and hand it straight back on every Retry.)
-    <SQLiteProvider databaseName={DB_NAME} onInit={openDatabase}>
-      <AppShell />
-    </SQLiteProvider>
+    // AppearanceProvider: light or dark, known before anything is drawn.
+    <AppearanceProvider>
+      <SQLiteProvider databaseName={DB_NAME} onInit={openDatabase}>
+        <AppShell />
+      </SQLiteProvider>
+    </AppearanceProvider>
   );
 }
 
@@ -98,6 +89,27 @@ function oneCopyPerEntry(name: string, params: { editId?: unknown; day?: unknown
  */
 function AppShell() {
   const db = useSQLiteContext();
+  const { colors, mode } = useTheme();
+  // Navigation colours, so screen transitions never flash the other mode.
+  const navTheme = useMemo(
+    () => ({
+      ...DefaultTheme,
+      dark: mode === 'dark',
+      colors: {
+        ...DefaultTheme.colors,
+        primary: colors.text,
+        background: colors.page,
+        card: colors.card,
+        text: colors.text,
+        border: colors.cardEdge,
+      },
+    }),
+    [colors, mode],
+  );
+  // What's behind every screen (it can show while a modal slides or the phone turns).
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.page).catch(() => {});
+  }, [colors.page]);
   // Navigating before the navigator is ready is ignored on a phone: wait for it.
   const navReady = !!useRootNavigationState()?.key;
   useEffect(() => {
@@ -114,8 +126,8 @@ function AppShell() {
   }, [db, navReady]);
 
   return (
-    <ThemeProvider value={looblyTheme}>
-      <StatusBar style="dark" />
+    <ThemeProvider value={navTheme}>
+      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <Stack>
         {/* Fade (not slide) when the intro hands over to Today; (tabs) is only ever
             shown this way after the intro, so nothing else changes. */}
@@ -135,8 +147,9 @@ function AppShell() {
         <Stack.Screen name="log-reflux" dangerouslySingular={oneCopyPerEntry} options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="check-in" dangerouslySingular options={{ presentation: 'modal', headerShown: false }} />
         {/* gestureEnabled: false = no swipe-down to dismiss on iOS, so the
-            user leaves Saved on purpose (CONTINUE or Undo). */}
+            user leaves Saved on purpose (Continue or Undo). */}
         <Stack.Screen name="saved" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="settings" dangerouslySingular options={{ presentation: 'modal', headerShown: false }} />
         {/* Development only (it redirects home in a release build). */}
         <Stack.Screen name="gallery" options={{ title: 'Component gallery' }} />
       </Stack>
