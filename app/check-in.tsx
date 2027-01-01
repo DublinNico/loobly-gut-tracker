@@ -74,8 +74,8 @@ import { spacing } from '@/theme';
 
 /** Gus's height at most, and what the rest of the screen needs. */
 const PICTURE = { max: 190, rest: 590 };
-/** Gus's face for each mood. */
 const WIDEST_MOOD = 44; // "Awful" under its tile, at the normal font size: with large text the faces wrap
+/** Gus's face for each mood. */
 const GUS_FACE: Record<Mood, MascotMood> = { 1: 'sad', 2: 'meh', 3: 'okay', 4: 'happy', 5: 'cheering' };
 
 export const DAY_NOT_STARTED = "That day hasn't started yet on this phone. Please check the phone's date and time.";

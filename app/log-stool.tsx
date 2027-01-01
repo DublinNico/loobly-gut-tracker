@@ -276,6 +276,9 @@ export default function LogStoolScreen() {
 
   // In edit mode, nothing can be saved until the entry has loaded.
   const editBlocked = editId !== null && edit.status !== 'ready';
+  // Until then the form is hidden too (as on Log heartburn): an empty form would
+  // look like the entry had lost its answers, and taps on it would be overwritten.
+  const showForm = !editBlocked;
   const canSave = form.bristolType !== null && !when.missing && !saving && !editBlocked;
 
   const picked = form.bristolType;
@@ -286,36 +289,39 @@ export default function LogStoolScreen() {
 
       <ScrollView ref={scrollRef} onLayout={card.onViewLayout}>
         {/* Group 1: the Bristol scale, a radio group (pick one). */}
-        <ColourTop color="topStool">
-          <Picked
-            height={pictureHeight}
-            title={picked ? bristolInfo(picked).label : 'Which is closest?'}
-            message={picked ? rangeSentence(picked) : 'Tap the picture that looks most like it.'}>
-            {picked ? (
-              <>
-                <BristolIcon type={picked} size={pictureHeight * DRAWING} />
-                <Ground width={pictureHeight * DRAWING * 0.78} />
-              </>
-            ) : (
-              <Mascot mood="thinking" size={pictureHeight / ASPECT} />
-            )}
-          </Picked>
-          <PictureRow label="Stool type" count={BRISTOL_TYPES.length} overflow="scroll">
-            {(width) =>
-              BRISTOL_TYPES.map((b) => (
-                <BristolOption
-                  key={b.type}
-                  type={b.type}
-                  width={width}
-                  selected={picked === b.type}
-                  onSelect={(type) => changeForm((f) => ({ ...f, bristolType: type }))}
-                />
-              ))
-            }
-          </PictureRow>
-        </ColourTop>
+        {showForm ? (
+          <ColourTop color="topStool">
+            <Picked
+              height={pictureHeight}
+              title={picked ? bristolInfo(picked).label : 'Which is closest?'}
+              message={picked ? rangeSentence(picked) : 'Tap the picture that looks most like it.'}>
+              {picked ? (
+                <>
+                  <BristolIcon type={picked} size={pictureHeight * DRAWING} />
+                  <Ground width={pictureHeight * DRAWING * 0.78} />
+                </>
+              ) : (
+                <Mascot mood="thinking" size={pictureHeight / ASPECT} />
+              )}
+            </Picked>
+            <PictureRow label="Stool type" count={BRISTOL_TYPES.length} overflow="scroll">
+              {(width) =>
+                BRISTOL_TYPES.map((b) => (
+                  <BristolOption
+                    key={b.type}
+                    type={b.type}
+                    width={width}
+                    selected={picked === b.type}
+                    onSelect={(type) => changeForm((f) => ({ ...f, bristolType: type }))}
+                  />
+                ))
+              }
+            </PictureRow>
+          </ColourTop>
+        ) : null}
 
         <LogBody onLayout={card.onBodyLayout}>
+          {editId && edit.status === 'loading' ? <AppText color="muted">Loading this entry…</AppText> : null}
           {editId && edit.status === 'missing' ? (
             <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
           ) : null}
@@ -325,28 +331,30 @@ export default function LogStoolScreen() {
           <TimeField when={when} />
 
           {/* Group 2: symptoms, checkboxes (tick any). */}
-          <Section title="Anything else?" onLayout={card.onSectionLayout}>
-            <View style={styles.chips}>
-              {SYMPTOM_CHIPS.map((c) => (
-                <Chip
-                  key={c.key}
-                  label={c.label}
-                  warning={c.warning}
-                  selected={form.symptoms[c.key]}
-                  onToggle={(on) => toggleSymptom(c.key, on)}
-                />
-              ))}
-            </View>
-            {/* Blood or Black ticked: the GP card shows right here, as on the
-                heartburn form. An edit goes back to Today or History (not Saved), which
-                only shows a small triangle, so this is where an edit sees it:
-                it scrolls into view, and TalkBack announces it. */}
-            {hasRedFlag(form.symptoms) ? (
-              <View accessibilityLiveRegion="polite" onLayout={(e) => card.onCardLayout(GP_CARD_TITLE, e)} testID="red-flag-note">
-                <GpCard />
+          {showForm ? (
+            <Section title="Anything else?" onLayout={card.onSectionLayout}>
+              <View style={styles.chips}>
+                {SYMPTOM_CHIPS.map((c) => (
+                  <Chip
+                    key={c.key}
+                    label={c.label}
+                    warning={c.warning}
+                    selected={form.symptoms[c.key]}
+                    onToggle={(on) => toggleSymptom(c.key, on)}
+                  />
+                ))}
               </View>
-            ) : null}
-          </Section>
+              {/* Blood or Black ticked: the GP card shows right here, as on the
+                  heartburn form. An edit goes back to Today or History (not Saved), which
+                  only shows a small triangle, so this is where an edit sees it:
+                  it scrolls into view, and TalkBack announces it. */}
+              {hasRedFlag(form.symptoms) ? (
+                <View accessibilityLiveRegion="polite" onLayout={(e) => card.onCardLayout(GP_CARD_TITLE, e)} testID="red-flag-note">
+                  <GpCard />
+                </View>
+              ) : null}
+            </Section>
+          ) : null}
         </LogBody>
       </ScrollView>
 
@@ -366,7 +374,10 @@ export default function LogStoolScreen() {
                 ? () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion })
                 : undefined
           }
-          accessibilityLabel={when.missing ? 'Save, choose a time first' : picked === null ? 'Save, pick a type first' : 'Save'}
+          // Only ask for a type while the types are on screen (not on an edit that hasn't loaded).
+          accessibilityLabel={
+            when.missing ? 'Save, choose a time first' : picked === null && showForm ? 'Save, pick a type first' : 'Save'
+          }
         />
         <TextLink
           label="Nothing passed"

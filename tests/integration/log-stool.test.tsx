@@ -712,4 +712,39 @@ describe('Changing an entry', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
     expect(await screen.findByText(/was deleted/)).toBeTruthy(); // read fine now: there is no entry 'x'
   });
+
+  it('TC-FR06-03 the form stays hidden until the entry has loaded; Try again brings back the real entry', async () => {
+    const id = await openEdit(); // a real, saved Type 4
+    await screen.unmount();
+    const db = mockState.db!.asExpo as unknown as Record<string, (sql: string, ...rest: unknown[]) => Promise<unknown>>;
+    const real = db.getFirstAsync;
+    const expectNoForm = () => {
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+      // Exactly "Save": TalkBack must not ask for a type that isn't on the screen.
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Tried, nothing passed' })).toBeDisabled();
+    };
+
+    // Still reading: it says so, with no empty form to tap on.
+    let failRead: (e: Error) => void = () => {};
+    db.getFirstAsync = () => new Promise((_, reject) => (failRead = reject));
+    await openLogStool({ editId: id });
+    expect(screen.getByText('Loading this entry…')).toBeTruthy();
+    expectNoForm();
+
+    // The read fails: an error and Try again, still no form.
+    await act(async () => failRead(new Error('disk I/O error')));
+    expect(screen.getByText("Couldn't load this entry.")).toBeTruthy();
+    expect(screen.queryByText('Loading this entry…')).toBeNull();
+    expectNoForm();
+
+    // Try again works: the saved answers are there, and Save is on.
+    db.getFirstAsync = real;
+    await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
+    expect(await screen.findByRole('radio', { name: /^Type 4:/ })).toBeChecked();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(6);
+    expect(screen.getByRole('button', SAVE)).toBeEnabled();
+    expect(screen.queryByText("Couldn't load this entry.")).toBeNull();
+  });
 });

@@ -24,7 +24,7 @@ Read this at the start of every session.
 | 9b | Add a forgotten entry to a past day (FR-29 #63) | ✅ Done (2027-01-01) |
 | Redesign | The "Gold" look on every screen, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
 | 10 | Badges on Insights and Saved (FR-21 #25) | ✅ Done (2027-01-01) |
-| Redesign 2 | "Big Gus": one strong colour per screen, big pictures, few boxes, in light and dark (`docs/REDESIGN.md`) | 🔶 Built, last checks open |
+| Redesign 2 | "Big Gus": one strong colour per screen, big pictures, few boxes, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
 | 11+ | Medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
@@ -50,6 +50,7 @@ One list for everything that must be done before the first Play Store build. Tic
 - History: each day is coloured by its stools, with a sign as well as the colour.
 - New "Chest pain" option on Log heartburn. Ticking it shows when to call 112 or 999.
 - No new packages and no change to the database tables. One new read-only query, for History's colours.
+- Tests: 1171 (was 1105). Phone test ✅.
 
 **Decisions** (made while testing)
 - Water is counted in glasses, not litres. Tap the amount to remove a glass, remove all or change the goal.
@@ -60,15 +61,14 @@ One list for everything that must be done before the first Play Store build. Tic
 
 **Fixed after the reviews and phone tests**
 - Warning cards scroll into view when ticked (Blood, Black and the heartburn ones).
-- Large text no longer splits mood names or calendar days. Today's log is fixed in the code (`logRow` in `lib/layout.ts`), still to be checked.
+- Large text no longer splits mood names or calendar days. Today's log is fixed too (`logRow` in `lib/layout.ts`), checked on the phone.
 - Today moves on by itself at midnight.
 - An entry that can't be read for Edit says so, with Try again, instead of "deleted".
 - The screen reader hears a failed "Remove a glass", and both warnings on an entry that has two.
+- Log stool hides its form until the entry being edited has loaded, as Log heartburn does. Try again brings back the real entry.
+- On both of those screens, the screen reader no longer asks for a choice that isn't on the screen.
 
 **Left over**
-- Today's log with large text: run all the tests, type-check and lint, and check it on the phone. The last full run (1,169 passed) was before this fix.
-- Log stool: hide the form until the entry being edited has loaded (as Log heartburn does), with a test that Try again brings back the real entry.
-- Check-in: move the comment "Gus's face for each mood" back above `GUS_FACE`.
 - README pictures still show the Gold look.
 - `CHANGELOG.md` needs catching up.
 - Nothing opens Settings yet.

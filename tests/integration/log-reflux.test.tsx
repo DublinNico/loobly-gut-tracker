@@ -454,16 +454,21 @@ describe('Chest pain (Scenario 4)', () => {
 
 describe('Opening an entry to change it', () => {
   it('TC-FR06-03 says so while it loads, when it was deleted, and when it cannot be read', async () => {
+    // Exactly "Save": TalkBack must not ask for a choice that isn't on the screen.
+    const expectPlainSave = () => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     await openLog({ editId: 'unknown' });
     expect(await screen.findByText("This entry was deleted, so it can't be changed.")).toBeTruthy();
+    expectPlainSave();
 
     breakReads('FROM reflux_log r WHERE r.id = ? AND', 'hang');
     await openLog({ editId: 'x' });
     expect(screen.getByText('Loading this entry…')).toBeTruthy();
+    expectPlainSave();
 
     breakReads('FROM reflux_log');
     await openLog({ editId: 'x' });
     expect(await screen.findByText("Couldn't load this entry.")).toBeTruthy();
+    expectPlainSave();
   });
 });
 

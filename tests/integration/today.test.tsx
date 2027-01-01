@@ -297,13 +297,13 @@ describe('Log stool in edit mode', () => {
     mockState.db!.raw.prepare(SQL.softDeleteStool).run(new Date().toISOString(), new Date().toISOString(), 'a');
     await openEdit('a');
     expect(await screen.findByText("This entry was deleted, so it can't be changed.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole('radio', { name: /^Type 6:/ }));
+    expect(screen.queryAllByRole('radio')).toHaveLength(0); // no form: there is nothing to change
     expect(screen.getByRole('button', { name: /^Save/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Tried, nothing passed' })).toBeDisabled();
     expect(rows()).toHaveLength(1);
   });
 
-  it('TC-FR06-03 an entry undone WHILE editing is not changed, and the form stays with an error', async () => {
+  it('TC-FR06-03 an entry undone WHILE editing is not changed, and the screen stays open with an error', async () => {
     addEntry('a', { bristolType: 4 });
     await openEdit('a');
     await waitFor(() => expect(screen.getByRole('radio', { name: /^Type 4:/ })).toBeChecked());

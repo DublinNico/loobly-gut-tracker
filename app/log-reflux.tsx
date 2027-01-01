@@ -352,8 +352,13 @@ export default function LogRefluxScreen() {
           onPress={() => saveEntry(toNewReflux(form, when.moment()))}
           disabled={!canSave}
           onPressDisabled={needsTime ? scrollToTime : form.severity === null && showForm && !saving ? scrollToTop : undefined}
+          // Only ask how bad it was while the flames are on screen (not on an edit that hasn't loaded).
           accessibilityLabel={
-            when.missing ? 'Save, choose a time first' : form.severity === null ? 'Save, pick how bad it was first' : 'Save'
+            when.missing
+              ? 'Save, choose a time first'
+              : form.severity === null && showForm
+                ? 'Save, pick how bad it was first'
+                : 'Save'
           }
         />
         <TextLink
