@@ -15,11 +15,12 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
+import { CalendarArrow } from '@/components/CalendarArrow';
 import { CalendarGrid } from '@/components/CalendarGrid';
 import { Chip } from '@/components/Chip';
 import { ChunkyButton } from '@/components/ChunkyButton';
@@ -27,7 +28,7 @@ import { DayLog, LoadError } from '@/components/DayLog';
 import { useHistory } from '@/hooks/useHistory';
 import { dayLabel, periodLabel } from '@/lib/calendar';
 import { formatWater } from '@/lib/water';
-import { colors, screenEdge, spacing, touchTarget, typeScale } from '@/theme';
+import { colors, screenEdge, spacing, typeScale } from '@/theme';
 
 export default function HistoryScreen() {
   const db = useSQLiteContext();
@@ -41,14 +42,30 @@ export default function HistoryScreen() {
       load();
     }, [load, refreshToday]),
   );
-  // Back from the background, perhaps the next morning (focus doesn't fire then).
+  // Left open past midnight, or back from the background: move on to the new day.
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waitForMidnight = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      // Day + 1 at 00:00 local time, so a 23- or 25-hour day is right too.
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(() => {
+        refreshToday();
+        waitForMidnight();
+      }, midnight.getTime() - now.getTime());
+    };
+    waitForMidnight();
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       refreshToday();
-      load();
+      load(); // focus doesn't fire when the app comes back
+      waitForMidnight(); // timers can stand still while the phone sleeps: count again
     });
-    return () => sub.remove();
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
   }, [load, refreshToday]);
 
   const isToday = selected === today;
@@ -70,11 +87,16 @@ export default function HistoryScreen() {
             </View>
           </View>
           <View style={styles.period}>
-            <Arrow label={`Previous ${view}`} path="M15 5l-7 7 7 7" onPress={() => history.move(-1)} />
+            <CalendarArrow direction="back" label={`Previous ${view}`} onPress={() => history.move(-1)} />
             <AppText weight="extraBold" style={styles.periodText} accessibilityLiveRegion="polite">
               {periodLabel(view, selected)}
             </AppText>
-            <Arrow label={`Next ${view}`} path="M9 5l7 7-7 7" onPress={() => history.move(1)} disabled={!history.canGoNext} />
+            <CalendarArrow
+              direction="forward"
+              label={`Next ${view}`}
+              onPress={() => history.move(1)}
+              disabled={!history.canGoNext}
+            />
           </View>
           <CalendarGrid
             days={history.days}
@@ -114,24 +136,6 @@ export default function HistoryScreen() {
   );
 }
 
-/** A round-ended arrow, big enough to tap. */
-function Arrow(props: { label: string; path: string; onPress: () => void; disabled?: boolean }) {
-  const { label, path, onPress, disabled = false } = props;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.arrow, pressed && styles.arrowPressed, disabled && styles.arrowOff]}>
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden>
-        <Path d={path} stroke={colors.ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: screenEdge, paddingTop: spacing.md, paddingBottom: spacing.xl, gap: spacing.lg },
@@ -141,8 +145,5 @@ const styles = StyleSheet.create({
   views: { flexDirection: 'row', gap: spacing.sm },
   period: { flexDirection: 'row', alignItems: 'center' },
   periodText: { ...typeScale.body, flex: 1, textAlign: 'center' },
-  arrow: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: touchTarget / 2 },
-  arrowPressed: { backgroundColor: colors.track },
-  arrowOff: { opacity: 0.3 },
   water: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

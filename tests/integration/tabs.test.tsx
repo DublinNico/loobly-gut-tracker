@@ -68,6 +68,7 @@ describe('The bottom menu', () => {
     // The nearest box around the tabs that has the bar's own padding.
     let node = tab('Today').parent;
     while (node && StyleSheet.flatten(node.props.style)?.paddingBottom === undefined) node = node.parent;
-    expect(StyleSheet.flatten(node!.props.style)).toMatchObject({ height, paddingBottom: below });
+    if (!node) throw new Error('No box with bottom padding found around the tabs.');
+    expect(StyleSheet.flatten(node.props.style)).toMatchObject({ height, paddingBottom: below });
   });
 });

@@ -7,11 +7,11 @@
 // Days still to come are faded and can't be tapped.
 // =============================================================================
 
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { dayNumber, LOG_KIND_LABEL, LOG_KINDS, spokenDay, type DayMarks, type LogKind } from '@/lib/calendar';
-import { colors, radii, spacing, touchTarget, type ColorName } from '@/theme';
+import { colors, radii, screenEdge, spacing, touchTarget, type ColorName } from '@/theme';
 
 /** Each kind's dot: the same colour as its tile on Today. */
 const DOT: Record<LogKind, ColorName> = {
@@ -36,8 +36,12 @@ type CalendarGridProps = {
 
 export function CalendarGrid({ days, marks, selected, today, month, onSelect }: CalendarGridProps) {
   const weeks = Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
+  // Seven full-size buttons need 308dp. On a very narrow phone (under 348dp) the
+  // calendar borrows the missing room from the screen's side edges.
+  const room = useWindowDimensions().width - 2 * screenEdge;
+  const borrowed = Math.max(0, (7 * touchTarget - room) / 2);
   return (
-    <View style={styles.grid}>
+    <View testID="calendar-grid" style={[styles.grid, { marginHorizontal: -borrowed }]}>
       {/* The letters help the eye; TalkBack hears the weekday with each day. */}
       <View style={styles.week} aria-hidden>
         {LETTERS.map((letter, i) => (
@@ -97,7 +101,7 @@ export function CalendarGrid({ days, marks, selected, today, month, onSelect }: 
   );
 }
 
-const DOT_SIZE = 5;
+const DOT_SIZE = radii.calendarDot * 2;
 
 const styles = StyleSheet.create({
   grid: { gap: spacing.xs },
@@ -118,7 +122,7 @@ const styles = StyleSheet.create({
   future: { opacity: 0.4 },
   // A fixed height, so days with and without dots keep their numbers in line.
   dots: { flexDirection: 'row', gap: spacing.xxs, height: DOT_SIZE },
-  dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: DOT_SIZE },
+  dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: radii.calendarDot },
   key: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: spacing.md, marginTop: spacing.xs },
   keyItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });

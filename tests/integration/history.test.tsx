@@ -6,7 +6,7 @@
 // =============================================================================
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, Dimensions, StyleSheet } from 'react-native';
 
 import HistoryScreen from '@/app/(tabs)/history';
 import TodayScreen from '@/app/(tabs)/index';
@@ -14,6 +14,7 @@ import CheckInScreen from '@/app/check-in';
 import LogStoolScreen from '@/app/log-stool';
 import { SQL } from '@/db/queries';
 import { offsetMinutesAt } from '@/lib/localDay';
+import { touchTarget } from '@/theme';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
 const mockState: { db: TestDb | null; params: Record<string, string> } = { db: null, params: {} };
@@ -271,6 +272,54 @@ describe('History', () => {
     expect(await screen.findByText(moved)).toBeTruthy();
     expect(screen.getByText(sleep)).toBeTruthy();
     if (heading) expect(screen.getByText(heading)).toBeTruthy();
+  });
+
+  // BVA around 348dp, where seven 44dp buttons just fit inside the normal edges.
+  it.each([320, 347, 348, 360, 412])('TC-FR29-11 on a %s dp wide phone every day is at least 44 wide', async (width) => {
+    const window = Dimensions.get('window');
+    Dimensions.set({ window: { ...window, width } });
+    try {
+      await render(<HistoryScreen />);
+      await screen.findByText('Nothing logged yet today.');
+      // The room the grid gets: the phone, less every side padding and margin around it.
+      let edges = 0;
+      let box: ReturnType<typeof screen.getByTestId> | null = screen.getByTestId('calendar-grid');
+      for (; box; box = box.parent) {
+        const style = StyleSheet.flatten([box.props.style, box.props.contentContainerStyle]);
+        edges += Number(style?.paddingHorizontal ?? 0) + Number(style?.marginHorizontal ?? 0);
+      }
+      expect(edges).toBeGreaterThanOrEqual(0); // never past the phone's edge
+      expect((width - 2 * edges) / 7).toBeGreaterThanOrEqual(touchTarget);
+      expect(StyleSheet.flatten(day(/today/).props.style)).toMatchObject({ flex: 1 }); // seven equal shares
+    } finally {
+      await act(async () => Dimensions.set({ window }));
+    }
+  });
+
+  it('TC-FR29-07 left open, today moves on at midnight, and again the next night', async () => {
+    await render(<HistoryScreen />);
+    await screen.findByText('Nothing logged yet today.');
+    await act(async () => void jest.advanceTimersByTime(12 * 3_600_000 - 1)); // 1 ms before
+    expect(day(/^Thursday 31 December, today/)).toBeSelected();
+    await act(async () => void jest.advanceTimersByTime(1));
+    expect(day(/^Friday 1 January, today/)).toBeSelected();
+    await act(async () => void jest.advanceTimersByTime(24 * 3_600_000));
+    expect(day(/^Saturday 2 January, today/)).toBeSelected();
+  });
+
+  it('TC-FR29-07 still moves on at midnight when the phone slept earlier in the evening', async () => {
+    let wake: (state: 'active') => void = () => {};
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      wake = listener as typeof wake;
+      return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
+    });
+    jest.setSystemTime(new Date(2026, 11, 31, 22, 0));
+    await render(<HistoryScreen />);
+    await screen.findByText('Nothing logged yet today.');
+    jest.setSystemTime(new Date(2026, 11, 31, 23, 0)); // asleep: the clock moves, the timers don't
+    await act(async () => wake('active'));
+    await act(async () => void jest.advanceTimersByTime(3_600_000));
+    expect(day(/^Friday 1 January, today/)).toBeSelected();
   });
 
   it('TC-FR29-07 after midnight, back from the background, today moves on', async () => {

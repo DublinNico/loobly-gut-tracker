@@ -45,7 +45,7 @@ One list for everything that must be done before the first Play Store build. Tic
 - Today and History share one entry list (`components/DayLog.tsx`).
 - A past day's check-in shows its day and asks "Moved that day?" and "Sleep the night before".
 - From the last review: the heartburn buttons stack at very large font sizes, and the space under the menu has a test.
-- Tests: 923 (was 879). Phone test ✅.
+- Tests: 932 (was 879). Phone test ✅.
 
 **Decisions**
 - Today stays about today only. New logs start from Today.

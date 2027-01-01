@@ -285,6 +285,7 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | A slow read, or a delete that finishes late, never replaces a newer day or view; after midnight today moves on | TC-FR29-07 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
 | On the phone: go back a month, edit and delete an old entry, then check Today's streak and XP | TC-FR29-08 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
 | Editing a past day's check-in names the day and asks about "that day" and "the night before"; today's still says "today" | TC-FR29-09 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
+| Every day in the calendar is at least 44 dp wide (BVA: 320, 347, 348, 360 and 412 dp phones) | TC-FR29-11 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
 | On the phone: open an old check-in from History and read its questions | TC-FR29-10 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
 
 ## Not yet traced
