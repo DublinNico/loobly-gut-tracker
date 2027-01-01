@@ -56,7 +56,7 @@ One list for everything that must be done before the first Play Store build. Tic
 **Left over**
 - Nothing opens Settings (`app/settings.tsx`) since the switch replaced the gear. It needs a way in when there's more to set; that also brings back "Match my phone".
 - Insights is only restyled: its charts are their own stage.
-- README pictures still show the old look.
+- Done: the README pictures have the new look. Built screens are real captures with made-up entries, in light and dark; planned screens, the website and the architecture picture are restyled designs. The Bristol, example day and flow pictures are redrawn in `docs/readme/`.
 
 **Next:** badges (FR-21 #25).
 
@@ -95,7 +95,7 @@ One list for everything that must be done before the first Play Store build. Tic
 
 **Left over**
 - If a delete fails just as you change day, no error shows (the entry is still there). Very rare, so accepted.
-- The Log stool flow diagram still starts at the old Log tab; the README says so.
+- Done in the redesign: the README's Log stool flow is a new picture that starts at Today (`docs/readme/flow.svg`).
 
 **Next:** 9b, add a forgotten entry to a past day, with its own time. Then badges (FR-21 #25).
 
