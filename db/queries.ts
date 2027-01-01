@@ -32,6 +32,25 @@ export const SQL = {
     UNION SELECT ${LOCAL_DAY_SQL} FROM check_in_log WHERE deleted_at IS NULL
     UNION SELECT ${LOCAL_DAY_SQL} FROM water_log WHERE deleted_at IS NULL
     ORDER BY day DESC`,
+  // History's dots (Stage 9a): which kinds of live log each local day has,
+  // from one day to another. Each part takes the same four values: a UTC range
+  // that surely contains those days (so the logged_at index is used), then the
+  // first and last local day.
+  dayMarks: (
+    [
+      ['stool', 'stool_log'],
+      ['meal', 'meal_log'],
+      ['reflux', 'reflux_log'],
+      ['checkin', 'check_in_log'],
+      ['water', 'water_log'],
+    ] as const
+  )
+    .map(
+      ([kind, table]) => `
+    SELECT DISTINCT ${LOCAL_DAY_SQL} AS day, '${kind}' AS kind FROM ${table}
+    WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?`,
+    )
+    .join(' UNION ALL '),
   // XP (Stage 8): live logs of each kind, ever. Water counts local DAYS, not glasses.
   logCounts: `
     SELECT

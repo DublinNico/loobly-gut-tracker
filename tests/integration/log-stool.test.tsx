@@ -94,7 +94,7 @@ type Row = { id: string; passed: number; bristol_type: number | null; straining:
 const rows = () => mockState.db!.raw.prepare('SELECT * FROM stool_log').all() as Row[];
 const liveCount = () => rows().filter((r) => r.deleted_at === null).length;
 
-/** Opens Log stool, as if from the Log tab (or from Undo, with params). */
+/** Opens Log stool, as if from Today (or from Undo, with params). */
 async function openLogStool(params: Record<string, string | string[]> = {}) {
   mockState.params = params;
   await render(<LogStoolScreen />);

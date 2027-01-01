@@ -3,16 +3,17 @@
 // -----------------------------------------------------------------------------
 // As in the wireframes (Main.png): a coloured icon with no words, and a soft
 // tinted box round the open tab. TalkBack still says the name ("Today, tab,
-// selected"). The drawings come from assets/svg/icons/tab-*.svg.
+// selected"). The drawings come from assets/svg/icons/tab-*.svg,
+// except History's calendar.
 // =============================================================================
 
 import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, type GestureResponderEvent } from 'react-native';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import Svg, { G, Path, Rect } from 'react-native-svg';
 
 import { colors, radii, type ColorName } from '@/theme';
 
-export type TabName = 'Today' | 'Log' | 'Medicines' | 'Insights';
+export type TabName = 'Today' | 'History' | 'Medicines' | 'Insights';
 
 /** Each tab's drawing, and the open tab's box: its fill and its thin edge. */
 const TABS: Record<TabName, { icon: ReactElement; fill: ColorName; edge: ColorName }> = {
@@ -21,11 +22,13 @@ const TABS: Record<TabName, { icon: ReactElement; fill: ColorName; edge: ColorNa
     fill: 'oliveTint',
     edge: 'oliveTintEdge',
   },
-  Log: {
+  History: {
     icon: (
       <>
-        <Circle cx={12} cy={12} r={10} fill={colors.terracotta} />
-        <Path d="M12 7v10M7 12h10" stroke={colors.white} strokeWidth={3} strokeLinecap="round" />
+        {/* A calendar. Ours, not from the pack: the wireframes had a "+" (Log) here. */}
+        <Rect x={3} y={5} width={18} height={16} rx={3.5} fill={colors.terracotta} />
+        <Path d="M8 3v4M16 3v4" stroke={colors.terracottaShadow} strokeWidth={2.6} strokeLinecap="round" />
+        <Path d="M7 12h2M11 12h2M15 12h2M7 16.5h2M11 16.5h2" stroke={colors.white} strokeWidth={2.6} strokeLinecap="round" />
       </>
     ),
     fill: 'terracottaTint',

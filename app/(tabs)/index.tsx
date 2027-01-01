@@ -45,23 +45,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { ChunkyButton } from '@/components/ChunkyButton';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { DayLog, type DayListState } from '@/components/DayLog';
 import { LogTile } from '@/components/LogTile';
 import { DailyGoals, HabitChips, SpeechBubble, StatsBar } from '@/components/TodayParts';
 import { Mascot } from '@/components/Mascot';
-import { TimelineItem } from '@/components/TimelineItem';
 import { GoalCelebration } from '@/components/GoalCelebration';
 import { WaterControls } from '@/components/WaterControls';
 import { WaterGoalSheet } from '@/components/WaterGoalSheet';
-import {
-  listDayEntries,
-  softDeleteCheckIn,
-  softDeleteMeal,
-  softDeleteReflux,
-  softDeleteStool,
-  type DayEntries,
-  type DayEntry,
-} from '@/db/db';
+import { listDayEntries } from '@/db/db';
 import { dailyGoals, dayRange, todayGreeting } from '@/lib/today';
 import { DEFAULT_WATER_GOAL_ML } from '@/lib/water';
 import { takeScrollTodayToTop } from '@/lib/todayScroll';
@@ -77,37 +68,9 @@ const FADE_IN_MS = 250;
 /** A tile narrower than this squashes its word ("Heartburn"): wrap instead. */
 const TILE_MIN_WIDTH = 104;
 
-/** The log screen that edits each kind of entry. */
-const EDIT_SCREEN = {
-  stool: '/log-stool',
-  meal: '/log-meal',
-  reflux: '/log-reflux',
-  checkin: '/check-in',
-} as const satisfies Record<DayEntry['kind'], string>;
-
-/** How Delete hides each kind of entry (soft delete). */
-const SOFT_DELETE = {
-  stool: softDeleteStool,
-  meal: softDeleteMeal,
-  reflux: softDeleteReflux,
-  checkin: softDeleteCheckIn,
-} as const satisfies Record<DayEntry['kind'], unknown>;
-
-/** The list: still loading, loaded (maybe without one kind), or the read failed. */
-type ListState =
-  | { status: 'loading' }
-  | ({ status: 'loaded' } & DayEntries)
-  | { status: 'failed' };
-
 export default function TodayScreen() {
   const db = useSQLiteContext();
-  const [list, setList] = useState<ListState>({ status: 'loading' });
-  // The entry waiting for "Delete this entry?", or null when the dialog is closed.
-  const [pendingDelete, setPendingDelete] = useState<DayEntry | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Instant guard against a double tap (state only updates on the next render).
-  const deletingRef = useRef(false);
+  const [list, setList] = useState<DayListState>({ status: 'loading' });
 
   // ---- Water (Stage 7): + Glass of water, − and Remove all (hooks/useTodayWater.ts) ----
   const water = useTodayWater(db);
@@ -193,25 +156,6 @@ export default function TodayScreen() {
     });
     return () => sub.remove();
   }, [load]);
-
-  /** "Delete": soft delete (the row is kept, hidden everywhere), then reload. */
-  async function confirmDelete() {
-    const item = pendingDelete;
-    setPendingDelete(null);
-    if (!item || deletingRef.current) return;
-    deletingRef.current = true;
-    setDeleting(true);
-    setError(null);
-    try {
-      await SOFT_DELETE[item.kind](db, item.entry.id);
-      await load();
-    } catch {
-      setError("Couldn't delete. Please try again.");
-    } finally {
-      deletingRef.current = false;
-      setDeleting(false);
-    }
-  }
 
   // First show (e.g. straight after the intro): wait until today's entries and
   // water have both answered, then fade everything in together, instead of the
@@ -332,49 +276,7 @@ export default function TodayScreen() {
             <AppText weight="black" style={styles.subtitle} accessibilityRole="header">
               Today&apos;s log
             </AppText>
-            {error ? (
-              <AppText color="brickText" accessibilityLiveRegion="polite">
-                {error}
-              </AppText>
-            ) : null}
-            {list.status === 'failed' ? (
-              <>
-                <AppText color="brickText">Couldn&apos;t load today&apos;s log.</AppText>
-                <ChunkyButton label="Try again" variant="outline" onPress={load} />
-              </>
-            ) : null}
-            {list.status === 'loaded' && list.mealsFailed ? (
-              <>
-                <AppText color="brickText">Couldn&apos;t load today&apos;s meals.</AppText>
-                <ChunkyButton label="Try again" variant="outline" onPress={load} />
-              </>
-            ) : null}
-            {list.status === 'loaded' && list.refluxFailed ? (
-              <>
-                <AppText color="brickText">Couldn&apos;t load today&apos;s heartburn logs.</AppText>
-                <ChunkyButton label="Try again" variant="outline" onPress={load} />
-              </>
-            ) : null}
-            {list.status === 'loaded' && list.checkInsFailed ? (
-              <>
-                <AppText color="brickText">Couldn&apos;t load today&apos;s check-in.</AppText>
-                <ChunkyButton label="Try again" variant="outline" onPress={load} />
-              </>
-            ) : null}
-            {list.status === 'loaded' && entries.length === 0 && !partial ? (
-              <AppText color="muted">Your entries for today will show here.</AppText>
-            ) : null}
-            {entries.map((item) => (
-              <TimelineItem
-                key={`${item.kind}-${item.entry.id}`}
-                item={item}
-                disabled={deleting}
-                onEdit={() =>
-                  router.push({ pathname: EDIT_SCREEN[item.kind], params: { editId: item.entry.id } })
-                }
-                onDelete={() => setPendingDelete(item)}
-              />
-            ))}
+            <DayLog list={list} whose="today's" emptyText="Your entries for today will show here." reload={load} />
           </View>
 
           {/* Development builds only: the old component gallery and DB tools. */}
@@ -388,15 +290,6 @@ export default function TodayScreen() {
         </ScrollView>
       </Animated.View>
 
-      <ConfirmDialog
-        visible={pendingDelete !== null}
-        title="Delete this entry?"
-        message="It will be removed from today and from your insights."
-        cancelLabel="Keep it"
-        confirmLabel="Delete"
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={confirmDelete}
-      />
       {/* #53: the goal picker and the "goal reached" popup (each dims Today behind it). */}
       <WaterGoalSheet
         visible={goalPickerOpen}

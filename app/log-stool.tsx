@@ -11,9 +11,9 @@
 // Route params:
 //   undoneId=<id>  Opened by Undo on the Saved screen: pre-fill the form with
 //                  that (already soft-deleted) entry, so a mistake is quick to fix.
-//   editId=<id>    Opened by Edit on the Today timeline (Stage 4): load that LIVE
+//   editId=<id>    Opened by Edit on Today or in History: load that LIVE
 //                  entry, and SAVE updates it (same time) and goes back to
-//                  Today, without the Saved screen.
+//                  that screen, without the Saved screen.
 //
 // Leaving with unsaved choices (X, Android Back, closing the tab on web)
 // asks "Discard this log?" first. An untouched form closes straight away.
@@ -202,7 +202,7 @@ export default function LogStoolScreen() {
     try {
       const entry = toNewStool(form, passed, new Date()); // 2. form -> entry (pure)
       if (editId) {
-        // Edit: change the entry in place (its time stays), then back to Today.
+        // Edit: change the entry in place (its time stays), then back to Today or History.
         if (!(await updateStool(db, editId, entry))) {
           // Deleted meanwhile (e.g. on another screen): trying again can't help.
           savingRef.current = false;
@@ -293,7 +293,7 @@ export default function LogStoolScreen() {
             ))}
           </View>
           {/* Blood or Black ticked: the GP card shows right here, as on the
-              heartburn form. An edit goes back to Today (not Saved), and Today
+              heartburn form. An edit goes back to Today or History (not Saved), which
               only shows a small triangle, so this is where an edit sees it. */}
           {hasRedFlag(form.symptoms) ? <GpCard /> : null}
         </View>

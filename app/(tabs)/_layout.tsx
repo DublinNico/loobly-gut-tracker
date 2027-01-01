@@ -7,7 +7,7 @@ import { colors, spacing } from '@/theme';
 /** The four tabs, in order: the route file's name and what TalkBack calls it. */
 const TABS: { name: string; title: TabName }[] = [
   { name: 'index', title: 'Today' },
-  { name: 'log', title: 'Log' },
+  { name: 'history', title: 'History' },
   { name: 'medicines', title: 'Medicines' },
   { name: 'insights', title: 'Insights' },
 ];

@@ -50,7 +50,8 @@ import { pendingMigrations } from '@/lib/migrate';
 import type { NewMeal } from '@/lib/meal';
 import type { NewReflux } from '@/lib/reflux';
 import type { NewStool } from '@/lib/stool';
-import { dayRange, type DayRange } from '@/lib/today';
+import { LOG_KINDS, type DayMarks, type LogKind } from '@/lib/calendar';
+import { dayRange, dayRangeFor, type DayRange } from '@/lib/today';
 import { DEFAULT_WATER_GOAL_ML, GLASS_ML } from '@/lib/water';
 import type { LogCounts } from '@/lib/xp';
 
@@ -616,6 +617,26 @@ export async function listDayEntries(db: SQLiteDatabase, range: DayRange): Promi
     refluxFailed: reflux === null,
     checkInsFailed: checkIns === null,
   };
+}
+
+/**
+ * Which kinds of live log each local day has, from `first` to `last` (both
+ * included), for History's dots. Days with nothing aren't in the map.
+ * O(k) for k logs in that period.
+ */
+export async function getDayMarks(db: SQLiteDatabase, first: string, last: string): Promise<DayMarks> {
+  const args = [dayRangeFor(first).fromIso, dayRangeFor(last).toIso, first, last];
+  const rows = await db.getAllAsync<{ day: string; kind: LogKind }>(
+    SQL.dayMarks,
+    LOG_KINDS.flatMap(() => args), // the same four values for each kind's part
+  );
+  const marks = new Map<string, Set<LogKind>>();
+  for (const { day, kind } of rows) {
+    const kinds = marks.get(day);
+    if (kinds) kinds.add(kind);
+    else marks.set(day, new Set([kind]));
+  }
+  return marks;
 }
 
 // ---------------------------------------------------------------------------

@@ -10,7 +10,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import * as Haptics from 'expo-haptics';
 
 import TodayScreen from '@/app/(tabs)/index';
-import LogScreen from '@/app/(tabs)/log';
 import CheckInScreen from '@/app/check-in';
 import SavedScreen from '@/app/saved';
 import { saveCheckIn, softDeleteCheckIn } from '@/db/db';
@@ -356,19 +355,6 @@ describe('midnight passes while the screen is open', () => {
     expect(rows()).toHaveLength(1);
     expect(rows()[0].mood).toBe(1);
     expect(savedAt()).toEqual([{ logged_at: BEFORE.toISOString() }]);
-  });
-});
-
-describe('the Log tab', () => {
-  it.each([
-    ['Log a stool', '/log-stool'],
-    ['Log a meal', '/log-meal'],
-    ['Log heartburn', '/log-reflux'],
-    ['Mood check-in', '/check-in'],
-  ])('"%s" opens %s', async (name, route) => {
-    await render(<LogScreen />);
-    await press('button', name);
-    expect(router.push).toHaveBeenCalledWith(route);
   });
 });
 

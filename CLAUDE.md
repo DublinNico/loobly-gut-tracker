@@ -55,7 +55,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 
 ## Folder layout
 
-- `app/` routes (tabs: index = Today, log, medicines, insights; modals: log-stool, log-meal, log-reflux, check-in, saved; onboarding stack shown once before tabs)
+- `app/` routes (tabs: index = Today, history, medicines, insights; modals: log-stool, log-meal, log-reflux, check-in, saved; onboarding stack shown once before tabs)
 - `components/` ChunkyButton, Chip, ProgressBar, Mascot, Card
 - `db/` schema.sql, db.ts (all queries live here)
 - `lib/` pure logic (streak, xp, insights, entitlement) + tests
@@ -77,7 +77,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
   - title 24/31: screen and card titles
   - body 16/26: default text, buttons, inputs
   - small 13/20: captions, timestamps, chips
-  - tiny 12/16: tab bar labels only
+  - tiny 12/16: not used now (the tab bar has icons only)
   - Respect the phone's font size setting: never turn off font scaling, and let text wrap rather than cut off. One exception: the streak, XP and water numbers at the top of Today always share one line; they grow with the font size until the line is full (`lib/statsBar.ts`).
 - Touch targets ≥ 44px. Text contrast ≥ 4.5:1.
 - Reference phone: Samsung Galaxy A27 (6.7", 1080×2340, ~412×892 dp). Wireframes are drawn at 412×892. On every screen, the content area scrolls and the action buttons (SAVE, DONE, footers, tab bar) stay pinned and visible; test layouts at this size and at a small phone (360×780).

@@ -10,8 +10,8 @@
 //
 // Route params, same as Log stool:
 //   undoneId=<id>  Opened by Undo on Saved: pre-fill with that undone meal.
-//   editId=<id>    Opened by Edit on Today: load that live meal; SAVE MEAL
-//                  updates it (same time) and goes back to Today.
+//   editId=<id>    Opened by Edit on Today or in History: load that live meal; SAVE MEAL
+//                  updates it (same time) and goes back there.
 //
 // Leaving with unsaved choices asks "Discard this log?" first (the same rules
 // as Log stool: leaveDecision in lib/stool.ts).

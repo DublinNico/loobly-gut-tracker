@@ -1,5 +1,5 @@
 // =============================================================================
-// components/TimelineItem.tsx: one entry on the Today timeline (Stage 4)
+// components/TimelineItem.tsx: one entry in a day's log (Today, History)
 // -----------------------------------------------------------------------------
 // Shows the time, a drawing (Bristol type, a plate for a meal, a flame for
 // heartburn, a face for a check-in), what it was and its details (symptoms, food tags or heartburn
@@ -11,7 +11,7 @@
 // (or tags), no words on screen
 // (the full GP card shows on Saved). TalkBack still hears "Worth a chat with
 // your GP" / "Contact your GP soon" as part of the entry. It also marks an
-// edit that adds a red flag (an edit goes back to Today, not to Saved).
+// edit that adds a red flag (an edit goes back to the log, not to Saved).
 // Never a diagnosis; no sound.
 // =============================================================================
 
