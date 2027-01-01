@@ -5,9 +5,9 @@
 //   Gus on a blue circle (cheering, or calm after a red flag) · heading · Gus's message
 //   GP card (blood or black stool, FR-17; trouble swallowing or vomiting
 //   with heartburn, FR-03 Scenario 3)
-//   streak and XP cards (Stage 8, FR-13), never beside a GP card
+//   streak and XP cards (Stage 8, FR-13), then any badge this entry earned
+//   (Stage 10, FR-21), never beside a GP card
 //   pinned: Continue + "Logged by mistake? Undo"
-// Not yet: badge progress (with badges, FR-21), so no made-up numbers now.
 //
 // Route params:
 //   id=<the entry just saved>. With no usable id, or an id that isn't a live
@@ -34,6 +34,7 @@ import { Confetti } from '@/components/Confetti';
 import { GpCard } from '@/components/GpCard';
 import { LogFooter } from '@/components/LogScreenParts';
 import { Mascot } from '@/components/Mascot';
+import { NewBadgeCard } from '@/components/NewBadgeCard';
 import { PillButton } from '@/components/PillButton';
 import { RewardTiles } from '@/components/RewardTiles';
 import {
@@ -47,6 +48,7 @@ import {
   softDeleteStool,
 } from '@/db/db';
 import type { SavedCheckIn, SavedMeal, SavedReflux, SavedStool } from '@/db/queries';
+import { useBadges } from '@/hooks/useBadges';
 import { useProgress } from '@/hooks/useProgress';
 import { checkInSavedCopy, cheersFor } from '@/lib/checkIn';
 import { mealSavedCopy } from '@/lib/meal';
@@ -132,9 +134,12 @@ function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps
 
   // The streak, with this entry already in it (it was saved before Saved opened).
   const { streak, settled: streakSettled, load: loadProgress } = useProgress(db);
+  // The badges this entry earned. A failed read just means no badge line here.
+  const { fresh: earnedBadges, load: loadBadges } = useBadges(db, id);
   useEffect(() => {
     loadProgress();
-  }, [loadProgress]);
+    loadBadges();
+  }, [loadProgress, loadBadges]);
 
   // The entry, read back from the database (the database is the truth).
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
@@ -277,6 +282,7 @@ function SavedContent({ id, kind, redFlagFromLog, day, time }: SavedContentProps
           ) : null}
         </View>
         {showRewards ? <RewardTiles streak={streak} xpEarned={XP_PER_LOG} /> : null}
+        {showRewards && earnedBadges.length > 0 ? <NewBadgeCard badges={earnedBadges} /> : null}
         {redFlag ? kind === 'reflux' ? <GpCard title={REFLUX_GP_TITLE} message={REFLUX_GP_MESSAGE} /> : <GpCard /> : null}
       </ScrollView>
 

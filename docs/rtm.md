@@ -300,6 +300,20 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | 9b. On the phone: add a meal to yesterday with the phone's clock, Undo, add it again, then check Today's streak and XP; a normal log from Today asks for no time | TC-FR29-18 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
 | 9b. A double tap opens one form for that day, and a new log from Today never reuses it | TC-FR29-19 | Automated | `tests/integration/one-screen.test.tsx` | ✅ CI |
 
+## FR-21 — Badges (#25)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| Streak badges count the longest streak ever, so a missed day never takes one away (EP: none / one run / two runs / joined; BVA: year end, leap day, one and two days after today, as after flying west) | TC-FR21-01 | Automated | `lib/__tests__/badges.test.ts` | ⏳ CI |
+| The four numbers badges are measured against: logs, kinds, longest streak and XP | TC-FR21-02 | Automated | `lib/__tests__/badges.test.ts` | ⏳ CI |
+| A badge is earned on its target, not before (BVA: 2/3, 6/7 and 29/30 days; 90/100, 490/500 and 990/1,010 XP; 4/5 kinds; 0/1 log) | TC-FR21-03 | Automated | `lib/__tests__/badges.test.ts` | ⏳ CI |
+| Only badges this entry earned are new; one entry can earn two | TC-FR21-04 | Automated | `lib/__tests__/badges.test.ts` | ⏳ CI |
+| The words on a badge, and what TalkBack reads | TC-FR21-05 | Automated | `lib/__tests__/badges.test.ts` | ⏳ CI |
+| Counting without the entry just saved, for every kind of log | TC-FR21-06 | Automated | `db/__tests__/streakXp.test.ts` | ⏳ CI |
+| 1. First log: Saved shows "New badge: First log" once; not for the second log, and never beside a GP card, though Insights still has it | TC-FR21-07 | Automated | `tests/integration/badges.test.tsx` | ⏳ CI |
+| 2. Insights lists every badge; locked ones are grey with a padlock and their progress; Undo locks one again; a failed read says so and "Try again" works | TC-FR21-08 | Automated | `tests/integration/badges.test.tsx` | ⏳ CI |
+| On the phone: earned and locked badges in light and dark, earn one, then undo it | TC-FR21-09 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
+
 ## Not yet traced
 
 Other tests that support the components but don't map to an acceptance scenario on their own (e.g. Card, Chip, Mascot, ProgressBar rendering and accessibility, `progressFraction` clamping) run in CI without an ID. Give them one when a story's scenario depends on them.

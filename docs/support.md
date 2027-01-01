@@ -159,9 +159,18 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Fix:**
   1. **Streak** (flame): days in a row with at least one log of any kind, water included. Today doesn't break it until the day is over; a whole day with no log starts it again.
   2. **XP** (star): 10 for each stool, meal, heartburn log and check-in. Water gives 10 once a day, not per glass. Changing an entry doesn't change it.
-  3. Saved shows no streak or XP beside a GP card. That's by design; the entry still counts.
+  3. Saved shows no streak, XP or new badge beside a GP card. That's by design; the entry still counts.
   4. "–" means the numbers couldn't be read. Leave Today and come back; if it stays, close Loobly fully and reopen it.
   5. Forgot to log on a day? Open **History**, tap that day, then **+ Add to this day**. It counts for the streak and XP like any other entry.
+- **Tier:** 1
+
+### "How do I get badges?" / "A badge I had is locked again."
+- **Likely cause:** badges are counted from the entries that are there now (`lib/badges.ts`), like XP, so **Undo** or **Delete** can lock one again.
+- **Fix:**
+  1. **Insights** lists every badge, how to earn it and how far along you are. Logging it again earns it back.
+  2. Streak badges use your longest streak ("Best"), so missing a day never takes one away.
+  3. Saved says "New badge" when that entry earns one. Two cases have no message, though the badge still shows on Insights: a badge earned by a glass of water, and one earned by an entry with a GP card.
+  4. Badges are only for logging, never for a "good" stool or for drinking more.
 - **Tier:** 1
 
 ### "It says Couldn't add water / Couldn't load today's water."
@@ -259,7 +268,6 @@ Add a section for each of these when its stage is built:
 - Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries logged from Today are saved at the time Save is pressed, so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Hiding tags by diet (onboarding); renaming a favourite
 - Removing water from an earlier day, and a custom glass size
-- Badges
 - Medicines and dose reminders (never comment on doses)
 - Insights and "days since your last logged poo"
 - Reminders, quiet hours and the notification permission
