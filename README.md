@@ -30,13 +30,14 @@ These all work today:
 - **Track water:** one tap adds a glass, and you choose your own daily goal
 - **Daily check-in:** mood, stress, sleep and movement; only the mood is needed
 - **Streaks, XP and daily goals:** worked out from your own logs, never made up
+- **Badges:** eight milestones for logging, such as a 7-day streak, with your progress towards each
 - **Undo everywhere:** undo a new log straight away, and edit or delete any entry later
 - **History:** look back at any week or month, and add something you forgot
 - **Light and dark:** matches your phone, with a switch at the top of Today
 - **Safety cards:** signs such as blood, or trouble swallowing with heartburn, show a gentle "see your GP" card. Loobly never diagnoses
 - **Built for everyone:** screen reader labels, large text, strong contrast and Reduce Motion support
 
-**Coming next:** badges, medicines with reminders, insights that compare food and symptoms, and onboarding.
+**Coming next:** medicines with reminders, insights that compare food and symptoms, and onboarding.
 
 ## The Bristol stool scale
 

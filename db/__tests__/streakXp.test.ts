@@ -55,6 +55,21 @@ describe('getProgress', () => {
     expect(await getProgress(t.asExpo)).toEqual({ days: [], counts: none });
   });
 
+  it.each(Object.keys(KINDS) as Kind[])('TC-FR21-06 leaving out one entry of %s gives the numbers from before it', async (kind) => {
+    add('meals', '2027-06-14T12:00:00.000Z');
+    const before = await getProgress(t.asExpo);
+    add(kind, '2027-06-15T12:00:00.000Z');
+    expect(await getProgress(t.asExpo)).not.toEqual(before);
+    expect(await getProgress(t.asExpo, `row-${n}`)).toEqual(before);
+  });
+
+  it('TC-FR21-06 a day keeps its other entries, and an unknown id leaves nothing out', async () => {
+    add('stools', '2027-06-15T09:00:00.000Z');
+    add('stools', '2027-06-15T12:00:00.000Z');
+    expect(await getProgress(t.asExpo, `row-${n}`)).toEqual({ days: ['2027-06-15'], counts: { ...none, stools: 1 } });
+    expect(await getProgress(t.asExpo, 'unknown')).toEqual(await getProgress(t.asExpo));
+  });
+
   it('TC-FR13-04 "Tried, nothing passed" counts as a log', async () => {
     t.raw.exec(`INSERT INTO stool_log (id, logged_at, created_at, updated_at, utc_offset_min, passed)
                 VALUES ('tried', '2027-06-15T12:00:00.000Z', '2027-06-15T12:00:00.000Z', '2027-06-15T12:00:00.000Z', 0, 0)`);

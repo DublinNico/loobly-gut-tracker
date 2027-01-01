@@ -96,7 +96,7 @@ Gus uses `<Mascot mood="cheering" animation="cheer" playKey={1} />`, the same ch
 | 0ms | — | `Haptics.notificationAsync(Success)` | — |
 | 0–640ms | `armL`, `armR` | swing ±15°, opposite to each other, 4 swings, then rest | `gentle` |
 | 0–900ms | confetti (`components/Confetti.tsx`) | 10 small pieces from behind Gus: each moves out to its own end point (−110…110, −90…40), rotates 180–360°, falls 20, fades out over the last 300ms | `out` |
-| 300–550ms | Streak and XP cards | scale 0.9 → 1, opacity 0 → 1 (`components/RewardTiles.tsx`; also after a heartburn episode, never beside a GP card) | `pop` |
+| 300–550ms | Streak and XP cards, and a new badge | scale 0.9 → 1, opacity 0 → 1 (`components/PopIn.tsx`; also after a heartburn episode, never beside a GP card) | `pop` |
 
 Confetti colours: gold #AE9B56 and mint #9FD1C9. Shapes: 12×6 rounded rectangles and 4–5 radius dots.
 

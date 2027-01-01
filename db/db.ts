@@ -647,11 +647,12 @@ export async function getDayMarks(db: SQLiteDatabase, first: string, last: strin
 /**
  * What the streak and XP are worked out from: the local days with a live log
  * (newest first, no repeats) and how many live logs there are of each kind.
- * O(n) for n logs.
+ * With `exceptId` that one entry is left out, as if it had never been logged
+ * (badges, FR-21: what did the entry just saved earn?). O(n) for n logs.
  */
-export async function getProgress(db: SQLiteDatabase): Promise<{ days: string[]; counts: LogCounts }> {
-  const rows = await db.getAllAsync<{ day: string }>(SQL.loggedDays);
-  const counts = await db.getFirstAsync<LogCounts>(SQL.logCounts);
+export async function getProgress(db: SQLiteDatabase, exceptId = ''): Promise<{ days: string[]; counts: LogCounts }> {
+  const rows = await db.getAllAsync<{ day: string }>(SQL.loggedDays, [exceptId]);
+  const counts = await db.getFirstAsync<LogCounts>(SQL.logCounts, [exceptId]);
   if (!counts) throw new Error('The log counts could not be read.'); // this query always gives one row
   return { days: rows.map((r) => r.day), counts };
 }

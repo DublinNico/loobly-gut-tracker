@@ -23,7 +23,8 @@ Read this at the start of every session.
 | 9a | History: look back at any day, edit and delete its entries (FR-29 #63) | ✅ Done (2027-01-01) |
 | 9b | Add a forgotten entry to a past day (FR-29 #63) | ✅ Done (2027-01-01) |
 | Redesign | The "Gold" look on every screen, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
-| 10+ | Badges · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
+| 10 | Badges on Insights and Saved (FR-21 #25) | ✅ Done (2027-01-01) |
+| 11+ | Medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
 
@@ -38,6 +39,26 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
 - [ ] Native splash (Gus on blue #7E9DC1, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Stage 10: Badges (2027-01-01, FR-21 #25)
+
+**Done**
+- Insights lists eight badges: First log, All-rounder, 3, 7 and 30-day streak, and 100, 500 and 1,000 XP. Locked ones are grey with a padlock and show how far you've got.
+- Saved shows "New badge: …" when that entry earned one, never beside a GP card.
+- No database change and no new packages.
+- Tests: 1105 (was 1053). Phone test ✅.
+
+**Decisions**
+- Badges are worked out from the live logs, never stored, so Undo and Delete take one back, like XP.
+- They only reward logging, never a "good" stool, pooing more or drinking more.
+- Streak badges use the longest streak ever, so a missed day never takes one away. One day ahead of today counts, so flying west doesn't lock one.
+- A badge earned by a glass of water shows no message, to keep water quick.
+
+**Left over**
+- The charts on Insights (their own stage; they go above the badges).
+- The badge sound comes with the sounds stage.
+
+**Next:** to choose in its briefing. Suggested: the Insights charts, since the tab is open and the logs exist.
 
 ## Redesign: the Gold look, light and dark (2027-01-01)
 

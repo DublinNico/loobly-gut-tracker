@@ -25,12 +25,15 @@ export const LOCAL_DAY_SQL = "date(logged_at, COALESCE(utc_offset_min, 0) || ' m
 export const SQL = {
   // Streak (Stage 8): every local day with at least one live log of any kind,
   // newest first. UNION (not UNION ALL) drops repeated days.
+  // ?1 (used five times, given once) is an entry to leave out: badges ask what
+  // the numbers would be without the entry just saved. No id is empty, so '' leaves
+  // nothing out. logCounts below takes the same.
   loggedDays: `
-    SELECT ${LOCAL_DAY_SQL} AS day FROM stool_log WHERE deleted_at IS NULL
-    UNION SELECT ${LOCAL_DAY_SQL} FROM meal_log WHERE deleted_at IS NULL
-    UNION SELECT ${LOCAL_DAY_SQL} FROM reflux_log WHERE deleted_at IS NULL
-    UNION SELECT ${LOCAL_DAY_SQL} FROM check_in_log WHERE deleted_at IS NULL
-    UNION SELECT ${LOCAL_DAY_SQL} FROM water_log WHERE deleted_at IS NULL
+    SELECT ${LOCAL_DAY_SQL} AS day FROM stool_log WHERE deleted_at IS NULL AND id <> ?1
+    UNION SELECT ${LOCAL_DAY_SQL} FROM meal_log WHERE deleted_at IS NULL AND id <> ?1
+    UNION SELECT ${LOCAL_DAY_SQL} FROM reflux_log WHERE deleted_at IS NULL AND id <> ?1
+    UNION SELECT ${LOCAL_DAY_SQL} FROM check_in_log WHERE deleted_at IS NULL AND id <> ?1
+    UNION SELECT ${LOCAL_DAY_SQL} FROM water_log WHERE deleted_at IS NULL AND id <> ?1
     ORDER BY day DESC`,
   // History's dots (Stage 9a): which kinds of live log each local day has,
   // from one day to another. Each part takes the same four values: a UTC range
@@ -54,11 +57,11 @@ export const SQL = {
   // XP (Stage 8): live logs of each kind, ever. Water counts local DAYS, not glasses.
   logCounts: `
     SELECT
-      (SELECT COUNT(*) FROM stool_log WHERE deleted_at IS NULL) AS stools,
-      (SELECT COUNT(*) FROM meal_log WHERE deleted_at IS NULL) AS meals,
-      (SELECT COUNT(*) FROM reflux_log WHERE deleted_at IS NULL) AS heartburn,
-      (SELECT COUNT(*) FROM check_in_log WHERE deleted_at IS NULL) AS checkIns,
-      (SELECT COUNT(DISTINCT ${LOCAL_DAY_SQL}) FROM water_log WHERE deleted_at IS NULL) AS waterDays`,
+      (SELECT COUNT(*) FROM stool_log WHERE deleted_at IS NULL AND id <> ?1) AS stools,
+      (SELECT COUNT(*) FROM meal_log WHERE deleted_at IS NULL AND id <> ?1) AS meals,
+      (SELECT COUNT(*) FROM reflux_log WHERE deleted_at IS NULL AND id <> ?1) AS heartburn,
+      (SELECT COUNT(*) FROM check_in_log WHERE deleted_at IS NULL AND id <> ?1) AS checkIns,
+      (SELECT COUNT(DISTINCT ${LOCAL_DAY_SQL}) FROM water_log WHERE deleted_at IS NULL AND id <> ?1) AS waterDays`,
   insertStool: `
     INSERT INTO stool_log (
       id, logged_at, passed, bristol_type,
