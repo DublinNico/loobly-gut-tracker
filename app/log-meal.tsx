@@ -269,6 +269,10 @@ export default function LogMealScreen() {
       scrollToY(0);
       return;
     }
+    if (!when.stillPast()) {
+      scrollToY(0);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError(null);
@@ -342,6 +346,10 @@ export default function LogMealScreen() {
 
   async function save() {
     if (savingRef.current) return;
+    if (!when.stillPast()) {
+      scrollToY(0);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError(null);

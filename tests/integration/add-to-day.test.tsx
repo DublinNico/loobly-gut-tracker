@@ -11,7 +11,7 @@ import type { ComponentType } from 'react';
 
 import HistoryScreen from '@/app/(tabs)/history';
 import TodayScreen from '@/app/(tabs)/index';
-import CheckInScreen from '@/app/check-in';
+import CheckInScreen, { DAY_NOT_STARTED } from '@/app/check-in';
 import LogMealScreen from '@/app/log-meal';
 import LogRefluxScreen from '@/app/log-reflux';
 import LogStoolScreen from '@/app/log-stool';
@@ -199,6 +199,38 @@ describe('Saving on a past day', () => {
     expect(screen.getByText('12:00')).toBeTruthy();
   });
 
+  it.each([
+    ['SAVE (stool)', 'stool_log', LogStoolScreen, /^Type 4/, 'Save'],
+    ['TRIED, NOTHING PASSED', 'stool_log', LogStoolScreen, null, 'TRIED, NOTHING PASSED'],
+    ['SAVE (heartburn)', 'reflux_log', LogRefluxScreen, /Bad/, 'Save'],
+    ['NO HEARTBURN', 'reflux_log', LogRefluxScreen, null, 'No heartburn'],
+    ['SAVE MEAL', 'meal_log', LogMealScreen, 'Lunch', 'Save meal'],
+    ['LOG IT', 'meal_log', LogMealScreen, null, /Soup/],
+  ] as const)('TC-FR29-14 %s: if the clock went back after the time was chosen, it asks again and saves nothing', async (name, table, Form, choice, button) => {
+    if (table === 'meal_log') {
+      const old = add('meal_log', 'meal_type, description', "'lunch', 'Soup'", 20);
+      mockState.db!.raw.prepare("INSERT INTO meal_tag (meal_id, tag) VALUES (?, 'dairy')").run(old);
+    }
+    const before = rows(table).length;
+    await open(Form, { day: '2026-12-31' });
+    if (table === 'meal_log') await screen.findByText('Recent meals');
+    await chooseTime(11, 30);
+    if (choice) await press(choice, 'radio');
+    if (name === 'SAVE MEAL') await press('None of these', 'checkbox');
+    jest.setSystemTime(new Date(2026, 11, 31, 7, 0)); // e.g. a flight west
+    if (name === 'LOG IT') await fireEvent.press(screen.getByText('LOG IT'));
+    else await press(button);
+    expect(await screen.findByText(FUTURE_TIME)).toBeTruthy();
+    expect(screen.getByText('Choose a time')).toBeTruthy();
+    expect(rows(table)).toHaveLength(before);
+    if (choice) expect(screen.getByRole('radio', { name: choice })).toBeChecked(); // the answers stay
+    await chooseTime(6, 45);
+    if (name === 'LOG IT') await fireEvent.press(screen.getByText('LOG IT'));
+    else await press(button);
+    await waitFor(() => expect(rows(table)).toHaveLength(before + 1));
+    expect(whenOf(rows(table).at(-1)!)).toEqual(['2026-12-31', 6, 45]);
+  });
+
   it('TC-FR29-14 a chosen time counts as something to lose; a fresh form does not', async () => {
     await open(LogStoolScreen, { day: YESTERDAY });
     expect(mockState.guarded).toBe(false);
@@ -289,6 +321,20 @@ describe('Mood on a past day', () => {
     await press(/^Done/);
     await waitFor(() => expect(rows('check_in_log')).toHaveLength(1));
     expect(whenOf(rows('check_in_log')[0])).toEqual(['2026-12-31', hour, minute]);
+  });
+
+  it('TC-FR29-16 if the phone goes back to the day before, nothing is saved in the future', async () => {
+    await open(CheckInScreen, { day: '2026-12-31' });
+    await screen.findByText('How are you feeling?');
+    await press('Good', 'radio');
+    jest.setSystemTime(new Date(2026, 11, 30, 23, 0));
+    await press(/^Done/);
+    expect(await screen.findByText(DAY_NOT_STARTED)).toBeTruthy();
+    expect(rows('check_in_log')).toHaveLength(0);
+    jest.setSystemTime(new Date(2026, 11, 31, 0, 0)); // the day has started: it works again
+    await press(/^Done/);
+    await waitFor(() => expect(rows('check_in_log')).toHaveLength(1));
+    expect(whenOf(rows('check_in_log')[0])).toEqual(['2026-12-31', 0, 0]);
   });
 
   it("TC-FR29-16 today's keeps today's wording", async () => {

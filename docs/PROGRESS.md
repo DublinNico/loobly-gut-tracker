@@ -44,7 +44,7 @@ One list for everything that must be done before the first Play Store build. Tic
 - History has "+ Add to this day": Stool, Meal, Heartburn or Mood for the chosen day. This finishes FR-29 (#63).
 - Stool, meal and heartburn ask "When was it?" with the phone's own clock; LOG IT on a past meal too. Undo brings the day and time back.
 - New package: `@react-native-community/datetimepicker`. No database change.
-- Tests: 984 (was 932). Phone test ✅.
+- Tests: 991 (was 932). Phone test ✅.
 
 **Decisions**
 - No time is ever guessed: saving waits until one is chosen, and a future time is refused.

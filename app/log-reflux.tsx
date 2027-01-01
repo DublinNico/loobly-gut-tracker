@@ -193,12 +193,19 @@ export default function LogRefluxScreen() {
     setForm(update);
   }
 
+  /** To "When was it?", at the top. */
+  const scrollToTime = () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+
   /**
    * Saves `entry` (new, or an update in edit mode), then opens Saved (new) or
    * goes back to Today or History (edit). One save at a time.
    */
   async function saveEntry(entry: NewReflux) {
     if (savingRef.current) return;
+    if (!when.stillPast()) {
+      scrollToTime();
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError(null);
@@ -243,7 +250,7 @@ export default function LogRefluxScreen() {
   const canSave = form.severity !== null && !when.missing && !saving && !editBlocked;
   const canSaveNone = !when.missing && !saving && !editBlocked;
   /** A greyed button for want of a time: a tap scrolls up to "When was it?". */
-  const scrollToTime = when.missing && !saving ? () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion }) : undefined;
+  const onPressWithoutTime = when.missing && !saving ? scrollToTime : undefined;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -358,7 +365,7 @@ export default function LogRefluxScreen() {
             size="besideSave"
             onPress={tapNoHeartburn}
             disabled={!canSaveNone}
-            onPressDisabled={scrollToTime}
+            onPressDisabled={onPressWithoutTime}
             accessibilityLabel={when.missing ? 'No heartburn, choose a time first' : 'No heartburn'}
             style={stacked ? undefined : styles.buttonWide}
           />
@@ -367,7 +374,7 @@ export default function LogRefluxScreen() {
             size="lg"
             onPress={() => saveEntry(toNewReflux(form, when.moment()))}
             disabled={!canSave}
-            onPressDisabled={scrollToTime}
+            onPressDisabled={onPressWithoutTime}
             accessibilityLabel={
               when.missing ? 'Save, choose a time first' : form.severity === null ? 'Save, pick how bad it was first' : 'Save'
             }

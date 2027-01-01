@@ -199,9 +199,16 @@ export default function LogStoolScreen() {
     changeForm((f) => ({ ...f, symptoms: { ...f.symptoms, [key]: on } }));
   }
 
+  /** To "When was it?", at the top. */
+  const scrollToTime = () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+
   /** SAVE (passed = true) or TRIED, NOTHING PASSED (passed = false). */
   async function save(passed: boolean) {
     if (savingRef.current) return; // 1. already saving: ignore the extra tap
+    if (!when.stillPast()) {
+      scrollToTime();
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError(null);
@@ -243,8 +250,6 @@ export default function LogStoolScreen() {
   // In edit mode, nothing can be saved until the entry has loaded.
   const editBlocked = editId !== null && edit.status !== 'ready';
   const canSave = form.bristolType !== null && !when.missing && !saving && !editBlocked;
-  /** To "When was it?", at the top. */
-  const scrollToTime = () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>

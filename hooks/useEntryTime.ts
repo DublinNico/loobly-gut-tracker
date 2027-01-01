@@ -42,7 +42,7 @@ export function useEntryTime(params: { day?: RouteValue; time?: RouteValue; edit
     missing: day !== null && time === null,
     /** The user chose a time here, so leaving would lose it. */
     changed: time !== start.time,
-    /** A future time is refused and the old one stays, so `time` is always safe to save. */
+    /** A future time is refused and the old one stays. */
     choose(next: ClockTime) {
       if (day === null) return;
       if (isFuture(momentOn(day, next), new Date())) {
@@ -54,6 +54,16 @@ export function useEntryTime(params: { day?: RouteValue; time?: RouteValue; edit
     },
     /** LOG IT tapped too early: say what's missing, until a time is chosen. */
     ask: () => setError('Choose a time first.'),
+    /**
+     * Ask just before saving: the phone's clock may have gone back since the time
+     * was chosen (e.g. a new time zone). If so, the time must be chosen again.
+     */
+    stillPast(): boolean {
+      if (day === null || time === null || !isFuture(momentOn(day, time), new Date())) return true;
+      setTime(null);
+      setError(FUTURE_TIME);
+      return false;
+    },
     /** The moment to save. Throws if the time is missing (the buttons are off then). */
     moment(): Date {
       if (day === null) return new Date();

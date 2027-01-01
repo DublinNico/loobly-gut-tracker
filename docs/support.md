@@ -161,7 +161,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   2. **XP** (star): 10 for each stool, meal, heartburn log and check-in. Water gives 10 once a day, not per glass. Changing an entry doesn't change it.
   3. Saved shows no streak or XP beside a GP card. That's by design; the entry still counts.
   4. "–" means the numbers couldn't be read. Leave Today and come back; if it stays, close Loobly fully and reopen it.
-  5. A missed day can't be filled in afterwards: entries are saved at the time SAVE is tapped.
+  5. Forgot to log on a day? Open **History**, tap that day, then **+ Add to this day**. It counts for the streak and XP like any other entry.
 - **Tier:** 1
 
 ### "It says Couldn't add water / Couldn't load today's water."

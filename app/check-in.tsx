@@ -65,6 +65,8 @@ import { leaveDecision } from '@/lib/stool';
 import { dayRange, dayRangeFor } from '@/lib/today';
 import { colors, spacing, touchTarget } from '@/theme';
 
+export const DAY_NOT_STARTED = "That day hasn't started yet on this phone. Please check the phone's date and time.";
+
 /**
  * What the screen is working on. `start` = the answers it opened with, to tell
  * whether anything changed. missing = deleted meanwhile; failed = the read
@@ -184,9 +186,15 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
   async function save() {
     const now = new Date();
     // Midday for a picked day that's over (decided now: midnight may have passed).
-    const pickedIsPast = day !== null && day !== dayRange(now).day;
-    const checkIn = toNewCheckIn(form, pickedIsPast ? momentOn(day, MIDDAY) : now);
+    const today = dayRange(now).day;
+    const checkIn = toNewCheckIn(form, day !== null && day < today ? momentOn(day, MIDDAY) : now);
     if (!checkIn || !ready || savingRef.current) return;
+    // The phone's clock went back while this was open (e.g. a new time zone), so
+    // the picked day hasn't started: never save an entry in the future.
+    if (target.status === 'new' && day !== null && day > today) {
+      setError(DAY_NOT_STARTED);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError(null);
