@@ -20,7 +20,7 @@ export const colors = {
   card: '#FFFFFF', // card and chip background
   white: '#FFFFFF', // text on dark buttons (olive, teal, berry, brick)
   ink: '#3B2A20', // main text colour (cocoa)
-  muted: '#6B5B4E', // secondary text, inactive tab icons
+  muted: '#6B5B4E', // secondary text
   border: '#EADFD0', // card borders, outline-button shadow
   track: '#F1E8DA', // the empty part of a progress bar
 
@@ -79,7 +79,7 @@ export const colors = {
   berryLight: '#B5577A', // the pill, and the middle bar of Insights
   insightsRed: '#D9604F', // the last bar of Insights
   oliveTintEdge: '#C9DCA8',
-  terracottaTintEdge: '#F0BFA8', // ours: no wireframe shows the Log tab open
+  terracottaTintEdge: '#F0BFA8', // ours: no wireframe shows this tab (History) open
   berryTintEdge: '#E3B3C6',
   tealTintEdge: '#B7D4DA',
 } as const;
@@ -121,13 +121,13 @@ export type FontWeight = keyof typeof fonts;
 
 // The type scale (CLAUDE.md): the ONLY text sizes in the app, each with its
 // line height, in dp. Use AppText's `variant` prop, or spread one into a
-// style (`...typeScale.body`) where AppText can't be used (TextInput, the tab
-// bar). A test fails if any screen or component writes its own fontSize.
+// style (`...typeScale.body`) where AppText can't be used (TextInput). A test
+// fails if any screen or component writes its own fontSize.
 //   display  big numbers, the Saved screen heading
 //   title    screen and card titles
 //   body     default text, buttons, inputs (also section headings, in black)
 //   small    captions, timestamps, chips
-//   tiny     tab bar labels only
+//   tiny     not used now (it was the tab bar's labels, gone 2026-12-31)
 // Font scaling stays on: these grow with the phone's font size setting.
 export const typeScale = {
   display: { fontSize: 36, lineHeight: 40 },

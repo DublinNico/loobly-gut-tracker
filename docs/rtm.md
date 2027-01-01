@@ -44,12 +44,13 @@ Techniques used are named in brackets: BVA = boundary value analysis, EP = equiv
 
 | Scenario | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
-| 1. Tapping a tab opens it and highlights its icon (Medicines in berry) | TC-EN03-01 | Manual | Phone: tap all 4 tabs | ✅ 2026-12-23 |
+| 1. Tapping a tab opens it and highlights its icon (each in its own colour) | TC-EN03-01 | Manual | Phone: tap all 4 tabs | ✅ 2026-12-23 |
 | 2. A log screen's X closes it and saves nothing | TC-EN03-02 | Automated | `tests/integration/log-stool.test.tsx` (real screen + real SQLite) | ✅ CI |
 | 2. On the phone: Log stool slides up as a modal; X and Android Back close it, count unchanged | TC-EN03-03 | Manual | Phone: Log tab → Log a stool → X; Database card count unchanged | ✅ 2026-12-24 |
 | 2. Leaving with unsaved choices asks "Discard this log?": nothing picked closes at once; Keep editing keeps every choice; Discard closes and saves nothing; SAVE and TRIED, NOTHING PASSED never ask; an Undo pre-fill asks, even an undone "nothing passed" with no symptoms; X or Back during a save is ignored, and a failed save keeps the form and still asks (EP: empty / type only / symptom only / pre-filled / pre-filled but empty; DT: `leaveDecision`) | TC-EN03-04 | Automated | `lib/__tests__/stool.test.ts`, `components/__tests__/ConfirmDialog.test.tsx`, `tests/integration/log-stool.test.tsx` | ✅ CI |
 | 2. On the phone: X and Android Back with a type picked show the dialog; Keep editing / Discard work; Back over the dialog = Keep editing; dialog fits at 360 wide | TC-EN03-05 | Manual | Phone + browser at 360 wide | ✅ 2026-12-26 |
 | The bottom menu matches the wireframe: four coloured icons with no words, each named for TalkBack; tapping one opens it and only that tab gets the tinted box | TC-EN03-06 | Automated | `tests/integration/tabs.test.tsx` | ✅ CI |
+| The bottom menu leaves room for the phone's own buttons (BVA: 0 and 48 dp) | TC-EN03-07 | Automated | `tests/integration/tabs.test.tsx` | ✅ CI |
 
 ## EN-04 — Encrypted on-device database (#4, in progress)
 
@@ -161,7 +162,7 @@ Undo, Edit and Delete for heartburn are covered by TC-FR06-01/03/04 in `tests/in
 | On the phone: "Delete this check-in" on the check-in screen, then the goal is back to 0/1 | TC-FR04-11 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
 | A fast double tap opens one check-in, not two (the hidden, out-of-date copy could blank the saved answers); same for Log stool, Log meal and Log heartburn. Edit, then a very fast tap on that type's tile, opens a separate new form (never the old entry's answers). Uses the app's real layout and router | TC-FR04-12 | Automated | `tests/integration/one-screen.test.tsx` | ✅ CI |
 | Midnight with the screen open: a new check-in belongs to the day DONE is tapped; an opened one is still the one that changes (BVA: 23:58 / 00:02) | TC-FR04-13 | Automated | `tests/integration/check-in.test.tsx` | ✅ CI |
-| On the phone: double-tap Mood quickly, save, CONTINUE: you land on Today, not on a second check-in; the Log tab's four buttons open the right screens | TC-FR04-14 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
+| On the phone: double-tap Mood quickly, save, CONTINUE: you land on Today, not on a second check-in; the Log tab's four buttons open the right screens (that tab became History in Stage 9a) | TC-FR04-14 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
 
 ---
 
@@ -270,6 +271,21 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | Launch check: not seen shows the intro, seen goes straight to the app, a failed check goes straight to the app | TC-FR26-05 | Automated | `lib/__tests__/launch.test.ts` | ✅ CI |
 | On the phone: fresh install (or cleared app data) shows the intro once; the next launch goes straight to Today; no sound | TC-FR26-07 | Manual | Phone (Expo Go) | ⏳ waiting for your phone test |
 | 2 and 5. Native splash (Gus on olive) and no white flash: needs `app.json` splash settings and a development build (Expo Go shows its own splash) | TC-FR26-06 | Manual | Development build | ⏳ later (first development build) |
+
+## FR-29 — History: look back at any day (#63, 9a built)
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| Weeks run Monday to Sunday and months are whole weeks (BVA: New Year, leap February, 4 to 6 weeks, both clock changes); moving never passes today; headings and TalkBack words | TC-FR29-01 | Automated | `lib/__tests__/calendar.test.ts` | ✅ CI |
+| Dots: each kind marks its local day once, deleted rows never (BVA: 23:59 / 00:00, UTC+14 / UTC-12) | TC-FR29-02 | Automated | `db/__tests__/history.test.ts` | ✅ CI |
+| 1. Opens on this week with today chosen, its entries and one water total | TC-FR29-03 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
+| 2. Another day, week or month shows only that day's entries; future days can't be tapped | TC-FR29-04 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
+| 3. Edit opens that entry and keeps its day; Delete asks, hides it (soft delete), clears its dot and corrects the streak and XP | TC-FR29-05 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
+| A failed read says so with Try again, never "nothing logged"; the other parts still show | TC-FR29-06 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
+| A slow read, or a delete that finishes late, never replaces a newer day or view; after midnight today moves on | TC-FR29-07 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
+| On the phone: go back a month, edit and delete an old entry, then check Today's streak and XP | TC-FR29-08 | Manual | Phone (Expo Go) | ✅ 2026-12-31 |
+| Editing a past day's check-in names the day and asks about "that day" and "the night before"; today's still says "today" | TC-FR29-09 | Automated | `tests/integration/history.test.tsx` | ✅ CI |
+| On the phone: open an old check-in from History and read its questions | TC-FR29-10 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
 
 ## Not yet traced
 

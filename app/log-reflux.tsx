@@ -17,8 +17,8 @@
 //
 // Ticking Trouble swallowing or Vomiting shows the "Contact your GP soon"
 // card right away, under "What did you feel?" (FR-03 Scenario 3), so the
-// advice never depends on reaching Saved: an edit goes straight back to Today.
-// Saved shows it too; Today only shows a small hazard triangle on the entry.
+// advice never depends on reaching Saved: an edit goes straight back.
+// Saved shows it too; Today and History only show a small hazard triangle on the entry.
 //
 // NO HEARTBURN saves severity 0 with no tags (FR-03 Scenario 2). If you've
 // already picked something, it asks first, so your choices are never thrown
@@ -26,8 +26,8 @@
 //
 // Route params, same as Log meal:
 //   undoneId=<id>  Opened by Undo on Saved: pre-fill with that undone entry.
-//   editId=<id>    Opened by Edit on Today: load that live entry; SAVE (or
-//                  NO HEARTBURN) updates it (same time) and goes back to Today.
+//   editId=<id>    Opened by Edit on Today or in History: load that live entry; SAVE (or
+//                  NO HEARTBURN) updates it (same time) and goes back there.
 //
 // Leaving with unsaved choices asks "Discard this log?" (leaveDecision in
 // lib/stool.ts). Full log (CLAUDE.md Motion): it writes first (it's fast),
@@ -37,7 +37,7 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -78,7 +78,11 @@ const TAG_SECTIONS: readonly { group: RefluxTagGroup; title: string }[] = [
   { group: 'help', title: 'Anything help?' },
 ];
 
+/** Above this font size, "HEARTBURN" no longer fits half a narrow phone. */
+const STACK_ABOVE_FONT_SCALE = 1.6;
+
 export default function LogRefluxScreen() {
+  const stacked = useWindowDimensions().fontScale > STACK_ABOVE_FONT_SCALE;
   const db = useSQLiteContext();
   const params = useLocalSearchParams<{ undoneId?: string | string[]; editId?: string | string[] }>();
   const undoneId = oneParam(params.undoneId);
@@ -182,7 +186,7 @@ export default function LogRefluxScreen() {
 
   /**
    * Saves `entry` (new, or an update in edit mode), then opens Saved (new) or
-   * goes back to Today (edit). One save at a time.
+   * goes back to Today or History (edit). One save at a time.
    */
   async function saveEntry(entry: NewReflux) {
     if (savingRef.current) return;
@@ -333,8 +337,8 @@ export default function LogRefluxScreen() {
             {error}
           </AppText>
         ) : null}
-        {/* Side by side, in the same shares as on Log stool. */}
-        <View style={styles.buttons}>
+        {/* Side by side, in the same shares as on Log stool; stacked at a very large font. */}
+        <View style={[styles.buttons, stacked && styles.buttonsStacked]}>
           <ChunkyButton
             label="NO HEARTBURN"
             variant="outline"
@@ -342,7 +346,7 @@ export default function LogRefluxScreen() {
             onPress={tapNoHeartburn}
             disabled={!canSaveNone}
             accessibilityLabel="No heartburn"
-            style={styles.buttonWide}
+            style={stacked ? undefined : styles.buttonWide}
           />
           <ChunkyButton
             label="SAVE"
@@ -350,7 +354,7 @@ export default function LogRefluxScreen() {
             onPress={() => saveEntry(toNewReflux(form, new Date()))}
             disabled={!canSave}
             accessibilityLabel={form.severity === null ? 'Save, pick how bad it was first' : 'Save'}
-            style={styles.button}
+            style={stacked ? undefined : styles.button}
           />
         </View>
       </View>
@@ -401,6 +405,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   buttons: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
+  buttonsStacked: { flexDirection: 'column' },
   // The longer label gets a bit more of the row, so it fits on 1 line at 360dp.
   buttonWide: { flex: 1.3 },
   button: { flex: 1 },

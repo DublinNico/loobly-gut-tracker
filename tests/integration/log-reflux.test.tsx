@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/index';
 import LogRefluxScreen from '@/app/log-reflux';
@@ -309,13 +309,22 @@ describe('Red flags (Scenario 3)', () => {
 });
 
 describe('Footer', () => {
-  it('TC-FR03-07 NO HEARTBURN and SAVE sit side by side, NO HEARTBURN first', async () => {
+  // BVA at the limit (1.6): above it "HEARTBURN" would split on a narrow phone.
+  it.each([
+    [1, 'row'],
+    [1.6, 'row'],
+    [1.7, 'column'],
+  ])('TC-FR03-07 NO HEARTBURN comes before SAVE; at font size %s they form a %s', async (fontScale, direction) => {
+    const window = Dimensions.get('window');
+    Dimensions.set({ window: { ...window, fontScale } });
     await openLog();
     const none = screen.getByRole('button', { name: 'No heartburn' });
     const save = screen.getByRole('button', { name: /^Save/ });
     const row = none.parent!;
-    expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
+    expect(StyleSheet.flatten(row.props.style).flexDirection).toBe(direction);
     expect(row.children).toEqual([none, save]);
+    await screen.unmount();
+    Dimensions.set({ window });
   });
 });
 

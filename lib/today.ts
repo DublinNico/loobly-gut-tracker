@@ -30,7 +30,11 @@ export type DayRange = {
  * the exact local-day check then keeps only day D. O(1).
  */
 export function dayRange(now: Date): DayRange {
-  const day = localDay(now.toISOString(), offsetMinutesAt(now));
+  return dayRangeFor(localDay(now.toISOString(), offsetMinutesAt(now)));
+}
+
+/** The same for any local day, e.g. one picked in History. O(1). */
+export function dayRangeFor(day: string): DayRange {
   const midnight = Date.parse(`${day}T00:00:00Z`);
   return {
     day,

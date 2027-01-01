@@ -20,7 +20,9 @@ Read this at the start of every session.
 | 7d | Meals need their contents ("None of these" for plain meals) + Gus cheers on Saved (#56 FR-02, FR-14 #18) | ✅ Done (2026-12-31) |
 | 7b | Daily mood check-in (FR-04 #8) | ✅ Done (2026-12-31) |
 | 8 | Streaks and XP on Today and Saved (FR-13 #17, part of FR-14 #18) | ✅ Done (2026-12-31) |
-| 9+ | Badges · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
+| 9a | History: look back at any day, edit and delete its entries (FR-29 #63) | ✅ Done (2027-01-01) |
+| 9b | Add a forgotten entry to a past day (FR-29 #63) | ⏳ |
+| 10+ | Badges · medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
 
 The order after Stage 4 is a draft; we'll confirm each one in its briefing.
 
@@ -35,6 +37,26 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
 - [ ] Native splash (Gus on olive, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## Stage 9a: History (2027-01-01)
+
+**Done**
+- The Log tab is now History: this week or a month, a dot for each kind of log, and the chosen day's water total and entries with Edit and Delete.
+- Today and History share one entry list (`components/DayLog.tsx`).
+- A past day's check-in shows its day and asks "Moved that day?" and "Sleep the night before".
+- From the last review: the heartburn buttons stack at very large font sizes, and the space under the menu has a test.
+- Tests: 923 (was 879). Phone test ✅.
+
+**Decisions**
+- Today stays about today only. New logs start from Today.
+- Dots only mean "something was logged", never good or bad.
+- A past day's water is view-only for now. Weeks and months change with buttons; swiping can come later.
+
+**Left over**
+- If a delete fails just as you change day, no error shows (the entry is still there). Very rare, so accepted.
+- The Log stool flow diagram still starts at the old Log tab; the README says so.
+
+**Next:** 9b, add a forgotten entry to a past day, with its own time. Then badges (FR-21 #25).
 
 ## Stage 8 — Streaks and XP (done 2026-12-31, FR-13 #17, part of FR-14 #18)
 
@@ -255,7 +277,7 @@ One list for everything that must be done before the first Play Store build. Tic
 - Only working buttons on Today: Meal, Heartburn, Mood and Water join in their own stages.
 - No editing of the time (no backdating) for now.
 - Delete uses a confirm dialog; the 5-second Undo toast still comes with + Water.
-- Today lists only the current local day; earlier days need a history screen.
+- Today lists only the current local day; earlier days are in History (Stage 9a).
 
 **Left over**
 - Accessibility Scanner and TalkBack pass on a development build (TC-FR12-03).

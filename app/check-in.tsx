@@ -10,9 +10,9 @@
 // Only the mood is needed; the rest can be left out (saved as "not answered").
 //
 // One check-in per day (Scenario 2). How the screen opens:
-//   no params       (Mood tile, Log tab) today's check-in if there is one,
+//   no params       (Mood tile) today's check-in if there is one,
 //                   with its answers filled in; otherwise an empty form.
-//   editId=<id>     Edit on Today: that check-in.
+//   editId=<id>     Edit on Today or in History: that check-in.
 //   undoneId=<id>   Undo on Saved: a new form with the undone answers.
 //
 // DONE on a NEW check-in opens Saved (with Undo). DONE on an existing one goes
@@ -20,7 +20,7 @@
 // the change. If midnight passes while it's open, an existing check-in is
 // still the one that changes, and a new one belongs to the day of the tap.
 //
-// "Delete this check-in" is here as well as on Today, because the Mood tile
+// "Delete this check-in" is here as well as in the day's log, because the Mood tile
 // reopens the saved check-in: people look for it here. It asks first, then
 // hides the entry (soft delete) and goes back.
 //
@@ -55,6 +55,8 @@ import {
   toNewCheckIn,
   type CheckInForm,
 } from '@/lib/checkIn';
+import { dayLabel } from '@/lib/calendar';
+import { localDay } from '@/lib/localDay';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
 import { dayRange } from '@/lib/today';
@@ -63,12 +65,13 @@ import { colors, spacing, touchTarget } from '@/theme';
 /**
  * What the screen is working on. `start` = the answers it opened with, to tell
  * whether anything changed. missing = deleted meanwhile; failed = the read
- * went wrong (Try again).
+ * went wrong (Try again). pastDay = its day in words if that isn't today
+ * (opened from History), so the questions don't ask about "today".
  */
 type Target =
   | { status: 'loading' }
   | { status: 'new'; start: CheckInForm; prefilled: boolean }
-  | { status: 'existing'; id: string; start: CheckInForm }
+  | { status: 'existing'; id: string; start: CheckInForm; pastDay: string | null }
   | { status: 'missing' }
   | { status: 'failed' };
 
@@ -104,7 +107,11 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
     async function read(): Promise<Target> {
       if (editId) {
         const entry = await getLiveCheckIn(db, editId);
-        return entry ? { status: 'existing', id: entry.id, start: checkInFormOf(entry) } : { status: 'missing' };
+        if (!entry) return { status: 'missing' };
+        const day = localDay(entry.loggedAt, entry.offsetMin);
+        const today = dayRange(new Date()).day;
+        const pastDay = day === today ? null : dayLabel(day, today);
+        return { status: 'existing', id: entry.id, start: checkInFormOf(entry), pastDay };
       }
       if (undoneId) {
         const entry = await getCheckIn(db, undoneId);
@@ -113,7 +120,7 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
       }
       const today = await getCheckInForDay(db, dayRange(new Date()));
       return today
-        ? { status: 'existing', id: today.id, start: checkInFormOf(today) }
+        ? { status: 'existing', id: today.id, start: checkInFormOf(today), pastDay: null }
         : { status: 'new', start: EMPTY_CHECK_IN, prefilled: false };
     }
     read()
@@ -212,6 +219,7 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
     }
   }
 
+  const pastDay = target.status === 'existing' ? target.pastDay : null;
   const canSave = ready && form.mood !== null && !saving;
 
   return (
@@ -234,6 +242,7 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
           <AppText weight="black" variant="title" accessibilityRole="header">
             {target.status === 'existing' ? 'Change your check-in' : 'How are you feeling?'}
           </AppText>
+          {pastDay ? <AppText weight="extraBold">{pastDay}</AppText> : null}
           {ready ? <AppText color="muted">Only your mood is needed. The rest is optional.</AppText> : null}
         </View>
         {target.status === 'missing' ? (
@@ -280,16 +289,19 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
 
             <View style={styles.group}>
               <AppText weight="black" accessibilityRole="header">
-                Sleep last night
+                {pastDay ? 'Sleep the night before' : 'Sleep last night'}
               </AppText>
               <SleepStepper hours={form.sleepHours} onChange={(sleepHours) => change({ sleepHours })} />
             </View>
 
             <View style={styles.group}>
               <AppText weight="black" accessibilityRole="header">
-                Moved today?
+                {pastDay ? 'Moved that day?' : 'Moved today?'}
               </AppText>
-              <View accessibilityRole="radiogroup" accessibilityLabel="Moved today" style={[styles.row, styles.wrap]}>
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel={pastDay ? 'Moved that day' : 'Moved today'}
+                style={[styles.row, styles.wrap]}>
                 {MOVEMENTS.map(({ key, label }) => (
                   <Chip
                     key={key}
@@ -352,7 +364,7 @@ function CheckInContent({ editId, undoneId }: { editId: string | null; undoneId:
       <ConfirmDialog
         visible={confirmDelete}
         title="Delete this check-in?"
-        message="It will be removed from today and from your insights."
+        message="It will be removed from your log and from your insights."
         cancelLabel="Keep it"
         confirmLabel="Delete"
         onCancel={() => setConfirmDelete(false)}

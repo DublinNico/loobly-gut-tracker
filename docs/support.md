@@ -29,15 +29,15 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Fix:**
   1. If you're still on the Saved screen, tap **Logged by mistake? Undo**. The form opens again with the same choices: change them and tap **SAVE**, or tap **X** and then **Discard**.
   2. Otherwise, open **Today**, find the entry and tap **Edit** (change it and tap **SAVE**) or **Delete** (then **Delete** again to confirm).
-  3. Only today's entries are listed. An entry from an earlier day can't be changed in the app yet; that comes with a later history screen.
+  3. For an earlier day, open **History**, tap the day, then **Edit** or **Delete** in the same way (Stage 9a). Edit keeps the entry's day and time.
 - **Tier:** 1
 
 ### "An entry disappeared."
 - **Likely cause:** one of these.
   - **Undo was tapped on Saved.** The entry is hidden, not deleted: the row stays on the phone with `deleted_at` set (`db/queries.ts` `softDeleteStool`). If they then tapped **Discard** on the pre-filled form, it stays hidden.
   - **The app was reinstalled, or its storage was cleared** in Android Settings. That creates a new, empty database, and the old encryption key is gone too (`db/key.ts`).
-  - **It was deleted on Today** (Delete, then Delete again), or, for a check-in, with **Delete this check-in** on the check-in screen. Hidden the same way as Undo; the row stays on the phone.
-  - **It's from an earlier day.** Today only lists the current day's entries (the phone's own date), so yesterday's entries aren't shown anywhere yet.
+  - **It was deleted on Today or in History** (Delete, then Delete again), or, for a check-in, with **Delete this check-in** on the check-in screen. Hidden the same way as Undo; the row stays on the phone.
+  - **It's from an earlier day.** Today only lists the current day's entries (the phone's own date), so older ones are in **History**: tap the day (`app/(tabs)/history.tsx`).
 - **Fix:**
   1. Ask whether they tapped Undo, reinstalled the app or cleared its storage. Don't ask what the entry was.
   2. After Undo or Delete: there's no restore button today. The entry is still on the phone, but the app can't bring it back yet. They can log it again.
@@ -249,7 +249,7 @@ For a release that makes the app fail to open (failed migration), loses or hides
 ## To write later
 
 Add a section for each of these when its stage is built:
-- Editing entries from earlier days (a history screen)
+- Adding a forgotten entry to an earlier day (Stage 9b)
 - 5-second Undo toast on cigarettes, vapes and medicine doses (water uses − instead, since Stage 7)
 - Local day and timezone handling, for travel. Stored since Stage 3b: each entry keeps the phone's UTC offset from when it was saved, so a later trip doesn't move it to another day. Entries are saved at the time SAVE is pressed (there's no way to enter an earlier time yet), so a poo at 23:50 saved at 00:10 shows on the next day. First visible in Today (Stage 4)
 - Hiding tags by diet (onboarding); renaming a favourite
