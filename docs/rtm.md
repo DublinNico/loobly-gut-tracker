@@ -311,7 +311,7 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | The words on a badge, and what TalkBack reads | TC-FR21-05 | Automated | `lib/__tests__/badges.test.ts` | ⏳ CI |
 | Counting without the entry just saved, for every kind of log | TC-FR21-06 | Automated | `db/__tests__/streakXp.test.ts` | ⏳ CI |
 | 1. First log: Saved shows "New badge: First log" once; not for the second log, and never beside a GP card, though Insights still has it | TC-FR21-07 | Automated | `tests/integration/badges.test.tsx` | ⏳ CI |
-| 2. Insights lists every badge; locked ones are grey with a padlock and their progress; Undo locks one again; a failed read says so and "Try again" works | TC-FR21-08 | Automated | `tests/integration/badges.test.tsx` | ⏳ CI |
+| 2. Insights lists every badge; locked ones are grey with a padlock and their progress; hiding the only log (the soft delete Undo and Delete use) locks First log again; a failed read says so and "Try again" works | TC-FR21-08 | Automated | `tests/integration/badges.test.tsx` | ⏳ CI |
 | On the phone: earned and locked badges in light and dark, earn one, then undo it | TC-FR21-09 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
 
 ## Not yet traced

@@ -167,7 +167,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 ### "How do I get badges?" / "A badge I had is locked again."
 - **Likely cause:** badges are counted from the entries that are there now (`lib/badges.ts`), like XP, so **Undo** or **Delete** can lock one again.
 - **Fix:**
-  1. **Insights** lists every badge, how to earn it and how far along you are. Logging it again earns it back.
+  1. **Insights** lists every badge, how to earn it and how far along you are. For First log, All-rounder and XP badges, logging again earns it back. For a streak badge, add the deleted day's entry back: **History**, tap that day, then **+ Add to this day**. Or build a new streak of that length.
   2. Streak badges use your longest streak ("Best"), so missing a day never takes one away.
   3. Saved says "New badge" when that entry earns one. Two cases have no message, though the badge still shows on Insights: a badge earned by a glass of water, and one earned by an entry with a GP card.
   4. Badges are only for logging, never for a "good" stool or for drinking more.
