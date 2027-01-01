@@ -144,7 +144,8 @@ describe('Log heartburn: an episode (Scenario 1)', () => {
   it('TC-FR03-01 SAVE stays off until a severity is picked (no hint line: removed 2026-12-30)', async () => {
     await openLog();
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
-    expect(screen.queryByText(/Pick 1–5/)).toBeNull();
+    // The exact words: TalkBack says why Save is greyed out.
+    expect(screen.getByRole('button', { name: 'Save, pick how bad it was first' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Nausea' }));
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
     await fireEvent.press(screen.getByRole('radio', { name: '4, Bad' }));
