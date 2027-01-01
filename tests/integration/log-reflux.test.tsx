@@ -146,6 +146,7 @@ describe('Log heartburn: an episode (Scenario 1)', () => {
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
     // The exact words: TalkBack says why Save is greyed out.
     expect(screen.getByRole('button', { name: 'Save, pick how bad it was first' })).toBeDisabled();
+    expect(screen.queryByText(/Pick 1–5/)).toBeNull();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Nausea' }));
     expect(screen.getByRole('button', SAVE)).toBeDisabled();
     await fireEvent.press(screen.getByRole('radio', { name: '4, Bad' }));
