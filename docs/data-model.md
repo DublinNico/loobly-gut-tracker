@@ -19,7 +19,7 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 
 ## The local day
 
-- Times are stored in UTC, but days are the user's own: "today", streaks, "days since", "logged days".
+- Times are stored in UTC, but days are the user's own: "today", streaks, "logged days".
 - **Local day = date of (`logged_at` + `utc_offset_min` minutes).** Local 00:00:00 starts the new day.
 - In code: `localDay()` in `lib/localDay.ts`. In SQL: `LOCAL_DAY_SQL` in `db/queries.ts`. Never `date(logged_at)` on its own. A test checks both agree row by row.
 - The offset is taken at `logged_at`, not "now". For an entry added to a past day they differ: one from before a clocks-change gets that day's offset (`lib/backdate.ts`).
@@ -79,7 +79,7 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 3. **Always compare.** A tag's rate is shown beside the rate *without* the tag, with both sample sizes (`n`). A side with `n = 0` has rate `null` (no data), never 0%.
 4. **Minimum 5 per side** (`MIN_SAMPLE`) before a comparison may be shown.
 5. **Count each stool once**, however many meals it's linked to.
-6. **"Tried, nothing passed" (`passed = 0`) is not a bowel movement:** left out of frequency, Bristol averages, food patterns and "days since". It still counts as a log (streak, XP, daily goal) and as a constipation sign.
+6. **"Tried, nothing passed" (`passed = 0`) is not a bowel movement:** left out of frequency, Bristol averages and food patterns. It still counts as a log (streak, XP, daily goal) and as a constipation sign.
 7. **Facts, not advice.** Numbers come only from the user's own logs. No diagnosis, no "you should".
 
 ### Heartburn after meals (`heartburnTriggerStats`, `lib/insights/triggers.ts`)
@@ -88,6 +88,7 @@ A *log table* is one with a `logged_at` column (stool, meals, heartburn, check-i
 - *Reflux-logged day* = a local day with at least one live heartburn entry, **including "No heartburn" (severity 0)**.
 - A meal is a **hit** if an episode (severity 1–5) falls in its window.
 - A meal is a **no-hit** only if every local day its window touches is reflux-logged (a 22:00 meal's window runs into tomorrow). Otherwise it's left out.
+- Insights leaves out a meal until its 3 hours are over (`now`), because the heartburn could still come.
 - Sketch (tables `meal_log` and `reflux_log`):
 
 ```sql
@@ -113,7 +114,7 @@ The joining and counting is done in `heartburnTriggerStats`, not in SQL, so the 
 
 ### Transit window (decision, 2026-12-26: option 4)
 
-A user setting, defaulted from the onboarding gut baseline and changeable in Settings. The Insights card says which window it used ("meals 12–72h before").
+A user setting, defaulted from the onboarding gut baseline and changeable in Settings. Once it can be changed, the Insights card should say which window it used ("meals 12–72h before").
 
 | Setting | Window | Default when |
 |---|---|---|
@@ -126,17 +127,22 @@ A user setting, defaulted from the onboarding gut baseline and changeable in Set
 ### The stool chart (`chartDays`, `lib/insights/stoolChart.ts`)
 
 - Each local day gets one average **per kind** of stool it had: hard (1–2), healthy (3–4), loose or soft (5–7). Never one average for the day: a 1 and a 7 must not add up to a "healthy" 4.
-- "Nothing passed" gets its own mark at the Hard end, as a constipation sign. It's never in an average.
+- "Nothing passed" is a very short bar in the Constipated colour, as a constipation sign. It's never in an average.
 - **Healthy day:** every stool was type 3 or 4, and nothing was "tried, nothing passed".
-- The count is "5 healthy days out of 6 **logged**": days with a stool log, not the days in the week (rule 2).
-- A line joins two neighbouring days only when each has exactly one dot, so it never crosses an unlogged day.
+- The count is "5 healthy days out of 6": days with a stool log, not the days in the week (rule 2).
 
-### Days since your last logged poo (`daysSinceLastLoggedPoo`, `lib/insights/lastPoo.ts`)
+### Heartburn days and average sleep (`lib/insights/averages.ts`)
 
-- Latest local day of a live `passed = 1` stool, counted to today: today 0, any time yesterday 1. No poos: `null` ("No poos logged yet.").
-- Wording: **"X days since your last logged poo."** We only know what was logged.
-- SQL: `SQL.lastLoggedPooDay` (the `MAX` of the local day, not of `logged_at`).
-- Information only; no GP card for this.
+- For the week or month on the chart. Heartburn: local days with severity 1–5; two episodes on one day are one day. Only "No heartburn" logged is 0.
+- Sleep: the average of the answers. `sleep_hours` NULL is left out; 0 is an answer.
+- Nothing logged is "Not logged", never 0 (rule 2).
+
+### Gus's pattern (`bestPattern`, `lib/insights/pattern.ts`)
+
+- The last 90 days, with the comparisons above: heartburn within 3 hours of a meal, and type 6–7 stools 6 to 48 hours after one.
+- Shown: the food with the widest gap between its rate and the rate without it, if the gap is at least 20 in 100 and both sides have at least 5. Only foods that come with **more**. "Large meal" and "Lay down" count for heartburn, never for loose stools.
+- Stools on the first two days are left out, because the meals before them weren't read.
+- It looks at many foods and shows the widest gap, so some patterns are chance. The card gives both counts and no cause. (Tony took out the line saying it could be chance, 2027-01-02.)
 
 ## `user_profile` (Stage 2b, migration v7)
 

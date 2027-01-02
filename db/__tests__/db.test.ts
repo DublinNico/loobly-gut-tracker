@@ -239,14 +239,15 @@ describe('stool queries', () => {
 });
 
 describe('seedDevData', () => {
-  it('adds every fake entry in one transaction', async () => {
+  it('adds the fake stools in one transaction, then a meal, a heartburn log and a check-in for 13 days', async () => {
     const { db, state } = fakeDb();
 
     const added = await seedDevData(db);
 
     expect(added).toBeGreaterThan(0);
-    expect(state.runs).toHaveLength(added);
-    expect(state.log.filter((s) => s === 'BEGIN')).toHaveLength(1);
+    // Each meal is two writes: the meal and its tag.
+    expect(state.runs).toHaveLength(added + 13);
+    expect(state.log.filter((s) => s === 'BEGIN')).toHaveLength(1 + 3 * 13);
   });
 
   it('refuses to run in a release build', async () => {

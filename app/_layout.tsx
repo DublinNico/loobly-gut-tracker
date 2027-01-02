@@ -152,6 +152,8 @@ function AppShell() {
             user leaves Saved on purpose (Continue or Undo). */}
         <Stack.Screen name="saved" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="settings" dangerouslySingular options={{ presentation: 'modal', headerShown: false }} />
+        {/* "See those meals" on Insights. */}
+        <Stack.Screen name="pattern-meals" dangerouslySingular options={{ presentation: 'modal', headerShown: false }} />
         {/* Development only (it redirects home in a release build). */}
         <Stack.Screen name="gallery" options={{ title: 'Component gallery' }} />
       </Stack>

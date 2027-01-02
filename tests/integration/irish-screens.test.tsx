@@ -21,6 +21,7 @@ import LogMealScreen from '@/app/log-meal';
 import LogRefluxScreen from '@/app/log-reflux';
 import LogStoolScreen from '@/app/log-stool';
 import SavedScreen from '@/app/saved';
+import PatternMealsScreen from '@/app/pattern-meals';
 import SettingsScreen from '@/app/settings';
 import { insertMeal, insertReflux, insertStool, insertWater, saveCheckIn } from '@/db/db';
 import { LanguageProvider } from '@/hooks/useLanguage';
@@ -188,9 +189,15 @@ describe('Every screen in Irish', () => {
   it('TC-FR30-06 Insights: the month', async () => {
     await seed();
     await open(InsightsScreen);
-    expect(expectIrish().some((text) => text.includes('stól crua'))).toBe(true);
+    expect(expectIrish().some((text) => text.includes('stól iata'))).toBe(true);
     await press('radio', ga.common.month);
     expect(expectIrish().some((text) => text.startsWith('Cairt, Nollaig'))).toBe(true);
+  });
+
+  it('TC-FR30-06 the meals behind a pattern', async () => {
+    await seed();
+    await open(PatternMealsScreen, { tag: 'spicy' });
+    expect(expectIrish()).toContain('1 bhéile le 90 lá anuas');
   });
 
   it('TC-FR30-06 Log stool: every type, and a time still to choose', async () => {

@@ -104,6 +104,46 @@ export function wordStep(variant: TypeVariant, text: string, room: number, fontS
   return steps.find(fits) ?? steps[steps.length - 1];
 }
 
+// ---- The two numbers on Insights -------------------------------------------------
+
+/** Between the two numbers. */
+export const NUMBERS_GAP = spacing.md;
+/**
+ * True when the two numbers need a line each: side by side, the longest word of a
+ * name ("Meánchodladh") or a number would break in the middle. O(n) for n letters.
+ */
+export function numbersStack(names: readonly string[], values: readonly string[], room: number, fontScale: number): boolean {
+  const column = (room - NUMBERS_GAP) / 2;
+  const tooWide = (texts: readonly string[], variant: TypeVariant) =>
+    Math.max(...texts.flatMap((text) => text.split(' ')).map((word) => word.length)) *
+      LETTER_WIDTH * typeScale[largeTextStep(variant, fontScale)].fontSize * fontScale > column;
+  return tooWide(names, 'body') || tooWide(values, 'question');
+}
+
+// ---- The colour key --------------------------------------------------------------
+
+/** The coloured dot beside a word in the key, and the room between them. */
+export const KEY_DOT = 16;
+/** Nunito 800: a letter's average width in the key's words, in font sizes (a little over, to be safe). */
+const KEY_LETTER = 0.55;
+
+/**
+ * The size and gap that keep "Constipated, Healthy, Loose" on one line: with larger
+ * text the gaps shrink first, then the words go down a size. null = even that is
+ * too wide (the very largest text on a small phone), so the line may wrap. O(n)
+ * for n letters.
+ */
+export function keyFit(words: readonly string[], room: number, fontScale: number): { variant: 'small' | 'label'; gap: number } | null {
+  const letters = words.reduce((sum, word) => sum + word.length, 0);
+  for (const variant of ['small', 'label'] as const) {
+    for (const gap of [spacing.lg, spacing.gap, spacing.sm]) {
+      const text = letters * KEY_LETTER * typeScale[variant].fontSize * fontScale;
+      if (text + words.length * (KEY_DOT + spacing.xs) + (words.length - 1) * gap <= room) return { variant, gap };
+    }
+  }
+  return null;
+}
+
 // ---- The calendar --------------------------------------------------------------
 
 /** Between a chosen day and the ring round it. */
@@ -137,46 +177,61 @@ export function weekCircle(screenWidth: number): number {
 
 // ---- The stool chart on Insights -------------------------------------------------
 
-/** "Sláintiúil" (Healthy), the longest word beside the chart, in `label` font sizes, with a gap after it. */
-const ZONE_WORD = 5.1;
-/** The biggest a dot gets, and the height of one Bristol type: two dots on one day never touch. */
-const CHART_DOT = 34;
-const CHART_STEP = 36;
+/** How much taller a bar gets with each Bristol type. */
+const BAR_STEP = 28;
+/** The height of the chart above its line: a type 7 bar. */
+export const BAR_AREA = 7 * BAR_STEP;
+/** "Nothing passed": a very short bar, far under a type 1. */
+export const TRIED_BAR = 8;
+/** An average's bar: the looser, the taller. O(1). */
+export const barHeight = (average: number): number => average * BAR_STEP;
 
 /**
- * Where things go in a chart `width` wide, with a column for each of `count` days.
- * `x` is the middle of a day's column; `y` the height of a Bristol type, 7 at the
- * top, with a row 0 under type 1 for "nothing passed". O(1).
+ * Where the bars go in a chart `width` wide, with a column for each of `count`
+ * days. A day with k bars splits its column between them. O(1).
  */
-export function stoolChartLayout(width: number, count: number, fontScale: number) {
-  const words = typeScale.label.fontSize * fontScale * ZONE_WORD;
-  const share = (width - words) / count;
+export function barLayout(width: number, count: number) {
+  const week = count <= 7;
+  const share = width / count;
+  const betweenDays = week ? spacing.sm : spacing.xxs;
+  const betweenBars = week ? spacing.xxs : 1;
+  const barWidth = (k: number) => (share - betweenDays - (k - 1) * betweenBars) / k;
   return {
     share,
-    dot: Math.min(CHART_DOT, Math.floor(share) - 1),
-    height: 7 * CHART_STEP + CHART_DOT + spacing.sm,
-    x: (i: number) => words + (i + 0.5) * share,
-    y: (type: number) => CHART_DOT / 2 + (7 - type) * CHART_STEP,
+    barWidth,
+    /** The left side of day i's bar j, out of k. */
+    barLeft: (i: number, j: number, k: number) => i * share + betweenDays / 2 + j * (barWidth(k) + betweenBars),
   };
 }
 
 /** A digit, and the point, in Nunito 900, in font sizes. */
 const DIGIT = 0.62;
 const POINT = 0.3;
+/** How far the smallest number may reach past each side of its bar: half the room between two bars. */
+export const NUMBER_OVERHANG = spacing.xxs / 2;
 
 /**
- * The average in a dot, at the biggest size that fits: "3.5", or with very large
- * text the nearest whole type. A kind's average never rounds into another kind
- * (hard 1 to 2, healthy 3 to 4, loose 5 to 7). O(1).
+ * The average on a bar, at the biggest size that fits its width: "3.5", or with
+ * very large text the nearest whole type. A kind's average never rounds into
+ * another kind (hard 1 to 2, healthy 3 to 4, loose 5 to 7). The smallest size may
+ * reach a hair past the bar's sides (NUMBER_OVERHANG), so "1.5" still shows when a
+ * day has two bars on a small phone. It's inside the bar if it's tall enough, otherwise above it. null = too narrow for any number. O(1).
  */
-export function dotNumber(average: number, dot: number, fontScale: number): { text: string; variant: 'body' | 'small' | 'label' } {
+export function barNumber(
+  average: number,
+  width: number,
+  height: number,
+  fontScale: number,
+): { text: string; variant: 'body' | 'small' | 'label'; inside: boolean } | null {
   for (const text of [averageText(average), String(Math.round(average))]) {
     const wide = text.includes('.') ? 2 * DIGIT + POINT : DIGIT;
     for (const variant of ['body', 'small', 'label'] as const) {
-      if (typeScale[variant].fontSize * fontScale * wide <= dot - spacing.xs) return { text, variant };
+      const room = variant === 'label' ? width + 2 * NUMBER_OVERHANG : width - spacing.xxs;
+      if (typeScale[variant].fontSize * fontScale * wide > room) continue;
+      return { text, variant, inside: typeScale[variant].lineHeight * fontScale <= height - spacing.xs };
     }
   }
-  return { text: String(Math.round(average)), variant: 'label' };
+  return null;
 }
 
 // ---- Scrolling to a card -------------------------------------------------------

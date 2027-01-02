@@ -84,10 +84,9 @@ Rules: [`docs/data-model.md`](data-model.md). Meal and heartburn tables don't ex
 | Time zones: each entry uses its own offset at `logged_at` (Dublin, New York, +5:30, +5:45, −12, +14; a backdated entry before the clocks-change gets 0); impossible offsets refused (BVA: −721, −720, 840, 900) | TC-EN05-02 | Automated | `lib/__tests__/localDay.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
 | Unlogged is not "no": a meal on a day with no heartburn log, or a stool with no meals in its window, is left out; "No heartburn" (severity 0) logs the day (EP) | TC-EN05-03 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
 | Each tag is compared with the meals/stools without it, with both sample sizes; rate `null` when n = 0; enough data needs 5 per side (BVA: 4, 5) | TC-EN05-04 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
-| Deleted (undone) meals, heartburn logs and stools change no stat | TC-EN05-05 | Automated | `lib/__tests__/triggers.test.ts`, `lib/__tests__/lastPoo.test.ts` | ✅ CI |
+| Deleted (undone) meals, heartburn logs and stools change no stat | TC-EN05-05 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
 | Distinct stools: two stools after one meal count 2; one stool after two tagged meals counts once | TC-EN05-06 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
 | A meal with no food/drink tag (no tags, or only Large meal / Lay down) is unknown: left out of heartburn comparisons, and a stool with only untagged meals in its window is left out; "None of these" counts as a known meal but is never a tag row (#56) | TC-EN05-11 | Automated | `lib/__tests__/triggers.test.ts` | ✅ CI |
-| "X days since your last logged poo": local day, `passed = 1` only, undone ignored, yesterday 23:50 = 1 day, none = null (SQL and JavaScript) | TC-EN05-07 | Automated | `lib/__tests__/lastPoo.test.ts`, `db/__tests__/schema.test.ts` | ✅ CI |
 | Migration v2 keeps every v1 row (live, undone, nothing passed) with the offset NULL, and ends in the same shape as a fresh install | TC-EN05-08 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
 | Every table with `logged_at` has `id`, `utc_offset_min`, `created_at`, `updated_at`, `deleted_at` | TC-EN05-09 | Automated | `db/__tests__/schema.test.ts` | ✅ CI |
 | Phone: after reload, the Database card shows schema v2 with the same entry count; log a stool, Saved and Undo still work | TC-EN05-10 | Manual | Expo Go: Gallery tab, then Log | ✅ 2026-12-26 |
@@ -307,28 +306,43 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 
 ## FR-15 — Insights chart (#19)
 
-Scenario 1 asked for bars with one daily average and "healthy days X/7". Decided in the Stage 11 briefing: dots on a healthy band, an average per kind of stool, and "out of N logged".
+Bars, with an average per kind of stool (never one for the day), and healthy days out of the days logged. Stage 11 drew dots; Stage 11b made them bars and added heartburn days and average sleep.
 
 | Scenario | Test case | Type | Where / how | Result |
 |---|---|---|---|---|
 | Each day's average per kind of stool (EP: types 1–7, mixed days) | TC-FR15-01 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
 | "Nothing passed" is never in an average; undone entries never count; local days (BVA: 23:59 / 00:00) | TC-FR15-02 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
 | Healthy days out of the days logged (EP: healthy, mixed, tried, none) | TC-FR15-03 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
-| Lines never cross an unlogged or mixed day | TC-FR15-04 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
 | What TalkBack reads for a day and a month | TC-FR15-05 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
 | Every day of a month (BVA: 28, 29, 30 and 31 days) | TC-FR15-06 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
-| Days since the last poo, from its day (BVA: none, 0, 1, ahead) | TC-FR15-07 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
-| Dots never touch or leave the chart (BVA: 320, 360 and 412 dp; font size x1, x1.3 and x2) | TC-FR15-08 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
-| 1. A week of logs: coloured dots with averages, and the healthy days | TC-FR15-09 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
-| 1. A hard and a loose stool on one day: two dots, not a healthy day | TC-FR15-10 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
-| 3. Last poo 3 days ago, "nothing passed" since | TC-FR15-11 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
-| Nothing logged shows no numbers; an undo takes its dot away | TC-FR15-12 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
-| 2. Week/Month, with the dots coming in unless Reduce Motion is on | TC-FR15-13 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| Bars never touch or leave the chart, and looser is taller (BVA: 320, 360 and 412 dp; font size x1, x1.3 and x2) | TC-FR15-08 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
+| 1. A week of logs: coloured bars with averages, and the healthy days | TC-FR15-09 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| 1. A hard and a loose stool on one day: two bars, not a healthy day | TC-FR15-10 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| "Nothing passed" is a very short bar: logged, not healthy | TC-FR15-11 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| Nothing logged shows no numbers; an undo takes its bar away | TC-FR15-12 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| 2. Week/Month, half the width each, with the bars growing unless Reduce Motion is on | TC-FR15-13 | Automated | `tests/integration/insights.test.tsx`, `tests/integration/history.test.tsx` | ⏳ CI |
 | Opened again in a new week, it moves on | TC-FR15-14 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
 | A failed read says so, and "Try again" works | TC-FR15-15 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
-| The chart's queries: every live stool, by local day; the last real poo | TC-FR15-16 | Automated | `db/__tests__/insights.test.ts` | ⏳ CI |
+| The queries: live stools, meals with tags, heartburn and sleep, by local day | TC-FR15-16 | Automated | `db/__tests__/insights.test.ts` | ⏳ CI |
 | On the phone: two kinds on one day, undo, "nothing passed", Month, dark mode, large text | TC-FR15-17 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
-| Month then quickly Week: a slow, outdated read never replaces the newer one | TC-FR15-18 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| A slow, outdated read never replaces the newer one | TC-FR15-18 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| Heartburn days: days, not episodes; only "No heartburn" is 0, nothing logged is unknown | TC-FR15-19 | Automated | `lib/__tests__/insightNumbers.test.ts` | ⏳ CI |
+| Average sleep: 0 hours counts, unanswered doesn't | TC-FR15-20 | Automated | `lib/__tests__/insightNumbers.test.ts` | ⏳ CI |
+| Both follow Week and Month on the screen, with a line each when large text wouldn't fit (BVA: 360 dp, font size x1 and x1.5) | TC-FR15-21 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| On the phone: the bars, both numbers, Gus's pattern, Month, Irish, dark mode, large text | TC-FR15-22 | Manual | Phone (Expo Go) | ⏳ |
+
+## FR-16 — Food patterns (#20), the free pattern
+
+Detailed reports come later, in Pro.
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| The food heartburn came after most, with both counts | TC-FR16-01 | Automated | `lib/__tests__/insightNumbers.test.ts` | ⏳ CI |
+| When to show one (BVA: 4 and 5 meals a side, a gap of 20 in 100), ties, never "less with", undone entries, a meal still in its 3 hours (BVA) | TC-FR16-02 | Automated | `lib/__tests__/insightNumbers.test.ts` | ⏳ CI |
+| Loose stools: types 6 and 7 only, and foods only (never Large meal or Lay down); the first two days read are left out | TC-FR16-03 | Automated | `lib/__tests__/insightNumbers.test.ts` | ⏳ CI |
+| The card's words: both counts; nothing stands out | TC-FR16-04 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| "See those meals": a card for each live meal with that tag, newest first, Edit and Delete, none, a failed read | TC-FR16-05 | Automated | `tests/integration/pattern-meals.test.tsx`, `db/__tests__/insights.test.ts` | ⏳ CI |
+| "Constipated, Healthy, Loose" on one line, on Insights and History (BVA: 360 and 412 dp, font size x1 to x1.5) | TC-FR15-23 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
 
 ## FR-21 — Badges (#25)
 

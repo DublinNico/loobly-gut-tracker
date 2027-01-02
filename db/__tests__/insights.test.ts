@@ -2,10 +2,10 @@
  * @jest-environment node
  */
 /// <reference types="node" />
-// What the Insights chart reads, through the real db.ts on SQLite (Stage 11, FR-15).
+// What Insights reads, through the real db.ts on SQLite (Stages 11 and 11b, FR-15).
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 
-import { getLastPooDay, getStoolFacts } from '@/db/db';
+import { getCheckInFacts, getMealFacts, getRefluxFacts, getStoolFacts } from '@/db/db';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
 jest.mock('@/db/key', () => ({ DB_KEY_PATTERN: /^[0-9a-f]{64}$/, getOrCreateDbKey: jest.fn() }));
@@ -50,10 +50,35 @@ it('TC-FR15-16 by local day (BVA: 23:59 and 00:00 at both ends, UTC+14 and UTC-1
   expect(await ids('2027-07-01', '2027-07-07')).toEqual(['east', 'first', 'last', 'west']);
 });
 
-it('TC-FR15-16 the last poo: none, then its day, whatever came after without one', async () => {
-  expect(await getLastPooDay(t.asExpo)).toBeNull();
-  stool('a', '2027-06-10T09:00:00.000Z', 4);
-  stool('b', '2027-06-12T09:00:00.000Z', null);
-  stool('c', '2027-06-13T09:00:00.000Z', 4, 0, true);
-  expect(await getLastPooDay(t.asExpo)).toBe('2027-06-10');
+/** A row in one of the other log tables. */
+function row(table: string, column: string, value: unknown, id: string, iso: string, offset = 0, deleted = false) {
+  t.raw
+    .prepare(
+      `INSERT INTO ${table} (id, logged_at, created_at, updated_at, utc_offset_min, deleted_at, ${column}) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(id, iso, iso, iso, offset, deleted ? iso : null, value as string);
+}
+it.each([
+  ['reflux_log', 'severity', 3, getRefluxFacts, { severity: 3 }],
+  ['meal_log', 'meal_type', 'lunch', getMealFacts, { tags: [] }],
+  ['check_in_log', 'mood', 3, getCheckInFacts, { sleepHours: null }],
+] as const)('TC-FR15-16 %s: live rows only, by local day (BVA: 23:59 and 00:00 at both ends)', async (table, column, value, read, facts) => {
+  row(table, column, value, 'before', '2027-06-30T22:59:00.000Z', 60);
+  row(table, column, value, 'first', '2027-06-30T23:00:00.000Z', 60);
+  row(table, column, value, 'undone', '2027-07-03T12:00:00.000Z', 60, true);
+  row(table, column, value, 'last', '2027-07-07T22:59:00.000Z', 60);
+  row(table, column, value, 'after', '2027-07-07T23:00:00.000Z', 60);
+  const rows = await read(t.asExpo, '2027-07-01', '2027-07-07');
+  expect(rows.map((r) => r.id).sort()).toEqual(['first', 'last']);
+  expect(rows.find((r) => r.id === 'first')).toEqual({ id: 'first', at: '2027-06-30T23:00:00.000Z', offsetMin: 60, deletedAt: null, ...facts });
+});
+
+it('TC-FR15-16 a meal comes with its tags, and sleep with its half hours', async () => {
+  row('meal_log', 'meal_type', 'lunch', 'm', '2027-07-01T12:00:00.000Z');
+  for (const tag of ['dairy', 'spicy']) t.raw.prepare('INSERT INTO meal_tag (meal_id, tag) VALUES (?, ?)').run('m', tag);
+  const [meal] = await getMealFacts(t.asExpo, '2027-07-01', '2027-07-01');
+  expect([...meal.tags].sort()).toEqual(['dairy', 'spicy']);
+  row('check_in_log', 'mood', 3, 'c', '2027-07-01T12:00:00.000Z');
+  t.raw.prepare('UPDATE check_in_log SET sleep_hours = 7.5').run();
+  expect((await getCheckInFacts(t.asExpo, '2027-07-01', '2027-07-01'))[0].sleepHours).toBe(7.5);
 });

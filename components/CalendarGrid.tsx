@@ -16,7 +16,7 @@ import { AppText } from '@/components/AppText';
 import { useLanguage } from '@/hooks/useLanguage';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
 import type { TextKey } from '@/lib/i18n/translate';
-import { DAY_RING_GAP, dayCircle, dayNumberStep } from '@/lib/layout';
+import { DAY_RING_GAP, dayCircle, dayNumberStep, KEY_DOT, keyFit } from '@/lib/layout';
 import { dayNumber, spokenDay, WEEKDAYS, type DayMarks } from '@/lib/calendar';
 import { resultsInOrder, type StoolDays, type StoolResult } from '@/lib/stoolDays';
 import { edge, radii, screenEdge, spacing, touchTarget, type ColorName } from '@/theme';
@@ -42,6 +42,8 @@ const KEY: readonly { text: TextKey; color: ColorName; sign?: Sign }[] = [
   { text: 'results.healthy', color: 'dayHealthy' },
   { text: 'results.hard', color: 'dayHard', sign: 'hard' },
   { text: 'results.loose', color: 'dayLoose', sign: 'loose' },
+];
+const OTHER_KEY: typeof KEY = [
   { text: 'history.keyNoStool', color: 'quiet' },
   { text: 'history.keyOther', color: 'quiet', sign: 'other' },
 ];
@@ -72,6 +74,7 @@ export function CalendarGrid({ days, marks, stools, selected, today, month, onSe
   // The circles are a little smaller than that, so two never touch (lib/layout.ts).
   const size = dayCircle((room + 2 * borrowed) / 7);
   const numberSize = dayNumberStep(size, fontScale);
+  const fit = keyFit(KEY.map(({ text }) => t(text)), room, fontScale);
   const ringSize = size + 2 * (DAY_RING_GAP + edge.picked);
   return (
     <View testID="calendar-grid" style={[styles.grid, { marginHorizontal: -borrowed }]}>
@@ -133,15 +136,24 @@ export function CalendarGrid({ days, marks, stools, selected, today, month, onSe
       ))}
       {/* What the colours and signs mean. Hidden from TalkBack, which hears the words per day. */}
       <View style={styles.key} aria-hidden>
-        {KEY.map(({ text, color, sign }) => (
-          <KeyItem key={text} label={t(text)} color={color} sign={sign} />
-        ))}
+        {/* The three results stay on one line together (keyFit). */}
+        <View style={[styles.keyRow, fit ? { columnGap: fit.gap } : styles.keyWraps]} testID="results-key">
+          {KEY.map(({ text, color, sign }) => (
+            <KeyItem key={text} label={t(text)} color={color} sign={sign} variant={fit?.variant ?? 'label'} />
+          ))}
+        </View>
+        <View style={[styles.keyRow, styles.keyWraps]}>
+          {OTHER_KEY.map(({ text, color, sign }) => (
+            <KeyItem key={text} label={t(text)} color={color} sign={sign} variant={fit?.variant ?? 'label'} />
+          ))}
+        </View>
       </View>
     </View>
   );
 }
 
-function KeyItem({ label, color, sign }: { label: string; color: ColorName; sign?: Sign }) {
+type KeyItemProps = { label: string; color: ColorName; sign?: Sign; variant: 'small' | 'label' };
+function KeyItem({ label, color, sign, variant }: KeyItemProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
@@ -149,7 +161,7 @@ function KeyItem({ label, color, sign }: { label: string; color: ColorName; sign
       <View style={[styles.keyCircle, { backgroundColor: colors[color] }]}>
         {sign ? <SignMark sign={sign} color={color === 'quiet' ? 'text' : 'onColour'} /> : null}
       </View>
-      <AppText weight="extraBold" variant="small">
+      <AppText weight="extraBold" variant={variant}>
         {label}
       </AppText>
     </View>
@@ -186,7 +198,9 @@ const useStyles = makeStyles((colors) => ({
   today: { textDecorationLine: 'underline' },
   outside: { opacity: 0.45 },
   faded: { opacity: 0.35 },
-  key: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.gap, rowGap: spacing.xs, marginTop: spacing.sm },
+  key: { gap: spacing.xs, marginTop: spacing.sm },
+  keyRow: { flexDirection: 'row' },
+  keyWraps: { flexWrap: 'wrap', columnGap: spacing.gap, rowGap: spacing.xs },
   keyItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  keyCircle: { width: 16, height: 16, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  keyCircle: { width: KEY_DOT, height: KEY_DOT, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
 }));

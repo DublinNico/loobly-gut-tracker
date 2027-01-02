@@ -162,15 +162,14 @@ For a tap that can't go ahead (see the Motion rule in `CLAUDE.md`). One shared h
 
 **Reduce Motion:** no shake; a brick #B83A2E border and the message.
 
-## 9. Insights: the dots pop in
+## 9. Insights: the bars grow
 
 When the chart first shows and whenever Week/Month changes. Not each time the tab opens: a tab change is a frequent action.
 
 | Change | Timing |
 |---|---|
-| each dot scale 0 → 1, opacity 0 → 1 (`components/PopIn.tsx`) | 250ms, a small overshoot |
+| each bar grows up from the line, scale 0 → 1, opacity 0 → 1 (`components/PopIn.tsx`) | 250ms, a small overshoot |
 | stagger, left to right | 40ms a day in a week, 8ms in a month |
-| the lines fade in | 250ms, after 300ms |
 
 **Reduce Motion:** everything is simply there.
 

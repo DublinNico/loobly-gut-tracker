@@ -509,41 +509,57 @@ export const en = {
   },
   /** What a day's stools were like: the key under the calendar, and beside the chart. */
   results: {
-    hard: 'Hard',
+    hard: 'Constipated',
     healthy: 'Healthy',
     loose: 'Loose',
   },
   /** The same for TalkBack, for every mix of results a day can have. */
   spokenStools: {
-    hard: 'hard stool',
+    hard: 'constipated stool',
     healthy: 'healthy stool',
     loose: 'loose stool',
-    hard_healthy: 'hard and healthy stools',
-    hard_loose: 'hard and loose stools',
+    hard_healthy: 'constipated and healthy stools',
+    hard_loose: 'constipated and loose stools',
     healthy_loose: 'healthy and loose stools',
-    hard_healthy_loose: 'hard, healthy and loose stools',
+    hard_healthy_loose: 'constipated, healthy and loose stools',
     tried: 'tried, nothing passed',
   },
 
   // ---- Insights ----------------------------------------------------------------------
   insights: {
-    band: 'The green band is the healthy range, types 3 and 4.',
-    ring: 'A ring marks a day you tried and nothing passed, a sign of constipation.',
-    healthyDays: { one: '{count} healthy day out of {logged} logged', other: '{count} healthy days out of {logged} logged' },
+    healthyDays: { one: '{count} healthy day out of {logged}', other: '{count} healthy days out of {logged}' },
     noneWeek: 'No stools logged this week yet.',
     noneMonth: 'No stools logged this month yet.',
-    chartFailed: "Couldn't load your chart.",
-    lastPooNone: 'No poos logged yet.',
-    lastPooToday: 'You logged a poo today.',
-    lastPoo: { one: '{count} day since your last logged poo.', other: '{count} days since your last logged poo.' },
+    loadFailed: "Couldn't load your insights.",
+    days: { one: '{count} day', other: '{count} days' },
+    sleep: 'Average sleep',
+    hours: { one: '{count} hour', other: '{count} hours' },
+  },
+  /** What Gus noticed in the logs. Plain facts: never advice, never a cause. */
+  pattern: {
+    title: 'Gus spotted a pattern',
+    heartburn:
+      'You had heartburn after {hits} of {n} meals tagged “{tag}”, and after {otherHits} of your {otherN} other meals.',
+    loose:
+      '{hits} of {n} stools after meals tagged “{tag}” were type 6 or 7, and so were {otherHits} of your {otherN} others.',
+    looking: 'Gus is looking for patterns',
+    needMore:
+      'Keep logging meals, stools and heartburn, and “No heartburn” on the good days. Gus needs at least {min} meals with a food and {min} without it from the last {days} days.',
+    none: 'Gus compared your meals with your heartburn and stools from the last {days} days. Nothing stands out so far.',
+    seeMeals: 'See those meals',
+    mealsTitle: 'Meals tagged “{tag}”',
+    mealsCount: { one: '{count} meal in the last {days} days', other: '{count} meals in the last {days} days' },
+    mealsClose: 'Close the meals',
+    mealsNone: 'No meals with this tag in the last {days} days.',
+    mealsFailed: "Couldn't load these meals.",
   },
   /** What TalkBack reads for the chart. */
   spokenChart: {
-    hard: 'hard stool, type {type}',
+    hard: 'constipated stool, type {type}',
     healthy: 'healthy stool, type {type}',
     loose: 'loose stool, type {type}',
     average: {
-      hard: 'hard stool, average type {type}',
+      hard: 'constipated stool, average type {type}',
       healthy: 'healthy stool, average type {type}',
       loose: 'loose stool, average type {type}',
     },
@@ -551,7 +567,7 @@ export const en = {
     noStool: 'no stool logged',
     month: 'Chart of {month}: {what}',
     monthNone: 'no stools logged',
-    daysHard: { one: '{count} day with hard stools', other: '{count} days with hard stools' },
+    daysHard: { one: '{count} day with constipated stools', other: '{count} days with constipated stools' },
     daysHealthy: { one: '{count} day with healthy stools', other: '{count} days with healthy stools' },
     daysLoose: { one: '{count} day with loose stools', other: '{count} days with loose stools' },
     daysTried: { one: '{count} day with nothing passed', other: '{count} days with nothing passed' },

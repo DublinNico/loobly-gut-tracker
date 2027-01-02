@@ -18,11 +18,12 @@ import { AppText } from '@/components/AppText';
 import { useTheme } from '@/hooks/useTheme';
 import { buttonHeight, radii, spacing, touchTarget, type ColorName } from '@/theme';
 
-export type ButtonVariant = 'main' | 'second';
+export type ButtonVariant = 'main' | 'second' | 'onColour';
 
 export const BUTTON_COLORS: Record<ButtonVariant, { face: ColorName; pressed: ColorName; text: ColorName }> = {
   main: { face: 'main', pressed: 'mainPressed', text: 'onMain' },
   second: { face: 'soft', pressed: 'softPressed', text: 'text' },
+  onColour: { face: 'page', pressed: 'quiet', text: 'text' }, // on a coloured area
 };
 
 type PillButtonProps = {

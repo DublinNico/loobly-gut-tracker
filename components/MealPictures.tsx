@@ -32,7 +32,8 @@ export function Plate({ width }: { width: number }) {
 const RAYS = 'M20 4v4M20 32v4M4 20h4M32 20h4M8.7 8.7l2.8 2.8M28.5 28.5l2.8 2.8M8.7 31.3l2.8-2.8M28.5 11.5l2.8-2.8';
 const HALF_RAYS = 'M20 7v4M6 25h3M31 25h3M9.6 13.6l2.6 2.6M30.4 13.6l-2.6 2.6';
 
-function MealPicture({ type }: { type: MealType }) {
+/** A meal's own picture: also on its card (components/MealCard.tsx). */
+export function MealPicture({ type }: { type: MealType }) {
   const { colors } = useTheme();
   const line = { stroke: colors.text, strokeWidth: 2.8, strokeLinecap: 'round', fill: 'none' } as const;
   return (

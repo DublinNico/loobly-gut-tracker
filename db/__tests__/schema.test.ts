@@ -323,22 +323,6 @@ describe('EN-05 local day in SQL', () => {
     expect(rows).toHaveLength(cases.length);
     for (const r of rows) expect(`${r.id} ${r.day}`).toBe(`${r.id} ${localDay(r.logged_at, r.utc_offset_min)}`);
   });
-
-  it('TC-EN05-07 lastLoggedPooDay: local day of the latest real poo; ignores "nothing passed" and undone', () => {
-    const db = migratedDb();
-    const last = () => (db.prepare(SQL.lastLoggedPooDay).get() as { day: string | null }).day;
-    expect(last()).toBeNull();
-
-    insertAt(db, 'old', '2026-12-20T09:00:00.000Z', 0);
-    insertAt(db, 'tried', '2026-12-24T09:00:00.000Z', 0, false);
-    expect(last()).toBe('2026-12-20');
-
-    insertAt(db, 'late', '2026-12-22T23:30:00.000Z', 60); // local 00:30 on the 23rd
-    expect(last()).toBe('2026-12-23');
-
-    db.prepare(SQL.softDeleteStool).run(NOW.toISOString(), NOW.toISOString(), 'late');
-    expect(last()).toBe('2026-12-20');
-  });
 });
 
 // ---------------------------------------------------------------------------

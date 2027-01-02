@@ -64,9 +64,10 @@ The texts are in `lib/i18n/ga.ts`, beside their English in `lib/i18n/en.ts`.
 | `checkIn`: Check-in | Draft | |
 | `saved`: Saved | Draft | |
 | `history`: History | Draft | |
-| `results`: hard, healthy, loose | Draft | |
+| `results`: constipated, healthy, loose | Draft | |
 | `spokenStools`: a day's stools, for TalkBack | Draft | |
 | `insights`: Insights | Draft | |
+| `pattern`: what Gus noticed on Insights | Draft | |
 | `spokenChart`: the chart, for TalkBack | Draft | |
 | `badges`: badges | Draft | |
 | `intro`: the intro | Draft | |

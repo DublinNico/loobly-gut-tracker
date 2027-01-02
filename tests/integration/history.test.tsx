@@ -96,7 +96,7 @@ describe('History', () => {
     expect([28, 29, 30, 31].map(signs)).toEqual([[], ['hard', 'loose'], ['other'], ['other']]);
     // TalkBack hears the same.
     expect(day(/^Monday 28 December, healthy stool logged$/)).toBeTruthy();
-    expect(day(/^Tuesday 29 December, hard and loose stools logged$/)).toBeTruthy();
+    expect(day(/^Tuesday 29 December, constipated and loose stools logged$/)).toBeTruthy();
     expect(day(/^Thursday 31 December, today, tried, nothing passed logged$/)).toBeTruthy();
   });
 
@@ -362,4 +362,10 @@ describe('History', () => {
     await act(async () => wake('active'));
     await waitFor(() => expect(day(/^Friday 1 January, today/)).toBeSelected());
   });
+});
+
+it('TC-FR15-13 the Week/Month switch here stays as wide as its words (Insights has it wide)', async () => {
+  await render(<HistoryScreen />);
+  const week = await screen.findByRole('radio', { name: 'Week' });
+  expect((StyleSheet.flatten(week.props.style) as { flex?: number }).flex).toBeUndefined();
 });

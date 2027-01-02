@@ -11,9 +11,11 @@ type SegmentedSwitchProps<T extends string> = {
   options: readonly { key: T; label: string }[];
   value: T;
   onChange: (key: T) => void;
+  /** As wide as the screen, shared equally (Insights). Otherwise as wide as its words (History). */
+  wide?: boolean;
 };
 
-export function SegmentedSwitch<T extends string>({ options, value, onChange }: SegmentedSwitchProps<T>) {
+export function SegmentedSwitch<T extends string>({ options, value, onChange, wide = false }: SegmentedSwitchProps<T>) {
   const styles = useStyles();
   return (
     <View style={styles.pill} accessibilityRole="radiogroup">
@@ -26,7 +28,7 @@ export function SegmentedSwitch<T extends string>({ options, value, onChange }: 
             accessibilityRole="radio"
             accessibilityLabel={label}
             accessibilityState={{ checked: selected }}
-            style={({ pressed }) => [styles.side, pressed && styles.pressed, selected && styles.active]}>
+            style={({ pressed }) => [styles.side, wide && styles.wide, pressed && styles.pressed, selected && styles.active]}>
             <AppText weight="extraBold" variant="small" color={selected ? 'text' : 'muted'}>
               {label}
             </AppText>
@@ -52,6 +54,7 @@ const useStyles = makeStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  wide: { flex: 1 },
   pressed: { backgroundColor: colors.track },
   active: { backgroundColor: colors.selected, borderColor: colors.selectedEdge },
 }));

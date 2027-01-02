@@ -135,13 +135,15 @@ function mealTagSet(meal: MealFact): Set<string> {
  *    touches is a logged day (a 22:00 meal's window runs into tomorrow).
  *    Otherwise the meal is unknown and left out.
  * 4. Compare tags (compareTags).
+ * With `now` (in ms), a meal whose window isn't over yet is left out, hit or not:
+ * the heartburn could still come.
  *
  * Time O((m + r) log r + m * k) for m meals, r heartburn logs, k tags per meal.
  */
 export function heartburnTriggerStats(
   meals: readonly MealFact[],
   reflux: readonly RefluxFact[],
-  opts: { windowHours?: number; minN?: number } = {},
+  opts: { windowHours?: number; minN?: number; now?: number } = {},
 ): TagComparison[] {
   const windowMs = (opts.windowHours ?? HEARTBURN_WINDOW_HOURS) * MS_PER_HOUR;
   const live = reflux.filter(isLive);
@@ -158,6 +160,7 @@ export function heartburnTriggerStats(
   for (const meal of meals.filter((m) => isLive(m) && hasContentTag(m.tags))) {
     const start = msOf(meal);
     const end = start + windowMs;
+    if (opts.now !== undefined && end > opts.now) continue; // too soon to know
     const i = firstAfter(episodes, start); // first episode strictly after the meal
     const hit = i < episodes.length && episodes[i] <= end;
 

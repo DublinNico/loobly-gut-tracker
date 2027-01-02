@@ -1,7 +1,7 @@
 // =============================================================================
 // components/PopIn.tsx: something that pops in on Saved or Insights
 // -----------------------------------------------------------------------------
-// Used by the week, the XP, a new badge, and the dots of the stool chart. On
+// Used by the week, the XP, a new badge, and the bars on Insights. On
 // Saved it starts a moment after the screen opens (docs/animations.md 5).
 // Nothing waits for it. Reduce Motion: it's simply there.
 // =============================================================================

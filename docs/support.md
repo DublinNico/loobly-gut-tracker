@@ -173,16 +173,23 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   4. Badges are only for logging, never for a "good" stool or for drinking more.
 - **Tier:** 1
 
-### "How do I read the chart on Insights?" / "Why does it say out of 6 logged?"
-- **Likely cause:** the chart (`components/StoolChart.tsx`) shows this week or this month. Each dot is one kind of stool that day, with its average type; higher is looser. The green band is types 3 and 4.
+### "How do I read the chart on Insights?" / "Why does it say out of 6?"
+- **Likely cause:** the chart (`components/BarChart.tsx`) shows this week or this month. Each bar is one kind of stool that day, with its average type; taller is looser.
 - **Fix:**
-  1. **"5 healthy days out of 6 logged"** counts only days with a stool log. Days with no log are left out, not counted as bad. A healthy day has only types 3 and 4.
-  2. Two dots on one day means two kinds of stool. They're never averaged together.
-  3. A **ring** marks a day with **Nothing passed**. That day counts as logged, but not as healthy.
-  4. Lines join neighbouring days with one dot each, so there's a gap where nothing was logged.
-  5. **"3 days since your last logged poo"** counts from the last one logged, and "Nothing passed" isn't one. Forgot one? Open **History**, tap the day, then **+ Add to this day**.
-  6. "Couldn't load your chart"? Tap **Try again**. Nothing is lost.
+  1. **"5 healthy days out of 6"** counts only days with a stool log. Days with no log are left out, not counted as bad. A healthy day has only types 3 and 4.
+  2. Two bars on one day means two kinds of stool. They're never averaged together.
+  3. A **very short bar** marks a day with **Nothing passed**. That day counts as logged, but not as healthy.
+  4. **Heartburn** is the number of days with heartburn, and **Average sleep** comes from the mood check-in. Both follow Week/Month. "Not logged" means there's nothing to count yet.
+  5. "Couldn't load your insights"? Tap **Try again**. Nothing is lost.
 - **Tier:** 1. Don't comment on what their chart shows; for worries, suggest their GP.
+
+### "Gus says he's looking for patterns" / "Is this food bad for me?"
+- **Likely cause:** Gus compares meals with a food and meals without it, over the last 90 days. He needs at least 5 of each, and heartburn or stool logs to go with them.
+- **Fix:**
+  1. Log meals with their food tags, and tap **No heartburn** on good days. A day with no heartburn log is unknown, so it isn't counted.
+  2. "Nothing stands out so far" means there were enough logs, but no clear difference.
+  3. A pattern can be chance, and doesn't show the cause. Never say a food is bad for them or to stop eating it: suggest their GP or pharmacist.
+- **Tier:** 1
 
 ### "It says Couldn't add water / Couldn't load today's water."
 - **Likely cause:** writing or reading the phone's database failed for a moment. A failed add is taken back off the total, so the total stays correct.
@@ -280,7 +287,7 @@ Add a section for each of these when its stage is built:
 - Hiding tags by diet (onboarding); renaming a favourite
 - Removing water from an earlier day, and a custom glass size
 - Medicines and dose reminders (never comment on doses)
-- Food and heartburn patterns on Insights
+- Detailed food and heartburn reports (Pro)
 - Reminders, quiet hours and the notification permission
 - Onboarding and the 16+ age gate
 - Smoking, vaping and drink tracking

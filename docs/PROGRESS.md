@@ -27,7 +27,7 @@ Read this at the start of every session.
 | Redesign 2 | "Big Gus": one strong colour per screen, big pictures, few boxes, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
 | 11 | Insights chart: week or month of stools (FR-15 #19) | ✅ Done (2027-01-01) |
 | 12 | Two languages (Irish and English) and a way into Settings (EN-06, FR-30) | ✅ Done (2027-01-02) |
-| 11b | Insights redesign: bar chart, heartburn days, average sleep and one food pattern (FR-15 #19, part of FR-16 #20) | ⏳ Next (briefing approved 2027-01-02) |
+| 11b | Insights redesign: bar chart, heartburn days, average sleep and one food pattern (FR-15 #19, part of FR-16 #20) | ⏳ Built and reviewed, to be phone-tested and committed |
 | 13 | Development build with real encryption (EN-04 #4) | ⏳ Sprint 6 |
 | 14 | Medicines and injection sites (FR-09 #13, FR-10 #14); start the data protection impact assessment | ⏳ Sprint 7 |
 | 15 | Reminders (FR-11 #15) | ⏳ Sprint 8 |
@@ -74,6 +74,21 @@ Loobly is for Ireland, in Irish and English, with an optional discussion area an
 - The map supplier. The proposal is MapLibre with Stadia's EU servers; it gets its own ADR.
 - OpenStreetMap toilet data (share-alike licence).
 - The new GitHub issues aren't created yet.
+
+## Stage 11b: Insights redesign (2027-01-02, FR-15 #19, part of FR-16 #20)
+
+**Built, not committed yet**
+- Full-width Week/Month, a bar chart, heartburn days, average sleep, and "Gus spotted a pattern" on coral.
+- "See those meals" opens a card for each meal with that tag (`app/pattern-meals.tsx`).
+- "Hard" is now "Constipated" in the colour keys. "Days since your last logged poo" is gone.
+- Stage review: 7 findings, all fixed. The reviewer hasn't seen the fixes, the coral card or the meals page.
+
+**Decisions**
+- Current design pictures are in `assets/redesign-v2/`. `assets/redesign/` is the old look: don't use it.
+- Tony took out the line saying a pattern could be chance and isn't a diagnosis.
+- "Large meal" and "Lay down" can be a pattern for heartburn only.
+
+**Next:** phone test, commit, then Stage 13 (briefing first).
 
 ## Stage 12: Two languages (2027-01-02, EN-06, FR-30)
 

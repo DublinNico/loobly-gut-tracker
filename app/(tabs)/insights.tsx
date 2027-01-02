@@ -2,14 +2,16 @@
 // app/(tabs)/insights.tsx: the Insights tab
 // -----------------------------------------------------------------------------
 //   Insights
-//   (Week | Month)        28 Dec to 3 Jan
-//   5 healthy days out of 6 logged
-//   the chart             Stage 11, FR-15 #19 (components/StoolChart.tsx)
-//   2 days since your last logged poo.
+//   (    Week    |    Month    )
+//   28 Dec to 3 Jan
+//   5 healthy days out of 6
+//   the bars              components/BarChart.tsx
+//   Heartburn 2 days      Average sleep 7.2 hours
+//   Gus spotted a pattern components/PatternCard.tsx
 //   Badges                Stage 10, FR-21 #25: earned, or how far you've got
 //
-// Food and heartburn patterns (FR-16 #20) are their own stage. The chart and the
-// badges are read apart, so one can fail and the other still shows.
+// Stages 11 and 11b (FR-15 #19, part of FR-16 #20). The badges are read apart
+// from the rest, so one can fail and the other still shows.
 // =============================================================================
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -19,17 +21,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { BadgeTile } from '@/components/BadgeTile';
+import { BarChart } from '@/components/BarChart';
 import { LoadError } from '@/components/DayLog';
+import { InsightNumbers } from '@/components/InsightNumbers';
+import { PatternCard } from '@/components/PatternCard';
 import { SegmentedSwitch } from '@/components/SegmentedSwitch';
-import { StoolChart } from '@/components/StoolChart';
 import { useBadges } from '@/hooks/useBadges';
-import { useInsights, type InsightsChart } from '@/hooks/useInsights';
+import { useInsights } from '@/hooks/useInsights';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useNewDay } from '@/hooks/useNewDay';
 import { makeStyles } from '@/hooks/useTheme';
-import { monthTitle, periodLabel } from '@/lib/calendar';
+import { monthTitle, periodLabel, type CalendarView } from '@/lib/calendar';
 import type { T } from '@/lib/i18n/translate';
-import { lastPooCopy } from '@/lib/insights/lastPoo';
 import { healthyDaysText } from '@/lib/insights/stoolChart';
 import { screenEdge, spacing } from '@/theme';
 
@@ -38,22 +41,17 @@ export default function InsightsScreen() {
   const styles = useStyles();
   const db = useSQLiteContext();
   const { badges, failed: badgesFailed, load: loadBadges } = useBadges(db);
-  const { view, setView, chart, failed: chartFailed, load: loadChart } = useInsights(db);
+  const { view, setView, period, pattern, failed: insightsFailed, load: loadInsights } = useInsights(db);
 
   // Each time the tab opens, so a log made, undone or deleted elsewhere counts.
   useFocusEffect(
     useCallback(() => {
       loadBadges();
-    }, [loadBadges]),
-  );
-  // The same, and after Week/Month.
-  useFocusEffect(
-    useCallback(() => {
-      loadChart();
-    }, [loadChart]),
+      loadInsights();
+    }, [loadBadges, loadInsights]),
   );
   // Left open past midnight, or opened again the next day.
-  useNewDay(loadChart, loadChart);
+  useNewDay(loadInsights, loadInsights);
 
   const views = [
     { key: 'week', label: t('common.week') },
@@ -67,13 +65,23 @@ export default function InsightsScreen() {
           <AppText weight="black" variant="screen" accessibilityRole="header">
             {t('tabs.insights')}
           </AppText>
-          <View style={styles.period}>
-            <SegmentedSwitch options={views} value={view} onChange={setView} />
-            {chart ? <AppText color="muted">{periodText(t, chart)}</AppText> : null}
-          </View>
-          {chart ? <ChartGroup chart={chart} /> : null}
-          {chartFailed ? <LoadError text={t('insights.chartFailed')} onRetry={loadChart} /> : null}
+          <SegmentedSwitch options={views} value={view} onChange={setView} wide />
+          {period ? (
+            <>
+              <View>
+                <AppText color="muted">{periodText(t, period.view, period.today)}</AppText>
+                <AppText weight="black" variant="sentence" accessibilityLiveRegion="polite">
+                  {healthyDaysText(t, period.days, period.view)}
+                </AppText>
+              </View>
+              <BarChart days={period.days} view={period.view} today={period.today} />
+            </>
+          ) : null}
+          {insightsFailed ? <LoadError text={t('insights.loadFailed')} onRetry={loadInsights} /> : null}
         </View>
+
+        {period ? <InsightNumbers heartburn={period.heartburn} sleep={period.sleep} /> : null}
+        {pattern ? <PatternCard result={pattern} /> : null}
 
         <View style={styles.group}>
           <View style={styles.heading}>
@@ -95,35 +103,14 @@ export default function InsightsScreen() {
 }
 
 /** "28 Dec to 3 Jan", or "January 2027". */
-function periodText(t: T, { view, today }: InsightsChart): string {
+function periodText(t: T, view: CalendarView, today: string): string {
   const period = periodLabel(t, view, today, today);
   return view === 'week' ? period : t('dates.monthYear', { month: monthTitle(t, today), year: period });
-}
-
-/** The sentence, the chart, what it means, and the last poo. */
-function ChartGroup({ chart: { view, today, days, daysSincePoo } }: { chart: InsightsChart }) {
-  const { t } = useLanguage();
-  const styles = useStyles();
-  return (
-    <View style={styles.group}>
-      <AppText weight="black" variant="sentence" accessibilityLiveRegion="polite">
-        {healthyDaysText(t, days, view)}
-      </AppText>
-      <AppText color="muted">{t('insights.band')}</AppText>
-      <StoolChart days={days} view={view} today={today} />
-      {days.some((d) => d.tried) ? (
-        <AppText color="muted">{t('insights.ring')}</AppText>
-      ) : null}
-      <AppText weight="extraBold">{lastPooCopy(t, daysSincePoo)}</AppText>
-    </View>
-  );
 }
 
 const useStyles = makeStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.page },
   content: { paddingHorizontal: screenEdge, paddingVertical: spacing.md, gap: spacing.lg },
   group: { gap: spacing.gap },
-  // The dates go under the switch at a very large font size.
-  period: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.gap },
 }));

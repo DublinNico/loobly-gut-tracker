@@ -107,7 +107,7 @@ describe('what a day was like (lib/stoolDays.ts)', () => {
   it('TC-FR29-20 more than one kind: each of them, in order, never an average', () => {
     const day = stoolDaysOf([{ day: 'd', type: 7 }, { day: 'd', type: 1 }]).get('d');
     expect(resultsInOrder(day)).toEqual(['hard', 'loose']);
-    expect(spokenStools(t, day)).toBe('hard and loose stools');
+    expect(spokenStools(t, day)).toBe('constipated and loose stools');
   });
 
   it('TC-FR29-20 "nothing passed" gives no colour, and is said in words', () => {

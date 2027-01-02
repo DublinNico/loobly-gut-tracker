@@ -64,6 +64,27 @@ export const SQL = {
   stoolFacts: `
     SELECT id, logged_at, utc_offset_min, deleted_at, passed, bristol_type FROM stool_log
     WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?`,
+  // The rest of Insights (Stage 11b): the same four values, for the two numbers
+  // under the chart and Gus's pattern.
+  mealFacts: `
+    SELECT m.id, m.logged_at, m.utc_offset_min, m.deleted_at,
+           (SELECT group_concat(tag) FROM meal_tag WHERE meal_id = m.id) AS tags
+    FROM meal_log m
+    WHERE m.deleted_at IS NULL AND m.logged_at >= ? AND m.logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?`,
+  // "See those meals": whole meals with one tag, newest first.
+  mealsWithTag: `
+    SELECT m.id, m.logged_at, m.utc_offset_min, m.meal_type, m.description, m.deleted_at,
+           (SELECT group_concat(tag) FROM meal_tag WHERE meal_id = m.id) AS tags
+    FROM meal_log m
+    WHERE m.deleted_at IS NULL AND m.logged_at >= ? AND m.logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?
+      AND EXISTS (SELECT 1 FROM meal_tag WHERE meal_id = m.id AND tag = ?)
+    ORDER BY m.logged_at DESC`,
+  refluxFacts: `
+    SELECT id, logged_at, utc_offset_min, deleted_at, severity FROM reflux_log
+    WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?`,
+  checkInFacts: `
+    SELECT id, logged_at, utc_offset_min, deleted_at, sleep_hours FROM check_in_log
+    WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?`,
   // XP (Stage 8): live logs of each kind, ever. Water counts local DAYS, not glasses.
   logCounts: `
     SELECT
@@ -95,13 +116,6 @@ export const SQL = {
   getLiveStool: `
     SELECT id, passed, bristol_type, straining, pain, urgency, blood, mucus, black, deleted_at
     FROM stool_log WHERE id = ? AND deleted_at IS NULL`,
-  // The local day of the latest REAL poo, for "X days since your last logged
-  // poo" (Insights). passed = 1 only: "Tried, nothing passed" isn't a bowel
-  // movement. MAX of the local day (not of logged_at), so a trip across time
-  // zones can't pick the wrong one. NULL when there are none.
-  lastLoggedPooDay: `
-    SELECT MAX(${LOCAL_DAY_SQL}) AS day
-    FROM stool_log WHERE passed = 1 AND deleted_at IS NULL`,
   // Today's timeline (Stage 4): live entries on one LOCAL day, newest first.
   // The logged_at range lets SQLite use idx_stool_log_live; the LOCAL_DAY_SQL
   // check then keeps exactly that day (lib/today.ts explains the range).

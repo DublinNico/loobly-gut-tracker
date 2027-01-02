@@ -8,13 +8,13 @@
 
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { TextLink } from '@/components/TextLink';
-import { TimelineItem } from '@/components/TimelineItem';
+import { TimelineItem, type TimelineItemProps } from '@/components/TimelineItem';
 import {
   softDeleteCheckIn,
   softDeleteMeal,
@@ -53,9 +53,11 @@ type DayLogProps = {
   emptyText: string | null;
   /** Read the day again: after a delete, and for Try again. */
   reload: () => Promise<void>;
+  /** Draws an entry another way than a row ("See those meals" has cards). */
+  renderItem?: (row: TimelineItemProps & { disabled: boolean }) => ReactNode;
 };
 
-export function DayLog({ list, whose, emptyText, reload }: DayLogProps) {
+export function DayLog({ list, whose, emptyText, reload, renderItem }: DayLogProps) {
   const { t } = useLanguage();
   const db = useSQLiteContext();
   // The entry waiting for "Delete this entry?", or null when the dialog is closed.
@@ -107,15 +109,15 @@ export function DayLog({ list, whose, emptyText, reload }: DayLogProps) {
       {list.status === 'loaded' && entries.length === 0 && failed.length === 0 && emptyText ? (
         <AppText color="muted">{emptyText}</AppText>
       ) : null}
-      {entries.map((item) => (
-        <TimelineItem
-          key={`${item.kind}-${item.entry.id}`}
-          item={item}
-          disabled={deleting}
-          onEdit={() => router.push({ pathname: EDIT_SCREEN[item.kind], params: { editId: item.entry.id } })}
-          onDelete={() => setPendingDelete(item)}
-        />
-      ))}
+      {entries.map((item) => {
+        const row = {
+          item,
+          disabled: deleting,
+          onEdit: () => router.push({ pathname: EDIT_SCREEN[item.kind], params: { editId: item.entry.id } }),
+          onDelete: () => setPendingDelete(item),
+        };
+        return <Fragment key={`${item.kind}-${item.entry.id}`}>{renderItem ? renderItem(row) : <TimelineItem {...row} />}</Fragment>;
+      })}
       <ConfirmDialog
         visible={pendingDelete !== null}
         title={t('entry.deleteTitle')}

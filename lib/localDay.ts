@@ -1,7 +1,7 @@
 // Pure logic: which LOCAL calendar day an entry belongs to (EN-05).
 //
 // Why this exists: times are stored in UTC (docs/architecture.md). But "today",
-// streaks and "days since" are about the user's own calendar. A poo at 00:30
+// streaks and "logged days" are about the user's own calendar. A poo at 00:30
 // in Dublin in July is 23:30 UTC the day BEFORE, so grouping by the UTC date
 // would put it on the wrong day.
 //

@@ -34,7 +34,7 @@ import { hasRedFlag } from '@/lib/stool';
 import { checkInEntryText, entryText, mealEntryText, refluxEntryText, timeLabel } from '@/lib/today';
 import { radii, rowHeight, spacing } from '@/theme';
 
-type TimelineItemProps = {
+export type TimelineItemProps = {
   item: DayEntry;
   onEdit: () => void;
   onDelete: () => void;

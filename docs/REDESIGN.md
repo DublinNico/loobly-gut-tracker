@@ -87,7 +87,7 @@ This replaces the Daily goals card and the four tiles.
 
 **History:** month name as the title. Each day is a circle coloured by that day's stools: healthy, hard, loose, or quiet if none. If a day has more than one kind, tell me in the briefing what you suggest. Say the result in the TalkBack label too, and keep a small mark for days that only have other logs. Keep the Week view. Below, a soft green panel with the picked day's entries and "Add to this day".
 
-**Insights:** the stool chart was built in Stage 11 (`components/StoolChart.tsx`): dots on a green band for the healthy types, above the badges. The image's "Gus spotted a pattern" panel (FR-16 #20), heartburn days and average sleep aren't built yet. Never show sample numbers.
+**Insights:** a full-width Week/Month switch, the healthy days, a bar chart (taller = looser) with its colour key, heartburn days and average sleep, Gus's pattern on a coral area from edge to edge with a thinking Gus, then the badges (Stage 11b). Tony asked for bars and the switch in place of the image's dots and "See month". "See those meals" opens the meals with that tag (`app/pattern-meals.tsx`): the coral top of Log meal, then a card per meal (Tony asked for cards here). Never show sample numbers.
 
 **Medicines:** not built yet. Keep the placeholder, in the new colours. The image is the target for that stage.
 

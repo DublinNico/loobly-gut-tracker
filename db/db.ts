@@ -47,10 +47,10 @@ import {
 } from '@/db/queries';
 import type { NewCheckIn } from '@/lib/checkIn';
 import { pendingMigrations } from '@/lib/migrate';
-import type { NewMeal } from '@/lib/meal';
+import type { MealTag, NewMeal } from '@/lib/meal';
 import type { NewReflux } from '@/lib/reflux';
 import type { NewStool } from '@/lib/stool';
-import type { StoolFact } from '@/lib/insights/facts';
+import type { CheckInFact, MealFact, RefluxFact, StoolFact } from '@/lib/insights/facts';
 import { LOG_KINDS, type DayMarks, type LogKind } from '@/lib/calendar';
 import type { BristolType } from '@/lib/stool';
 import { stoolDaysOf, type StoolDays } from '@/lib/stoolDays';
@@ -654,29 +654,42 @@ export async function getStoolDays(db: SQLiteDatabase, first: string, last: stri
 }
 
 // ---------------------------------------------------------------------------
-// The Insights chart (Stage 11, FR-15)
+// Insights (Stages 11 and 11b, FR-15, FR-16)
 // ---------------------------------------------------------------------------
 
-/** Every live stool log from local day `first` to `last` (both included), in no set order. O(k) for k logs. */
+type FactRow = { id: string; logged_at: string; utc_offset_min: number | null; deleted_at: string | null };
+
+/** Every live row of one of the facts queries from local day `first` to `last` (both included), in no set order. O(k) for k rows. */
+function factRows<Row>(db: SQLiteDatabase, sql: string, first: string, last: string): Promise<(FactRow & Row)[]> {
+  return db.getAllAsync<FactRow & Row>(sql, [dayRangeFor(first).fromIso, dayRangeFor(last).toIso, first, last]);
+}
+/** What every fact has (lib/insights/facts.ts). */
+const factOf = (r: FactRow) => ({ id: r.id, at: r.logged_at, offsetMin: r.utc_offset_min, deletedAt: r.deleted_at });
+
 export async function getStoolFacts(db: SQLiteDatabase, first: string, last: string): Promise<StoolFact[]> {
-  const rows = await db.getAllAsync<Pick<TimelineRow, 'id' | 'logged_at' | 'utc_offset_min' | 'deleted_at' | 'passed' | 'bristol_type'>>(
-    SQL.stoolFacts,
-    [dayRangeFor(first).fromIso, dayRangeFor(last).toIso, first, last],
-  );
-  return rows.map((r) => ({
-    id: r.id,
-    at: r.logged_at,
-    offsetMin: r.utc_offset_min,
-    deletedAt: r.deleted_at,
-    passed: r.passed === 1,
-    bristolType: r.bristol_type,
-  }));
+  const rows = await factRows<{ passed: number; bristol_type: number | null }>(db, SQL.stoolFacts, first, last);
+  return rows.map((r) => ({ ...factOf(r), passed: r.passed === 1, bristolType: r.bristol_type }));
 }
 
-/** The local day of the latest live poo ("Nothing passed" isn't one); null = none logged. */
-export async function getLastPooDay(db: SQLiteDatabase): Promise<string | null> {
-  const row = await db.getFirstAsync<{ day: string | null }>(SQL.lastLoggedPooDay);
-  return row?.day ?? null;
+export async function getMealFacts(db: SQLiteDatabase, first: string, last: string): Promise<MealFact[]> {
+  const rows = await factRows<{ tags: string | null }>(db, SQL.mealFacts, first, last);
+  return rows.map((r) => ({ ...factOf(r), tags: r.tags?.split(',') ?? [] }));
+}
+
+/** Live meals with `tag` from local day `first` to `last`, newest first. O(k log k) for k meals. */
+export async function getMealsWithTag(db: SQLiteDatabase, tag: MealTag, first: string, last: string): Promise<SavedMeal[]> {
+  const args = [dayRangeFor(first).fromIso, dayRangeFor(last).toIso, first, last, tag];
+  return (await db.getAllAsync<MealRow>(SQL.mealsWithTag, args)).map(mealFromRow);
+}
+
+export async function getRefluxFacts(db: SQLiteDatabase, first: string, last: string): Promise<RefluxFact[]> {
+  const rows = await factRows<{ severity: RefluxFact['severity'] }>(db, SQL.refluxFacts, first, last);
+  return rows.map((r) => ({ ...factOf(r), severity: r.severity }));
+}
+
+export async function getCheckInFacts(db: SQLiteDatabase, first: string, last: string): Promise<CheckInFact[]> {
+  const rows = await factRows<{ sleep_hours: number | null }>(db, SQL.checkInFacts, first, last);
+  return rows.map((r) => ({ ...factOf(r), sleepHours: r.sleep_hours }));
 }
 
 // ---------------------------------------------------------------------------

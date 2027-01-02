@@ -29,6 +29,9 @@ export type RefluxFact = LoggedFact & { severity: 0 | 1 | 2 | 3 | 4 | 5 };
 /** A stool log. passed = false is "Tried, nothing passed" (no Bristol type). */
 export type StoolFact = LoggedFact & { passed: boolean; bristolType: number | null };
 
+/** A check-in's sleep answer, in hours; null = not answered. */
+export type CheckInFact = LoggedFact & { sleepHours: number | null };
+
 /** True for an entry that hasn't been undone. */
 export const isLive = (f: { deletedAt: string | null }): boolean => f.deletedAt === null;
 
