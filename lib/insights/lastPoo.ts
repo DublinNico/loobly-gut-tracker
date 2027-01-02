@@ -21,7 +21,12 @@ export function daysSinceLastLoggedPoo(stools: readonly StoolFact[], todayLocal:
     // 'YYYY-MM-DD' text sorts in date order, so > compares dates.
     if (latest === null || day > latest) latest = day;
   }
-  return latest === null ? null : Math.max(0, daysBetween(latest, todayLocal));
+  return daysSincePooDay(latest, todayLocal);
+}
+
+/** The same from the day itself, when the database has already found it (getLastPooDay). O(1). */
+export function daysSincePooDay(lastDay: string | null, todayLocal: string): number | null {
+  return lastDay === null ? null : Math.max(0, daysBetween(lastDay, todayLocal));
 }
 
 /** The words for the Insights card. Full sentences, no judgement. */

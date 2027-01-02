@@ -4,6 +4,7 @@
 
 App name: **Loobly** (Play Store title "Loobly: Poo & Gut Tracker"; domain loobly.ie). The old working title "Gut Tracker" is retired: never use it in UI, code or store text.
 A local-first mobile app for tracking stool (Bristol scale 1–7), heartburn/acid reflux, food, water and mood to improve gut health. Playful, gamified UI (streaks, XP, daily goals, badges) with an original mascot "Gus", a friendly green kidney bean with a little sprout on top.
+For the Irish market: the first release is the Republic of Ireland only, in Irish (as Gaeilge) and English. It also gets an optional discussion area and a public toilet map (later stages). Target launch: 10 August 2027. Decisions: `docs/adr/0004-optional-accounts.md`.
 
 ## How to work with me
 
@@ -52,6 +53,8 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 - @expo-google-fonts/nunito
 - Charts later: react-native-gifted-charts (ask first)
 - Sound later: expo-audio (ask first; not expo-av) + expo-haptics
+- Accounts, discussion area and toilet data later: Supabase in the Ireland region (ask first)
+- Toilet map later: MapLibre with an EU map supplier is the proposal; it gets its own ADR before it's built (ask first)
 - Tests: Jest (jest-expo) for pure logic
 
 ## Folder layout
@@ -61,6 +64,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 - `db/` schema.sql, db.ts (all queries live here)
 - `lib/` pure logic (streak, xp, insights, entitlement) + tests
 - `hooks/` React hooks that hold state or talk to the database or the phone (e.g. useTodayWater, useReduceMotion) + tests; the logic they use stays pure in `lib/`
+- `community/` (later) everything that talks to Supabase: accounts, discussion area, toilet map. Never imports from `db/`, `lib/insights/` or log types
 - `theme.ts` both colour sets, radii, spacing, fonts
 
 ## Design tokens: the "Big Gus" look, in light and dark
@@ -119,12 +123,14 @@ Applies from Stage 6; existing screens are updated when we next work on them.
 
 ## Rules
 
-- Data stays on device. No analytics. The only network calls allowed are Google Play Billing/RevenueCat and the opt-in AI proxy (stats only, never raw logs).
+- **Logs stay on the phone**, in the encrypted database. They're never sent to a server or linked to an account. Logging in doesn't back them up, and the app says so at sign-up and in Settings.
+- No analytics. The only network calls allowed are: Supabase (accounts, discussion area, toilet data), the chosen map supplier, Google Play Billing/RevenueCat, and the opt-in AI proxy (stats only, never raw logs). Logging never needs the internet.
+- Server code lives in `community/` and never imports from `db/`, `lib/insights/` or log types. A test enforces it.
 - Medicines: the user enters their own medicines and schedules (daily, weekly, every N days, as needed). The app tracks doses (taken / skipped), reminds on the user's schedule, and for injections records and suggests rotating the site. Never suggest, change or comment on doses; always say to follow the doctor or pharmacist. The Medicines tab looks like the other tabs.
-- Undo everywhere: quick logs (cigarette, vape, medicine dose) show an "Undo" toast for 5 seconds; water is counted in glasses (250 ml each, goals too) and has a sheet under the Water circle instead (tap the amount): "Remove a glass" (the newest one, any time) and "Remove all water today" (asks first; also a long press on the circle); full logs (stool, meal, heartburn, check-in) open the Saved screen, which has "Logged by mistake? Undo". Undo = soft delete (set deleted_at), never a hard delete, and all counts, streaks, XP and insights ignore deleted rows. Past entries can be edited or deleted from the Today timeline. As-needed medicines have a − button next to "+ Log dose".
+- Undo everywhere: quick logs (cigarette, vape, medicine dose) show an "Undo" toast for 5 seconds; water is counted in glasses (250 ml each, goals too) and has a sheet under the Water circle instead (tap the amount): "Remove a glass" (the newest one, any time) and "Remove all water today" (asks first; also a long press on the circle); full logs (stool, meal, heartburn, check-in) open the Saved screen, which has "Logged by mistake? Undo". Undo = soft delete (set deleted_at), never a hard delete, and all counts, streaks, XP and insights ignore deleted rows. Past entries can be edited or deleted from the Today timeline. As-needed medicines have a − button next to "+ Log dose". All of this is for logs on the phone: deleting an account or a post really erases it from the server.
 - Reminders: user-controlled per type (medicines, stool, meals, heartburn, check-in, water), each with on/off, frequency and time; quiet hours 10pm–7am apply to everything except medicines. Ask for notification permission only when the user first turns a reminder on.
 - Launch: **every launch** shows only the native splash (expo-splash-screen: Gus on yellow #FFD23F), held only while fonts and the DB load, then straight to Today. **First launch only** (no `onboarded` flag): a two-screen intro before onboarding: 1) yellow background, Gus drops in with a squash-and-stretch bounce and waves (~1s); 2) Gus shrinks up and the dark green "Loobly" wordmark (Nunito 900) pops in with "Get to know your gut" (~1s), then onboarding. Tap anywhere skips. Reduce Motion: show screen 2 static for 1s. Gus has no outline. No sound.
-- Onboarding: welcome + 9 one-question-per-screen steps (age, about you, habits, gut baseline, symptoms, diet, health, goal, reminders + privacy). Every step skippable; answers saved to `user_profile` and editable in Settings. App is 16+: "Under 16" blocks continuing (GDPR digital age of consent in Ireland). Use answers to personalise: hide irrelevant food tags, order Home buttons and goals by main goal, schedule the reminder, set AI opt-in.
+- Onboarding: welcome + 9 one-question-per-screen steps (age, about you, habits, gut baseline, symptoms, diet, health, goal, reminders + privacy). Every step except age is skippable; answers saved to `user_profile` and editable in Settings. App is 16+: the age question must be answered, and "Under 16" blocks continuing (GDPR digital age of consent in Ireland). Use answers to personalise: hide irrelevant food tags, order Home buttons and goals by main goal, schedule the reminder, set AI opt-in.
 - Bristol 1–2 = constipated, 3–4 = healthy, 5 = soft, 6–7 = diarrhoea.
 - Data quality (`docs/data-model.md`): every log table has `id`, `logged_at`, `utc_offset_min`, `created_at`, `updated_at`, `deleted_at`, and days are the user's local day (`localDay()` / `LOCAL_DAY_SQL`, never `date(logged_at)`). Insights: unlogged is not "no" (count only days the user logged that kind of thing); show each tag's rate beside the rate without it, with both sample sizes, minimum 5 per side; count each stool once; ignore deleted rows.
 - "Tried, nothing passed": a button on Log stool that saves a stool entry with `passed = 0` and no Bristol type (straining and pain can still be ticked). It counts as a log for streak, XP and the daily goal, and as a constipation sign in Insights, but it is NOT a bowel movement: exclude it from stool frequency, Bristol averages and food-pattern stats. Insights shows "X days since your last logged poo" (passed = 1 only) as information; no GP card for this.
@@ -133,6 +139,42 @@ Applies from Stage 6; existing screens are updated when we next work on them.
 - Red flags (blood, black stool, diarrhoea 3+ days, trouble swallowing, vomiting with reflux) → show a gentle "see your GP" card. Never diagnose.
 - Log heartburn has a "Chest pain" option. Ticking it (and only then) shows: "Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn. Call 112 or 999." on the form (scrolled into view) and on Saved, with calm Gus and no sound, also if they then tap "No heartburn". Never remove the option or its card.
 - Heartburn severity 1–5: Mild, Annoying, Uncomfortable, Bad, Severe. A "No heartburn" button saves severity 0 so symptom-free days count in insights (exclude severity 0 when counting episodes). Reflux triggers to tag: spicy, fried/fatty, alcohol, caffeine, chocolate, citrus/tomato, fizzy drinks, mint, large meals, lying down within 3h of eating.
+
+## Languages
+
+- All user-facing text comes from the language files: screens, reminders, errors, badges, map text, TalkBack labels and safety cards. None is hard-coded (being moved over in Stage 12).
+- Follow the phone's language if it's Irish or English, otherwise English. Settings has a switch.
+- Store codes in the database, never translated words. What the user typed stays as typed.
+- Use the shared plural and date helpers. Irish has five plural forms: 1, 2, 3–6, 7–10 and the rest.
+- Layout sizes worked out from a word (`lib/layout.ts`) must fit the longest word in both languages.
+- Irish written by Claude is a draft until a fluent speaker approves it in `docs/translations.md`. Safety wording needs two checks. No release with drafts.
+- A test fails if a text is missing in either language.
+
+## Irish market
+
+- Point to a GP, pharmacist, the HSE and 112/999. Use euro and Irish/British spelling.
+- Food tags suit what people eat in Ireland; Tony approves each new one. Never rename a saved key.
+
+## Discussion area (later stage)
+
+- No account code before the data protection impact assessment (`docs/dpia.md`) is signed off. It covers accounts, posts, the toilet map, location and every supplier.
+- Supabase in the Ireland region, with row-level security on every table.
+- Public topics, posts and replies, read by logged-in members only. No private messages, real names or photo uploads.
+- Sign up, log in, reset password, log out, and delete account and posts: in the app, and deletion also from a web page.
+- Before a first post: accept the community rules and give clear consent, because posts may reveal health information.
+- Report and block for posts and users, moderator tools, and approval for a new member's first posts.
+- Every topic shows a "not medical advice" notice. A response guide covers posts from someone in crisis.
+
+## Toilet map (later stage, after accounts)
+
+- Anyone can view it. Only logged-in users can add, correct, confirm or report a toilet.
+- Fields: name, location, opening hours, cost, wheelchair access, Radar key, baby changing, last confirmed date. Unknown stays unknown, never guessed.
+- A new toilet shows "not confirmed" until a second user confirms it. Keep an edit history so changes can be reversed; when an account is deleted, its edits stay with no link to the person. Limit new entries per user per day.
+- Public toilets and places that welcome the public only. No private homes, no photos.
+- Ask for location only when the user taps "Near me". Work out distances on the phone. Never store the location, link it to an account or add it to logs. Say that the map supplier sees which area is shown.
+- A list view gives TalkBack users the same facts.
+- Toilet data stays separate from the log database.
+- Start with council open data: check and record each licence, and show the credit. No OpenStreetMap toilet data until Tony decides on its share-alike licence.
 
 ## Website review (loobly.ie)
 
@@ -151,16 +193,18 @@ Give me a list of problems, worst first, and what I need to decide.
 ## Public repo
 
 - The GitHub repo is public. Never commit secrets, keys, keystores, `.env` files, real user data or real health data (seed data must be fake).
-- The RevenueCat public SDK key may live in app config. The RevenueCat secret key, Supabase service-role key and AI API key live only in Supabase/EAS/GitHub secrets.
+- The RevenueCat public SDK key and the Supabase publishable key may live in app config. The RevenueCat secret key, Supabase service-role key and AI API key live only in Supabase/EAS/GitHub secrets.
 - Before suggesting a commit, check the diff for anything secret-looking and warn me.
 
 ## Accounts and paywall
 
-- No app account. The phone is the user: profile in `user_profile`, data in the encrypted SQLite DB.
+- Tracking and viewing the toilet map work fully without an account. For logs, the phone is the user: private answers in `user_profile`, data in the encrypted SQLite DB.
+- Login is only for the discussion area and for changing the toilet map. A community profile (`community_profile`, on the server) has a nickname and a picture from a set. It's never linked to `user_profile`, logs or purchases.
+- 16+ only. Signing up asks for age again and can't be skipped.
 - Purchases are tied to the user's Google Play account via RevenueCat (anonymous app user ID). "Restore purchases" in Settings brings Pro back after a reinstall or on a new phone. No login.
 - All gating goes through one hook, `useEntitlement()` in `lib/entitlement.ts`, returning `{ isPro, loading }`. Never check purchases anywhere else. Until the paywall ships, it returns `isPro: true` in dev and `false` in prod with nothing gated.
 - Free tier: all logging, undo, reminders, medicines, basic Insights (chart, healthy days, badges), CSV/JSON export. Never paywall logging, safety cards or deleting/exporting your own data.
 - Pro (later): AI pattern analysis, food-trigger and heartburn reports, doctor PDF, 2-week experiments, encrypted backup/restore.
 - The AI proxy (Supabase Edge Function) must verify the RevenueCat entitlement server-side before calling the model. Never trust an `isPro` flag sent from the app.
 - Restoring Pro does not restore data: the SQLCipher key is in the Android Keystore and isn't backed up. Data moves between phones only through the encrypted backup file (passphrase chosen by the user). Say this clearly in Settings.
-- Optional sign-in (cloud backup/sync) is a possible future Pro feature only; the app must always work fully without it.
+- There's no cloud backup or sync of logs, with or without an account.

@@ -5,6 +5,7 @@
 // answer "is there still room?", so a screen can wrap, shrink a drawing, or put
 // things under each other.
 // =============================================================================
+import { averageText } from '@/lib/insights/stoolChart';
 import { edge, screenEdge, spacing, touchTarget, typeScale, type TypeVariant } from '@/theme';
 
 /** Above this font size setting, things side by side get a line each, or wrap. */
@@ -128,6 +129,50 @@ export function dayNumberStep(circle: number, fontScale: number): 'body' | 'smal
 /** Saved's seven week circles: as designed, or smaller on a very narrow phone so two never touch. O(1). */
 export function weekCircle(screenWidth: number): number {
   return Math.min(42, Math.floor((screenWidth - 2 * screenEdge) / 7) - 2);
+}
+
+// ---- The stool chart on Insights -------------------------------------------------
+
+/** "Healthy", the longest word beside the chart, in `label` font sizes, with a gap after it. */
+const ZONE_WORD = 4.6;
+/** The biggest a dot gets, and the height of one Bristol type: two dots on one day never touch. */
+const CHART_DOT = 34;
+const CHART_STEP = 36;
+
+/**
+ * Where things go in a chart `width` wide, with a column for each of `count` days.
+ * `x` is the middle of a day's column; `y` the height of a Bristol type, 7 at the
+ * top, with a row 0 under type 1 for "nothing passed". O(1).
+ */
+export function stoolChartLayout(width: number, count: number, fontScale: number) {
+  const words = typeScale.label.fontSize * fontScale * ZONE_WORD;
+  const share = (width - words) / count;
+  return {
+    share,
+    dot: Math.min(CHART_DOT, Math.floor(share) - 1),
+    height: 7 * CHART_STEP + CHART_DOT + spacing.sm,
+    x: (i: number) => words + (i + 0.5) * share,
+    y: (type: number) => CHART_DOT / 2 + (7 - type) * CHART_STEP,
+  };
+}
+
+/** A digit, and the point, in Nunito 900, in font sizes. */
+const DIGIT = 0.62;
+const POINT = 0.3;
+
+/**
+ * The average in a dot, at the biggest size that fits: "3.5", or with very large
+ * text the nearest whole type. A kind's average never rounds into another kind
+ * (hard 1 to 2, healthy 3 to 4, loose 5 to 7). O(1).
+ */
+export function dotNumber(average: number, dot: number, fontScale: number): { text: string; variant: 'body' | 'small' | 'label' } {
+  for (const text of [averageText(average), String(Math.round(average))]) {
+    const wide = text.includes('.') ? 2 * DIGIT + POINT : DIGIT;
+    for (const variant of ['body', 'small', 'label'] as const) {
+      if (typeScale[variant].fontSize * fontScale * wide <= dot - spacing.xs) return { text, variant };
+    }
+  }
+  return { text: String(Math.round(average)), variant: 'label' };
 }
 
 // ---- Scrolling to a card -------------------------------------------------------

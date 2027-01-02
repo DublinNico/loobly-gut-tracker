@@ -51,6 +51,11 @@ export function weekOf(day: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 }
 
+/** Every day of the month of `day`, the 1st to the last (28 to 31 of them). */
+export function monthDays(day: string): string[] {
+  return monthGrid(day).filter((d) => d.slice(0, 7) === day.slice(0, 7));
+}
+
 /** Whole weeks (4 to 6 of them) that cover the month of `day`. */
 export function monthGrid(day: string): string[] {
   const first = `${day.slice(0, 7)}-01`;

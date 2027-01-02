@@ -123,6 +123,14 @@ A user setting, defaulted from the onboarding gut baseline and changeable in Set
 
 `TRANSIT_WINDOWS` in `lib/insights/triggers.ts`. The setting itself is built with onboarding and Settings.
 
+### The stool chart (`chartDays`, `lib/insights/stoolChart.ts`)
+
+- Each local day gets one average **per kind** of stool it had: hard (1–2), healthy (3–4), loose or soft (5–7). Never one average for the day: a 1 and a 7 must not add up to a "healthy" 4.
+- "Nothing passed" gets its own mark at the Hard end, as a constipation sign. It's never in an average.
+- **Healthy day:** every stool was type 3 or 4, and nothing was "tried, nothing passed".
+- The count is "5 healthy days out of 6 **logged**": days with a stool log, not the days in the week (rule 2).
+- A line joins two neighbouring days only when each has exactly one dot, so it never crosses an unlogged day.
+
 ### Days since your last logged poo (`daysSinceLastLoggedPoo`, `lib/insights/lastPoo.ts`)
 
 - Latest local day of a live `passed = 1` stool, counted to today: today 0, any time yesterday 1. No poos: `null` ("No poos logged yet.").
@@ -161,3 +169,17 @@ CREATE INDEX idx_profile_history_live ON profile_history (field, effective_from)
 - It has no `logged_at`, so the log-table rule doesn't apply; it keeps its own offset for the same local-day reason.
 - Other answers (age, goal, reminders, sounds) stay in `user_profile`.
 - Open question for the Medicines stage: the Medicines tab will have its own list with start and stop dates, which may replace the `medicines` field here.
+
+## Server data (planned, ADR 0004)
+
+Designed in the accounts and toilet map stages, after the data protection impact assessment. The rules so far:
+
+- It lives in Supabase, never in the phone's log database, and no log data is ever sent to it.
+- The public profile is `community_profile` (nickname and a picture from a set). It isn't `user_profile`, which holds private answers on the phone, and nothing links the two.
+- Row-level security on every table.
+- **Deleting really erases.** The soft-delete rule above is for logs on the phone. A deleted account's toilet edits stay, with no link to the person.
+- Toilets: an unknown field is NULL and reads "Not known", never guessed. The user's location is never stored.
+
+## Languages
+
+The database stores codes (`breakfast`, `fried_fatty`), never translated words, so changing language changes no data. Descriptions and favourite names are the user's own text and stay as typed.

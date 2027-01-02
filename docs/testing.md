@@ -24,7 +24,8 @@ Full approach: see the Test Strategy document (kept outside the repo). This page
 | Acceptance | ✅ | Each issue's Given/When/Then tested on the phone, dated in [`rtm.md`](rtm.md) |
 | Regression | ✅ | CI reruns every test + type-check + lint + audit on every PR and push; `main` can't merge without it. Visual (screenshot) regression: not yet |
 | Performance | ❌ | **To add (Stage 4):** ~5 years of fake data (~5,000 entries); Today's queries stay fast (< 50 ms in Node's SQLite) and splash time doesn't grow |
-| Internationalisation | 🟡 | English (en-GB) only, so no translation testing. Times stored in UTC. **To add (Stages 4 and 7):** "today", streaks and midnight under several time zones and the Irish clock changes (last Sunday of March and October) |
+| Internationalisation | 🟡 | Times are stored in UTC; local days, midnight and the Irish clock changes are tested (`lib/__tests__/localDay.test.ts`). English only so far. **To add (Stage 12):** a text missing in Irish or English fails CI; Irish plurals for 1, 2, 3–6, 7–10 and the rest; dates; longer Irish words on a 360 dp phone with large text. Irish wording itself is checked by a fluent speaker ([`translations.md`](translations.md)) |
+| Privacy boundary | ❌ | **To add (accounts stage):** a test that fails if `community/` imports log code, so no log data can be sent; row-level security tests for every table |
 | Ad hoc / exploratory | 🟡 | Informal so far. **To add (from Stage 3):** one short charter per stage (e.g. "try to break Undo"), findings noted in `docs/exploratory/` |
 
 ## Run
