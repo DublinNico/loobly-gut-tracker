@@ -50,6 +50,7 @@ import { pendingMigrations } from '@/lib/migrate';
 import type { NewMeal } from '@/lib/meal';
 import type { NewReflux } from '@/lib/reflux';
 import type { NewStool } from '@/lib/stool';
+import type { StoolFact } from '@/lib/insights/facts';
 import { LOG_KINDS, type DayMarks, type LogKind } from '@/lib/calendar';
 import type { BristolType } from '@/lib/stool';
 import { stoolDaysOf, type StoolDays } from '@/lib/stoolDays';
@@ -650,6 +651,32 @@ export async function getDayMarks(db: SQLiteDatabase, first: string, last: strin
 export async function getStoolDays(db: SQLiteDatabase, first: string, last: string): Promise<StoolDays> {
   const args = [dayRangeFor(first).fromIso, dayRangeFor(last).toIso, first, last];
   return stoolDaysOf(await db.getAllAsync<{ day: string; type: BristolType | null }>(SQL.dayStools, args));
+}
+
+// ---------------------------------------------------------------------------
+// The Insights chart (Stage 11, FR-15)
+// ---------------------------------------------------------------------------
+
+/** Every live stool log from local day `first` to `last` (both included), in no set order. O(k) for k logs. */
+export async function getStoolFacts(db: SQLiteDatabase, first: string, last: string): Promise<StoolFact[]> {
+  const rows = await db.getAllAsync<Pick<TimelineRow, 'id' | 'logged_at' | 'utc_offset_min' | 'deleted_at' | 'passed' | 'bristol_type'>>(
+    SQL.stoolFacts,
+    [dayRangeFor(first).fromIso, dayRangeFor(last).toIso, first, last],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    at: r.logged_at,
+    offsetMin: r.utc_offset_min,
+    deletedAt: r.deleted_at,
+    passed: r.passed === 1,
+    bristolType: r.bristol_type,
+  }));
+}
+
+/** The local day of the latest live poo ("Nothing passed" isn't one); null = none logged. */
+export async function getLastPooDay(db: SQLiteDatabase): Promise<string | null> {
+  const row = await db.getFirstAsync<{ day: string | null }>(SQL.lastLoggedPooDay);
+  return row?.day ?? null;
 }
 
 // ---------------------------------------------------------------------------

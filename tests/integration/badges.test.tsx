@@ -140,9 +140,11 @@ describe('Insights', () => {
 
   it('TC-FR21-08 a failed read says so instead of showing locked badges, and Try again works', async () => {
     await addStool();
-    const target = db() as unknown as { getAllAsync: unknown };
+    const target = db() as unknown as { getAllAsync: (sql: string, ...rest: unknown[]) => Promise<unknown> };
     const real = target.getAllAsync;
-    target.getAllAsync = () => Promise.reject(new Error('disk I/O error'));
+    // Only the badges' read: the chart above them has its own (insights.test.tsx).
+    target.getAllAsync = (sql, ...rest) =>
+      sql === SQL.loggedDays ? Promise.reject(new Error('disk I/O error')) : real(sql, ...rest);
     await openInsights();
     expect(await screen.findByText("Couldn't load your badges.")).toBeTruthy();
     expect(screen.queryByText('First log')).toBeNull();

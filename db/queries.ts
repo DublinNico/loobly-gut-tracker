@@ -59,6 +59,11 @@ export const SQL = {
   dayStools: `
     SELECT DISTINCT ${LOCAL_DAY_SQL} AS day, CASE WHEN passed = 1 THEN bristol_type END AS type FROM stool_log
     WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?`,
+  // The Insights chart (Stage 11): every live stool from one local day to another.
+  // Not DISTINCT like dayStools: an average needs each one. The same four values.
+  stoolFacts: `
+    SELECT id, logged_at, utc_offset_min, deleted_at, passed, bristol_type FROM stool_log
+    WHERE deleted_at IS NULL AND logged_at >= ? AND logged_at < ? AND ${LOCAL_DAY_SQL} BETWEEN ? AND ?`,
   // XP (Stage 8): live logs of each kind, ever. Water counts local DAYS, not glasses.
   logCounts: `
     SELECT

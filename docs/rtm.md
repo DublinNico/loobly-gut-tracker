@@ -305,6 +305,31 @@ Streak, XP, water and daily goals (the rest of Scenario 1) are traced with FR-13
 | 9b. A double tap opens one form for that day, and a new log from Today never reuses it | TC-FR29-19 | Automated | `tests/integration/one-screen.test.tsx` | ✅ CI |
 | The calendar's colours: each day shows every kind of stool it had (hard, healthy, loose), never an average, with a sign for hard and loose and a dot for other logs only; "nothing passed" has no colour; TalkBack hears the same; local days (BVA: 23:59 / 00:00, UTC+14 / UTC-12), deleted rows never | TC-FR29-20 | Automated | `lib/__tests__/calendar.test.ts`, `db/__tests__/history.test.ts`, `tests/integration/history.test.tsx` | ⏳ CI |
 
+## FR-15 — Insights chart (#19)
+
+Scenario 1 asked for bars with one daily average and "healthy days X/7". Decided in the Stage 11 briefing: dots on a healthy band, an average per kind of stool, and "out of N logged".
+
+| Scenario | Test case | Type | Where / how | Result |
+|---|---|---|---|---|
+| Each day's average per kind of stool (EP: types 1–7, mixed days) | TC-FR15-01 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
+| "Nothing passed" is never in an average; undone entries never count; local days (BVA: 23:59 / 00:00) | TC-FR15-02 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
+| Healthy days out of the days logged (EP: healthy, mixed, tried, none) | TC-FR15-03 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
+| Lines never cross an unlogged or mixed day | TC-FR15-04 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
+| What TalkBack reads for a day and a month | TC-FR15-05 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
+| Every day of a month (BVA: 28, 29, 30 and 31 days) | TC-FR15-06 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
+| Days since the last poo, from its day (BVA: none, 0, 1, ahead) | TC-FR15-07 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
+| Dots never touch or leave the chart (BVA: 320, 360 and 412 dp; font size x1, x1.3 and x2) | TC-FR15-08 | Automated | `lib/__tests__/stoolChart.test.ts` | ⏳ CI |
+| 1. A week of logs: coloured dots with averages, and the healthy days | TC-FR15-09 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| 1. A hard and a loose stool on one day: two dots, not a healthy day | TC-FR15-10 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| 3. Last poo 3 days ago, "nothing passed" since | TC-FR15-11 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| Nothing logged shows no numbers; an undo takes its dot away | TC-FR15-12 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| 2. Week/Month, with the dots coming in unless Reduce Motion is on | TC-FR15-13 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| Opened again in a new week, it moves on | TC-FR15-14 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| A failed read says so, and "Try again" works | TC-FR15-15 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+| The chart's queries: every live stool, by local day; the last real poo | TC-FR15-16 | Automated | `db/__tests__/insights.test.ts` | ⏳ CI |
+| On the phone: two kinds on one day, undo, "nothing passed", Month, dark mode, large text | TC-FR15-17 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
+| Month then quickly Week: a slow, outdated read never replaces the newer one | TC-FR15-18 | Automated | `tests/integration/insights.test.tsx` | ⏳ CI |
+
 ## FR-21 — Badges (#25)
 
 | Scenario | Test case | Type | Where / how | Result |

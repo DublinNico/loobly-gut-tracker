@@ -17,7 +17,7 @@ export type StoolDay = { results: ReadonlySet<StoolResult>; tried: boolean };
 export type StoolDays = ReadonlyMap<string, StoolDay>;
 
 /** Soft counts with loose, as on every other screen. */
-const RESULT: Record<Zone, StoolResult> = { constipated: 'hard', healthy: 'healthy', soft: 'loose', diarrhoea: 'loose' };
+export const RESULT_OF_ZONE: Record<Zone, StoolResult> = { constipated: 'hard', healthy: 'healthy', soft: 'loose', diarrhoea: 'loose' };
 
 /**
  * Groups rows (a day and a type; null = nothing passed) by day. O(n) for n rows:
@@ -28,7 +28,7 @@ export function stoolDaysOf(rows: readonly { day: string; type: BristolType | nu
   for (const { day, type } of rows) {
     const found = days.get(day) ?? { results: new Set<StoolResult>(), tried: false };
     if (type === null) found.tried = true;
-    else found.results.add(RESULT[zoneOf(type)]);
+    else found.results.add(RESULT_OF_ZONE[zoneOf(type)]);
     days.set(day, found);
   }
   return days;
