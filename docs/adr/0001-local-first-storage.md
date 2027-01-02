@@ -9,7 +9,7 @@ Loobly stores sensitive health data (stools, heartburn, medicines, mood). Users 
 
 ## Decision
 
-Store all data on the phone in SQLite (expo-sqlite) encrypted with SQLCipher. The key is generated on first launch and kept in expo-secure-store (Android Keystore). No backend for user data.
+Store all data on the phone in SQLite (expo-sqlite) encrypted with SQLCipher. The key is generated on first launch and kept in expo-secure-store (Android Keystore). No backend for log data. (The optional community in [0004](0004-optional-accounts.md) has a server, which never receives logs.)
 
 ## Options considered
 
@@ -20,6 +20,6 @@ Store all data on the phone in SQLite (expo-sqlite) encrypted with SQLCipher. Th
 
 ## Consequences
 
-- No accounts needed (see ADR 0002).
+- No account needed to track (see ADR 0004, which replaced 0002).
 - Must provide an encrypted export/backup so users can move phones.
 - The Keystore key isn't backed up, so Android Auto Backup can't restore data.

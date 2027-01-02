@@ -1,12 +1,12 @@
 # Loobly support playbook
 
-How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–8, as of 2026-12-31). Planned features are listed under [To write later](#to-write-later).
+How to answer users when something goes wrong. It covers **only features that exist today** (Stages 0–11, as of 2027-01-01). Planned features are listed under [To write later](#to-write-later).
 
 The app isn't on the Play Store yet. This playbook is written now so it's ready for launch, and every stage updates it (see `docs/definition-of-done.md`).
 
 ## Rules for every reply
 
-- **We can't see anyone's data.** No analytics, no crash reporting, no server and no network calls (CLAUDE.md). Everything we know comes from what the user tells us.
+- **We can't see anyone's logs.** No analytics, no crash reporting, and logs never leave the phone (CLAUDE.md). Everything we know comes from what the user tells us. Today there's no server at all. When the optional community ships, we will be able to see accounts, posts and toilet edits, but still never logs: say so plainly.
 - **Never ask for health details.** Don't ask what they logged, what their stools looked like or which medicines they take. If they share it anyway, don't quote it back and don't keep it longer than needed.
 - **Only ask for:** phone model, Android version, Loobly version, what they tapped, and the exact words on the screen.
 - **Never diagnose or comment on doses.** For health questions: "Please talk to your GP or pharmacist." For chest pain with breathlessness, sweating, or pain spreading to the arm or jaw: "Call 112 or 999."
@@ -173,6 +173,17 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
   4. Badges are only for logging, never for a "good" stool or for drinking more.
 - **Tier:** 1
 
+### "How do I read the chart on Insights?" / "Why does it say out of 6 logged?"
+- **Likely cause:** the chart (`components/StoolChart.tsx`) shows this week or this month. Each dot is one kind of stool that day, with its average type; higher is looser. The green band is types 3 and 4.
+- **Fix:**
+  1. **"5 healthy days out of 6 logged"** counts only days with a stool log. Days with no log are left out, not counted as bad. A healthy day has only types 3 and 4.
+  2. Two dots on one day means two kinds of stool. They're never averaged together.
+  3. A **ring** marks a day with **Nothing passed**. That day counts as logged, but not as healthy.
+  4. Lines join neighbouring days with one dot each, so there's a gap where nothing was logged.
+  5. **"3 days since your last logged poo"** counts from the last one logged, and "Nothing passed" isn't one. Forgot one? Open **History**, tap the day, then **+ Add to this day**.
+  6. "Couldn't load your chart"? Tap **Try again**. Nothing is lost.
+- **Tier:** 1. Don't comment on what their chart shows; for worries, suggest their GP.
+
 ### "It says Couldn't add water / Couldn't load today's water."
 - **Likely cause:** writing or reading the phone's database failed for a moment. A failed add is taken back off the total, so the total stays correct.
 - **Fix:**
@@ -269,7 +280,7 @@ Add a section for each of these when its stage is built:
 - Hiding tags by diet (onboarding); renaming a favourite
 - Removing water from an earlier day, and a custom glass size
 - Medicines and dose reminders (never comment on doses)
-- Insights and "days since your last logged poo"
+- Food and heartburn patterns on Insights
 - Reminders, quiet hours and the notification permission
 - Onboarding and the 16+ age gate
 - Smoking, vaping and drink tracking
@@ -278,3 +289,7 @@ Add a section for each of these when its stage is built:
 - CSV/JSON export
 - Encrypted backup and restore, and moving to a new phone
 - Settings
+- Changing language, and a mistake in the Irish
+- Accounts: signing up, resetting a password, deleting an account (in the app and on the web), and "I logged in but my logs aren't there" (logging in never backs up logs)
+- Discussion area: reports, blocks, a post waiting for approval or removed, and the response guide for posts from someone in crisis
+- Toilet map: wrong or closed toilets, "not confirmed", and location permission

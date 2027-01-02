@@ -1,6 +1,6 @@
 # Architecture
 
-Loobly is a **local-first** Android app. Everything works offline; nothing leaves the phone unless the user opts in to AI insights.
+Loobly is a **local-first** Android app. Logging works fully offline, and logs never leave the phone. The one exception is opt-in AI insights, which send summary numbers, never raw logs. An optional community (discussion area and toilet map) is planned, kept apart from the logs: [ADR 0004](adr/0004-optional-accounts.md).
 
 ## Overview
 
@@ -20,6 +20,11 @@ Loobly is a **local-first** Android app. Everything works offline; nothing leave
    │ Google Play Billing /    │   Supabase Edge Function (AI proxy)
    │ RevenueCat (later)       │   → checks Pro → Claude API (stats only)
    └──────────────────────────┘
+
+Planned, and never connected to db/ or the logs:
+
+  community/  →  Supabase, Ireland region: accounts, posts, toilet data
+  toilet map  →  map supplier (sees the phone's IP address and the area shown)
 ```
 
 ## Layers
@@ -30,6 +35,7 @@ Loobly is a **local-first** Android app. Everything works offline; nothing leave
 | `components/` | Reusable UI (PillButton, Chip, Card, Mascot) | Presentational only |
 | `lib/` | Pure functions | No React, no DB — fully unit-tested |
 | `db/` | Schema and all queries | The only place that touches SQLite |
+| `community/` (planned) | Accounts, discussion area, toilet map | The only place that touches Supabase; never imports `db/`, `lib/insights/` or log types (a test will enforce it) |
 
 ## Data
 

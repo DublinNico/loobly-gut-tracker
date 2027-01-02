@@ -25,9 +25,21 @@ Read this at the start of every session.
 | Redesign | The "Gold" look on every screen, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
 | 10 | Badges on Insights and Saved (FR-21 #25) | ✅ Done (2027-01-01) |
 | Redesign 2 | "Big Gus": one strong colour per screen, big pictures, few boxes, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
-| 11+ | Medicines · insights · reminders · onboarding · smoking/drinking · sounds · paywall | ⏳ |
+| 11 | Insights chart: week or month of stools (FR-15 #19) | ✅ Done (2027-01-01) |
+| 12 | Two languages (Irish and English) and a way into Settings | ⏳ Next (briefing first) |
+| 13 | Development build with real encryption (EN-04 #4) | ⏳ Sprint 6 |
+| 14 | Medicines and injection sites (FR-09 #13, FR-10 #14); start the data protection impact assessment | ⏳ Sprint 7 |
+| 15 | Reminders (FR-11 #15) | ⏳ Sprint 8 |
+| 16 | Onboarding and age gate (FR-07 #11, FR-08 #12); impact assessment signed off | ⏳ Sprint 9 |
+| 17 | Remaining GP cards (FR-17 #21) and Irish food tags | ⏳ Sprint 10 |
+| 18 | Accounts | ⏳ Sprint 11 |
+| 19 | Discussion area and moderation | ⏳ Sprints 12–13 |
+| 20 | Toilet map | ⏳ Sprints 14–15 |
+| 21 | Delete my data (FR-19 #23), privacy notice, website; text freeze | ⏳ Sprint 16 |
+| 22 | Testing with real users; final Irish approval | ⏳ Sprint 17 |
+| Launch | Store review and fixes, for 10 August 2027 | ⏳ Sprint 18 |
 
-The order after Stage 4 is a draft; we'll confirm each one in its briefing.
+Sprints 12 to 18 are draft targets, and each stage is still confirmed in its briefing. Encrypted backup (FR-22 #26) goes in if there's room. After launch: smoking and drinks (#34), sounds (#31), app lock (#24), PDF export (#22), food patterns (#20), Pro (#27), AI (#28) and barcodes (#55).
 
 ## Before release
 
@@ -37,9 +49,50 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] `app.json`: set `android.allowBackup` to false, so Android never restores the database to a new phone without its key (`docs/support.md`, Known risks).
 - [ ] CLAUDE.md: add a per-user rate limit to the AI proxy rule (stats only, never raw logs, plus a cap on requests per user per day). Security check, 2026-12-30.
 - [ ] Support email set up, and added to `docs/support.md`.
+- [ ] Google Play account type checked: Google says health apps need an organisation account, with a D-U-N-S number. Ask whether that covers Loobly.
+- [ ] Every Irish text approved by a fluent speaker, safety wording twice (`docs/translations.md`). The reviewer is still to be found.
+- [ ] Data protection impact assessment signed off before any account code. A solicitor or data protection adviser checks it, the consent wording and the community rules.
+- [ ] Someone named to moderate the discussion area each day.
+- [ ] Web page for deleting an account, linked from Google Play.
 - [ ] Dependabot alerts cleared.
 - [ ] Accessibility Scanner and TalkBack checked on a development build.
 - [ ] Native splash (Gus on yellow #FFD23F, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
+
+## New direction (2027-01-01)
+
+Loobly is for Ireland, in Irish and English, with an optional discussion area and a toilet map. Target launch: 10 August 2027. The rules are in CLAUDE.md, the reasons in [ADR 0004](adr/0004-optional-accounts.md).
+
+**Decisions**
+- Logs stay on the phone and are never linked to an account. Login is only for the discussion area and for changing the map.
+- Public topics and replies, read by logged-in members only. No private messages. Profiles have a nickname and a picture from a set.
+- Age is the one onboarding question that can't be skipped.
+- The discussion area and the map share a fifth tab, "Community", with a link to the map on Today.
+
+**Still open**
+- Who moderates, who checks the Irish, and which type of Google Play account.
+- The map supplier. The proposal is MapLibre with Stadia's EU servers; it gets its own ADR.
+- OpenStreetMap toilet data (share-alike licence).
+- The new GitHub issues aren't created yet.
+
+## Stage 11: Insights chart (2027-01-01, FR-15 #19)
+
+**Done**
+- Insights shows this week or this month: a dot for each kind of stool a day had, on a green band for the healthy types.
+- "5 healthy days out of 6 logged", and "3 days since your last logged poo".
+- No new packages and no database change. Two new read-only queries.
+- Tests: 1229 (was 1171). Phone test ✅. Stage review: 4 low findings, all fixed.
+
+**Decisions** (they differ from the wording in #19)
+- Dots, not bars, as in the Big Gus design.
+- Each kind of stool has its own average, so a hard and a loose one never add up to "healthy".
+- Out of the days logged, not out of 7: unlogged isn't "no".
+- "Nothing passed" is a ring at the Hard end. That day isn't healthy.
+
+**Left over**
+- The GP card for 3 days of diarrhoea (FR-17 #21) still isn't built, though the chart can now show those days.
+- Heartburn days and average sleep from the design, and food patterns (FR-16 #20).
+
+**Next:** Stage 12, two languages (briefing first).
 
 ## Redesign 2: Big Gus, light and dark (2027-01-01)
 

@@ -35,9 +35,12 @@ These all work today:
 - **History:** look back at any week or month, and add something you forgot
 - **Light and dark:** matches your phone, with a switch at the top of Today
 - **Safety cards:** signs such as blood, or trouble swallowing with heartburn, show a gentle "see your GP" card. Loobly never diagnoses
+- **Insights:** a chart of your week or month, and how many days were healthy
 - **Built for everyone:** screen reader labels, large text, strong contrast and Reduce Motion support
 
-**Coming next:** medicines with reminders, insights that compare food and symptoms, and onboarding.
+**Coming next:** the whole app in Irish and English, then medicines with reminders, and onboarding.
+
+**Planned for launch in Ireland:** an optional discussion area, and a map of public toilets that users keep up to date. You'll only need an account to join the discussion or change the map. Tracking will never need one, and your logs will stay on your phone either way.
 
 ## The Bristol stool scale
 
@@ -89,7 +92,8 @@ These are designs, so the finished screens may differ a little.
 
 ## Privacy by design
 
-- **On your phone only.** There's no server and no account, and nothing you log is sent anywhere.
+- **On your phone only.** There's no server and no account today, and nothing you log is sent anywhere.
+- **That stays true for logs** when the optional community arrives: they'll never be sent to its server or linked to an account ([why](docs/adr/0004-optional-accounts.md)).
 - **No analytics or tracking.**
 - **Optional AI insights (planned)** will be off until you turn them on, and will send summary numbers, never your raw logs.
 

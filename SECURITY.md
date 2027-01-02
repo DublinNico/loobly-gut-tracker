@@ -12,6 +12,7 @@ Include what you found, how to reproduce it, and the app version. You'll get a r
 
 - The Loobly Android app and the code in this repo
 - The AI proxy (Supabase Edge Function), once released
+- Accounts, the discussion area and the toilet map, once released
 
 ## Out of scope
 

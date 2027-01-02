@@ -1,6 +1,6 @@
 # 0002. No user accounts; purchases tied to Google Play
 
-- **Status:** Accepted
+- **Status:** Superseded by [0004](0004-optional-accounts.md)
 - **Date:** 2026-11-22
 
 ## Context

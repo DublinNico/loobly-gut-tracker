@@ -30,10 +30,13 @@ reviews:
     - "!dist/**"
 
   security_risk_instructions: >-
-    Loobly has no app server and no user accounts. All health data stays on the phone in an
-    encrypted SQLite database. The only allowed network calls are Google Play Billing/RevenueCat
-    and an opt-in AI proxy (Supabase Edge Function) that receives aggregated stats, never raw logs,
-    and must verify the RevenueCat entitlement server-side. The GitHub repo is public.
+    All logs stay on the phone in an encrypted SQLite database and are never sent to a server or
+    linked to an account. Accounts are optional, and only for a discussion area and a toilet map
+    (planned; docs/adr/0004). The only allowed network calls are Supabase from community/ (accounts,
+    posts, toilet data), the chosen map supplier, Google Play Billing/RevenueCat, and an opt-in AI
+    proxy (Supabase Edge Function) that receives aggregated stats, never raw logs, and must verify
+    the RevenueCat entitlement server-side. Every Supabase table needs row-level security. The
+    user's location is never stored or sent. The GitHub repo is public.
 
   path_instructions:
     - path: "**/*.{ts,tsx}"
@@ -42,8 +45,10 @@ reviews:
           font name or magic spacing number in components or screens.
         - Use AppText (components/AppText.tsx) instead of React Native's Text.
         - Strict TypeScript: no `any`, no non-null assertions without a reason.
-        - No network calls (fetch, axios, WebSocket, analytics or crash SDKs) except RevenueCat and
-          the opt-in AI proxy. No analytics of any kind.
+        - No network calls (fetch, axios, WebSocket, analytics or crash SDKs) except Supabase from
+          community/, the map supplier, RevenueCat and the opt-in AI proxy. No analytics of any kind.
+        - User-facing text, TalkBack labels included, belongs in the Irish and English language files
+          (being moved over in Stage 12). The database stores codes, never translated words.
         - No secrets, API keys or real health data. Seed and test data must be obviously fake.
         - New packages must be installed with `npx expo install` and must work with the current
           Expo SDK.
@@ -84,6 +89,12 @@ reviews:
           and never on a coloured top.
         - No made-up statistics. Numbers shown to the user come only from their own logs.
         - Gus speaks in friendly full sentences, not two-word fragments.
+
+    - path: "community/**"
+      instructions: |
+        - Never import from db/, lib/insights/ or log types. No log data may reach the server.
+        - Deleting an account or post must really erase it. Toilet edits stay, with no link to the person.
+        - Never store, send or log the user's location. An unknown toilet field stays unknown.
 
     - path: "db/**"
       instructions: |
