@@ -11,12 +11,12 @@ import type { ComponentType } from 'react';
 
 import HistoryScreen from '@/app/(tabs)/history';
 import TodayScreen from '@/app/(tabs)/index';
-import CheckInScreen, { DAY_NOT_STARTED } from '@/app/check-in';
+import CheckInScreen from '@/app/check-in';
 import LogMealScreen from '@/app/log-meal';
 import LogRefluxScreen from '@/app/log-reflux';
 import LogStoolScreen from '@/app/log-stool';
 import SavedScreen from '@/app/saved';
-import { FUTURE_TIME } from '@/hooks/useEntryTime';
+import { en } from '@/lib/i18n/en';
 import { localDay, offsetMinutesAt } from '@/lib/localDay';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
@@ -191,10 +191,10 @@ describe('Saving on a past day', () => {
   it('TC-FR29-14 a time that has not happened yet is refused, and the last good one stays', async () => {
     await open(LogStoolScreen, { day: '2026-12-31' });
     await chooseTime(12, 1);
-    expect(screen.getByText(FUTURE_TIME)).toBeTruthy();
+    expect(screen.getByText(en.time.future)).toBeTruthy();
     expect(screen.getByText('Choose a time')).toBeTruthy();
     await chooseTime(12, 0);
-    expect(screen.queryByText(FUTURE_TIME)).toBeNull();
+    expect(screen.queryByText(en.time.future)).toBeNull();
     await chooseTime(18, 0);
     expect(screen.getByText('12:00')).toBeTruthy();
   });
@@ -220,7 +220,7 @@ describe('Saving on a past day', () => {
     jest.setSystemTime(new Date(2026, 11, 31, 7, 0)); // e.g. a flight west
     if (name === 'Log it') await fireEvent.press(screen.getByText('Log it'));
     else await press(button);
-    expect(await screen.findByText(FUTURE_TIME)).toBeTruthy();
+    expect(await screen.findByText(en.time.future)).toBeTruthy();
     expect(screen.getByText('Choose a time')).toBeTruthy();
     expect(rows(table)).toHaveLength(before);
     if (choice) expect(screen.getByRole('radio', { name: choice })).toBeChecked(); // the answers stay
@@ -329,7 +329,7 @@ describe('Mood on a past day', () => {
     await press('Good', 'radio');
     jest.setSystemTime(new Date(2026, 11, 30, 23, 0));
     await press(/^Done/);
-    expect(await screen.findByText(DAY_NOT_STARTED)).toBeTruthy();
+    expect(await screen.findByText(en.checkIn.dayNotStarted)).toBeTruthy();
     expect(rows('check_in_log')).toHaveLength(0);
     jest.setSystemTime(new Date(2026, 11, 31, 0, 0)); // the day has started: it works again
     await press(/^Done/);

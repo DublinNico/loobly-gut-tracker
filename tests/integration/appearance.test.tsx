@@ -5,14 +5,14 @@
 // storage and its own light/dark setting are faked.
 // =============================================================================
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Appearance, StyleSheet, TextInput } from 'react-native';
 
 import SettingsScreen from '@/app/settings';
 import { AppText } from '@/components/AppText';
 import { TodayHeader } from '@/components/TodayParts';
 import { APPEARANCE_KEY, AppearanceProvider, useTheme } from '@/hooks/useTheme';
-import { APPEARANCE_NOT_SAVED } from '@/lib/appearance';
+import { en } from '@/lib/i18n/en';
 import { palettes } from '@/theme';
 
 const mockStore: { saved: Record<string, string>; broken: boolean } = { saved: {}, broken: false };
@@ -47,7 +47,7 @@ function Sample() {
     </>
   );
 }
-const choice = (name: string) => screen.getByRole('radio', { name });
+const choice = (name: string) => within(screen.getByLabelText('Appearance')).getByRole('radio', { name });
 const textColor = () => StyleSheet.flatten(screen.getByTestId('sample').props.style).color;
 
 beforeEach(() => {
@@ -96,7 +96,7 @@ describe('Appearance', () => {
     expect(choice('Match my phone')).toBeChecked();
     await fireEvent.press(choice('Dark'));
     expect(textColor()).toBe(palettes.dark.text);
-    expect(screen.getByText(APPEARANCE_NOT_SAVED)).toBeTruthy();
+    expect(screen.getByText(en.settings.notSaved)).toBeTruthy();
   });
 });
 
@@ -191,6 +191,6 @@ describe('The light/dark switch on Today', () => {
     await openSwitch();
     await fireEvent.press(darkSwitch());
     expect(textColor()).toBe(palettes.dark.text);
-    expect(screen.getByText(APPEARANCE_NOT_SAVED)).toBeTruthy();
+    expect(screen.getByText(en.settings.notSaved)).toBeTruthy();
   });
 });

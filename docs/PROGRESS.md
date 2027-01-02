@@ -26,7 +26,8 @@ Read this at the start of every session.
 | 10 | Badges on Insights and Saved (FR-21 #25) | ✅ Done (2027-01-01) |
 | Redesign 2 | "Big Gus": one strong colour per screen, big pictures, few boxes, in light and dark (`docs/REDESIGN.md`) | ✅ Done (2027-01-01) |
 | 11 | Insights chart: week or month of stools (FR-15 #19) | ✅ Done (2027-01-01) |
-| 12 | Two languages (Irish and English) and a way into Settings | ⏳ Next (briefing first) |
+| 12 | Two languages (Irish and English) and a way into Settings (EN-06, FR-30) | ✅ Done (2027-01-02) |
+| 11b | Insights redesign: bar chart, heartburn days, average sleep and one food pattern (FR-15 #19, part of FR-16 #20) | ⏳ Next (briefing approved 2027-01-02) |
 | 13 | Development build with real encryption (EN-04 #4) | ⏳ Sprint 6 |
 | 14 | Medicines and injection sites (FR-09 #13, FR-10 #14); start the data protection impact assessment | ⏳ Sprint 7 |
 | 15 | Reminders (FR-11 #15) | ⏳ Sprint 8 |
@@ -55,7 +56,7 @@ One list for everything that must be done before the first Play Store build. Tic
 - [ ] Someone named to moderate the discussion area each day.
 - [ ] Web page for deleting an account, linked from Google Play.
 - [ ] Dependabot alerts cleared.
-- [ ] Accessibility Scanner and TalkBack checked on a development build.
+- [ ] Accessibility Scanner and TalkBack checked on a development build, in both languages. TalkBack wasn't tried on the phone in Stage 12; only its words are tested. Best done by someone who uses it every day.
 - [ ] Native splash (Gus on yellow #FFD23F, `app.json` splash settings) and "no white flash before the intro" checked on a development build: Expo Go shows its own splash (FR-26, TC-FR26-06).
 
 ## New direction (2027-01-01)
@@ -73,6 +74,30 @@ Loobly is for Ireland, in Irish and English, with an optional discussion area an
 - The map supplier. The proposal is MapLibre with Stadia's EU servers; it gets its own ADR.
 - OpenStreetMap toilet data (share-alike licence).
 - The new GitHub issues aren't created yet.
+
+## Stage 12: Two languages (2027-01-02, EN-06, FR-30)
+
+**Done**
+- Every text a user sees or hears comes from `lib/i18n/en.ts` and `lib/i18n/ga.ts`: screens, errors, dates, badges, safety cards and TalkBack labels. The Irish is a draft (`docs/translations.md`).
+- Loobly follows the phone's language if it's Irish or English, otherwise English. Settings (a link at the bottom of Today) has a switch: Match my phone, Gaeilge or English.
+- A new error screen in both languages, with Retry.
+- History: the arrows moved down beside the dates, so long Irish months fit on one line and the calendar doesn't jump.
+- One new package: `expo-localization`. No database change.
+- Tests: 1891 (was 1229). They fail if a text is missing in a language, is written straight into the code, or shows in English on an Irish screen. Phone test ✅, except TalkBack. Stage review: 9 findings, all fixed.
+
+**Decisions**
+- Standard Irish, speaking to one person. Whole sentences are translated, never glued together.
+- `lib/` functions take `t` as their first argument and stay pure. Errors are kept as a text's key, so they change language too.
+- The database stores codes; what the user typed stays as typed.
+
+**Left over**
+- A fluent speaker to approve the Irish, with safety wording checked twice. Questions for them are in `docs/translations.md`.
+- Choosing Loobly's language in Android's own settings: Stage 13 (needs a development build).
+- GitHub issues for EN-06 and FR-30 aren't created yet.
+
+**Next:** Stage 11b, the Insights redesign, on its own branch.
+
+Decided for it (2027-01-02): a day with "nothing passed" gets a very short coral bar in place of the ring; heartburn is shown as a number of days; one free food pattern now, with detailed reports in Pro later; "days since your last logged poo" goes, and its line in CLAUDE.md with it.
 
 ## Stage 11: Insights chart (2027-01-01, FR-15 #19)
 

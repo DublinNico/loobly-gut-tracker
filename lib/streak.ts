@@ -7,6 +7,7 @@
 // An unfinished day doesn't break it: with nothing logged yet TODAY, the count
 // starts at yesterday, so the streak only drops to 0 once a whole day is missed.
 
+import type { T } from '@/lib/i18n/translate';
 import { addDays } from '@/lib/localDay';
 
 /**
@@ -53,6 +54,6 @@ export function longestStreak(days: readonly string[], today: string): number {
 }
 
 /** "1 day", "5 days". */
-export function streakLabel(days: number): string {
-  return `${days} ${days === 1 ? 'day' : 'days'}`;
+export function streakLabel(t: T, days: number): string {
+  return t('streak.days', { count: days });
 }

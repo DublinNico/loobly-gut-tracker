@@ -1,5 +1,6 @@
 // Stool log types: the shape of a stool entry in app code.
-import { zoneOf, type Zone } from '@/lib/bristol';
+import { zoneOf } from '@/lib/bristol';
+import type { T } from '@/lib/i18n/translate';
 
 // Kept in lib/ (pure, no database) so screens, db/ and pure logic can all share them.
 
@@ -63,15 +64,8 @@ export type StoolForm = {
 /** An empty form: nothing picked, nothing ticked. */
 export const EMPTY_STOOL_FORM: StoolForm = { bristolType: null, symptoms: NO_SYMPTOMS };
 
-/** Each symptom's name as shown to the user (Log stool chips and the Today timeline). */
-export const SYMPTOM_LABEL: Record<keyof StoolSymptoms, string> = {
-  urgency: 'Urgent',
-  straining: 'Straining',
-  pain: 'Pain',
-  mucus: 'Mucus',
-  blood: 'Blood',
-  black: 'Black',
-};
+/** The symptoms, in the order they're shown (Log stool chips and the Today timeline). */
+export const SYMPTOMS = ['urgency', 'straining', 'pain', 'mucus', 'blood', 'black'] as const satisfies readonly (keyof StoolSymptoms)[];
 
 /** True if two forms have the same type and the same symptoms (edit mode: "changed anything?"). */
 export function sameForm(a: StoolForm, b: StoolForm): boolean {
@@ -147,17 +141,9 @@ export function toNewStool(form: StoolForm, passed: boolean, now: Date): NewStoo
   return { ...base, passed: true, bristolType: form.bristolType };
 }
 
-/** Gus's sentence for each zone. A Record forces one per zone, so none is missed. */
-const ZONE_MESSAGE: Record<Zone, (t: BristolType) => string> = {
-  constipated: (t) => `Type ${t} is on the hard side.`,
-  healthy: (t) => `Type ${t} is in the healthy range.`,
-  soft: (t) => `Type ${t} is a bit soft.`,
-  diarrhoea: (t) => `Type ${t} is on the loose side.`,
-};
-
 /** One sentence about where a type sits on the scale: on Log stool once it's picked, and on Saved. O(1). */
-export function rangeSentence(type: BristolType): string {
-  return ZONE_MESSAGE[zoneOf(type)](type);
+export function rangeSentence(t: T, type: BristolType): string {
+  return t(`range.${zoneOf(type)}`, { type });
 }
 
 /** The words on the Saved screen. */
@@ -167,13 +153,13 @@ export type SavedCopy = { heading: string; message: string };
  * What Gus says after a save. Full, friendly sentences; facts about the scale
  * only, never a diagnosis. After a red flag the heading is calm, not cheering.
  */
-export function savedCopy(entry: { passed: boolean; bristolType?: BristolType | null }, redFlag: boolean): SavedCopy {
-  const heading = redFlag ? 'Logged.' : 'Nice one!';
-  const t = entry.bristolType;
+export function savedCopy(t: T, entry: { passed: boolean; bristolType?: BristolType | null }, redFlag: boolean): SavedCopy {
+  const heading = redFlag ? t('saved.logged') : t('saved.niceOne');
+  const type = entry.bristolType;
   // "Nothing passed" has no type: null from the database, or not set at all.
-  if (!entry.passed || t === null || t === undefined) {
-    return { heading, message: 'Trying still counts, so thanks for logging it.' };
+  if (!entry.passed || type === null || type === undefined) {
+    return { heading, message: t('saved.nothingPassed') };
   }
   // One rule for zones, from lib/bristol.ts (review fix A), never repeated here.
-  return { heading, message: rangeSentence(t) };
+  return { heading, message: rangeSentence(t, type) };
 }

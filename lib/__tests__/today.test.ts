@@ -4,9 +4,12 @@
 // Today screen logic (Stage 4): which entries are "today", and the row text.
 import { describe, expect, it } from '@jest/globals';
 
+import { makeT } from '@/lib/i18n/translate';
 import { localDay } from '@/lib/localDay';
-import { NO_SYMPTOMS, SYMPTOM_LABEL, sameForm } from '@/lib/stool';
+import { NO_SYMPTOMS, sameForm } from '@/lib/stool';
 import { checkInEntryText, dailyGoals, dayRange, entryText, timeLabel } from '@/lib/today';
+
+const t = makeT('en');
 
 describe('dayRange (TC-FR12-01)', () => {
   // A date that answers like a phone at a fixed offset (independent of CI's time zone).
@@ -52,17 +55,17 @@ describe('entryText (TC-FR06-03)', () => {
     [5, 'Type 5: Soft blobs · Soft', 'Soft blobs', 'Type 5 · Soft'],
     [7, 'Type 7: Watery · Diarrhoea', 'Watery', 'Type 7 · Diarrhoea'],
   ] as const)('Type %i reads "%s", and its row shows "%s" and "%s"', (type, title, name, more) => {
-    expect(entryText({ passed: true, bristolType: type, symptoms: NO_SYMPTOMS })).toEqual({ title, detail: null, name, more });
+    expect(entryText(t, { passed: true, bristolType: type, symptoms: NO_SYMPTOMS })).toEqual({ title, detail: null, name, more });
   });
 
   it('"Tried, nothing passed" has its own title, and lists symptoms in screen order', () => {
-    const text = entryText({ passed: false, bristolType: null, symptoms: { ...NO_SYMPTOMS, pain: true, straining: true } });
+    const text = entryText(t, { passed: false, bristolType: null, symptoms: { ...NO_SYMPTOMS, pain: true, straining: true } });
     expect(text).toEqual({ title: 'Tried, nothing passed', detail: 'Straining, Pain', name: 'Tried, nothing passed', more: 'Straining, Pain' });
   });
 
   it('names every symptom with the same words as the Log stool chips', () => {
     const all = { straining: true, pain: true, urgency: true, blood: true, mucus: true, black: true };
-    expect(entryText({ passed: true, bristolType: 4, symptoms: all }).detail).toBe(Object.values(SYMPTOM_LABEL).join(', '));
+    expect(entryText(t, { passed: true, bristolType: 4, symptoms: all }).detail).toBe('Urgent, Straining, Pain, Mucus, Blood, Black');
   });
 });
 
@@ -78,9 +81,9 @@ describe('sameForm (edit: "changed anything?")', () => {
 describe('checkInEntryText', () => {
   it('TC-FR04-06 lists only the questions that were answered', () => {
     const skipped = { mood: 1, stress: null, sleepHours: null, movement: null } as const;
-    expect(checkInEntryText(skipped)).toEqual({ title: 'Mood: Awful', detail: null, name: 'Mood: Awful', more: null });
+    expect(checkInEntryText(t, skipped)).toEqual({ title: 'Mood: Awful', detail: null, name: 'Mood: Awful', more: null });
     // 0 hours and "None" are answers, so they show.
-    expect(checkInEntryText({ ...skipped, sleepHours: 0, movement: 'none' }).detail).toBe('Slept 0 h · No walk or workout');
+    expect(checkInEntryText(t, { ...skipped, sleepHours: 0, movement: 'none' }).detail).toBe('Slept 0 h · No walk or workout');
   });
 });
 

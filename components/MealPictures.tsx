@@ -8,8 +8,9 @@
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 
 import { PictureTile } from '@/components/PictureTile';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
-import { MEAL_TYPE_LABEL, type MealType } from '@/lib/meal';
+import { mealTypeLabel, type MealType } from '@/lib/meal';
 import { fixedColors as ink } from '@/theme';
 
 export function Plate({ width }: { width: number }) {
@@ -63,12 +64,13 @@ function MealPicture({ type }: { type: MealType }) {
 type MealOptionProps = { type: MealType; width: number; selected: boolean; onSelect: (type: MealType) => void };
 
 export function MealOption({ type, width, selected, onSelect }: MealOptionProps) {
+  const { t } = useLanguage();
   return (
     <PictureTile
       width={width}
       height={56}
-      caption={MEAL_TYPE_LABEL[type]}
-      accessibilityLabel={MEAL_TYPE_LABEL[type]}
+      caption={mealTypeLabel(t, type)}
+      accessibilityLabel={mealTypeLabel(t, type)}
       selected={selected}
       onSelect={() => onSelect(type)}>
       <MealPicture type={type} />

@@ -10,17 +10,19 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BadgeIcon } from '@/components/BadgeIcon';
 import { PopIn } from '@/components/PopIn';
+import { useLanguage } from '@/hooks/useLanguage';
 import type { Badge } from '@/lib/badges';
 import { spacing } from '@/theme';
 
 export function NewBadgeCard({ badges }: { badges: readonly Badge[] }) {
+  const { t } = useLanguage();
   return (
     <PopIn style={styles.box} testID="new-badges">
-      {badges.map(({ id, kind, name }) => (
+      {badges.map(({ id, kind }) => (
         <View key={id} style={styles.row}>
           <BadgeIcon kind={kind} earned />
           <AppText weight="black" variant="link" style={styles.words}>
-            New badge: {name}
+            {t('saved.newBadge', { name: t(`badges.${id}.name`) })}
           </AppText>
         </View>
       ))}

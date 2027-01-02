@@ -8,7 +8,8 @@
 import Svg, { Path } from 'react-native-svg';
 
 import { PictureTile } from '@/components/PictureTile';
-import { SEVERITY_LABEL, type EpisodeSeverity } from '@/lib/reflux';
+import { useLanguage } from '@/hooks/useLanguage';
+import { severityLabel, type EpisodeSeverity } from '@/lib/reflux';
 import { fixedColors } from '@/theme';
 
 const FLAME = 'M12.5 .2C13 6 21 9 21 15A9 9 0 0 1 3 15C3 11.5 5 9 7 7C7 9.5 8 11.2 9.7 11.5C11 8.5 9.8 4.5 12.5 .2Z';
@@ -37,12 +38,13 @@ type SeverityOptionProps = {
 };
 
 export function SeverityOption({ severity, width, selected, onSelect }: SeverityOptionProps) {
+  const { t } = useLanguage();
   return (
     <PictureTile
       width={width}
       height={HEIGHT}
       caption={String(severity)}
-      accessibilityLabel={`${severity}, ${SEVERITY_LABEL[severity]}`}
+      accessibilityLabel={`${severity}, ${severityLabel(t, severity)}`}
       selected={selected}
       onSelect={() => onSelect(severity)}>
       <Flame size={TILE_FLAME[severity]} />

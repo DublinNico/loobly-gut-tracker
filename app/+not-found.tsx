@@ -2,21 +2,23 @@ import { Link, Stack } from 'expo-router';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { useLanguage } from '@/hooks/useLanguage';
 import { makeStyles } from '@/hooks/useTheme';
 import { spacing, touchTarget } from '@/theme';
 
 export default function NotFoundScreen() {
+  const { t } = useLanguage();
   const styles = useStyles();
   return (
     <>
-      <Stack.Screen options={{ title: 'Oops!' }} />
+      <Stack.Screen options={{ title: t('notFound.title') }} />
       <View style={styles.container}>
         <AppText weight="black" variant="question">
-          This screen doesn&apos;t exist.
+          {t('notFound.message')}
         </AppText>
         <Link href="/" style={styles.link}>
           <AppText weight="extraBold" style={styles.linkText}>
-            Go to Today
+            {t('notFound.link')}
           </AppText>
         </Link>
       </View>

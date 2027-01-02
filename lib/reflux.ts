@@ -5,6 +5,8 @@
 // the day as checked (so symptom-free days count in Insights) but is never
 // counted as an episode (CLAUDE.md).
 
+import type { T } from '@/lib/i18n/translate';
+
 /** 0 = "No heartburn", 1-5 = an episode. */
 export type Severity = 0 | 1 | 2 | 3 | 4 | 5;
 
@@ -14,13 +16,7 @@ export type EpisodeSeverity = Exclude<Severity, 0>;
 export const EPISODE_SEVERITIES: readonly EpisodeSeverity[] = [1, 2, 3, 4, 5];
 
 /** The words for each severity (CLAUDE.md). */
-export const SEVERITY_LABEL: Record<EpisodeSeverity, string> = {
-  1: 'Mild',
-  2: 'Annoying',
-  3: 'Uncomfortable',
-  4: 'Bad',
-  5: 'Severe',
-};
+export const severityLabel = (t: T, severity: EpisodeSeverity): string => t(`severity.level${severity}`);
 
 /**
  * The tags, in screen order, in three groups (LogReflux wireframe):
@@ -31,30 +27,30 @@ export const SEVERITY_LABEL: Record<EpisodeSeverity, string> = {
  * here: they're on Log meal, and Insights links heartburn to the meals in the
  * 3 hours before (Stage 6 decision), so nothing is asked twice.
  * The key is what's stored in reflux_tag.tag, so never rename a key once
- * released; change only the label. New tags need no migration.
+ * released; its words are in the language files (refluxTags). New tags need no migration.
  */
 export const REFLUX_TAGS = [
-  { key: 'burning_chest', label: 'Burning chest', group: 'feel' },
-  { key: 'chest_pain', label: 'Chest pain', group: 'feel' },
-  { key: 'sour_taste', label: 'Sour taste', group: 'feel' },
-  { key: 'food_coming_up', label: 'Food coming up', group: 'feel' },
-  { key: 'burping', label: 'Burping', group: 'feel' },
-  { key: 'bloating', label: 'Bloating', group: 'feel' },
-  { key: 'sore_throat_cough', label: 'Sore throat or cough', group: 'feel' },
-  { key: 'nausea', label: 'Nausea', group: 'feel' },
-  { key: 'trouble_swallowing', label: 'Trouble swallowing', group: 'feel' },
-  { key: 'vomiting', label: 'Vomiting', group: 'feel' },
-  { key: 'after_eating', label: 'After eating', group: 'start' },
-  { key: 'lying_down', label: 'Lying down', group: 'start' },
-  { key: 'bending_over', label: 'Bending over', group: 'start' },
-  { key: 'woke_me_up', label: 'Woke me up', group: 'start' },
-  { key: 'stressed', label: 'Stressed', group: 'start' },
-  { key: 'antacid', label: 'Antacid', group: 'help' },
-  { key: 'prescribed_medicine', label: 'Prescribed medicine', group: 'help' },
-  { key: 'water_milk', label: 'Water or milk', group: 'help' },
+  { key: 'burning_chest', group: 'feel' },
+  { key: 'chest_pain', group: 'feel' },
+  { key: 'sour_taste', group: 'feel' },
+  { key: 'food_coming_up', group: 'feel' },
+  { key: 'burping', group: 'feel' },
+  { key: 'bloating', group: 'feel' },
+  { key: 'sore_throat_cough', group: 'feel' },
+  { key: 'nausea', group: 'feel' },
+  { key: 'trouble_swallowing', group: 'feel' },
+  { key: 'vomiting', group: 'feel' },
+  { key: 'after_eating', group: 'start' },
+  { key: 'lying_down', group: 'start' },
+  { key: 'bending_over', group: 'start' },
+  { key: 'woke_me_up', group: 'start' },
+  { key: 'stressed', group: 'start' },
+  { key: 'antacid', group: 'help' },
+  { key: 'prescribed_medicine', group: 'help' },
+  { key: 'water_milk', group: 'help' },
   // "Nothing helped", not "Nothing": Today lists tags without their
   // headings, where "Nothing" would read as "felt nothing" (stage review).
-  { key: 'nothing_helped', label: 'Nothing helped', group: 'help' },
+  { key: 'nothing_helped', group: 'help' },
 ] as const;
 
 /** One tag key. */
@@ -67,7 +63,6 @@ export type RefluxTagGroup = (typeof REFLUX_TAGS)[number]['group'];
 export const refluxTagsInGroup = (group: RefluxTagGroup) => REFLUX_TAGS.filter((t) => t.group === group);
 
 const TAG_KEYS: ReadonlySet<string> = new Set(REFLUX_TAGS.map((t) => t.key));
-const TAG_LABEL = new Map<string, string>(REFLUX_TAGS.map((t) => [t.key, t.label]));
 const TAG_GROUP = new Map<string, RefluxTagGroup>(REFLUX_TAGS.map((t) => [t.key, t.group]));
 
 /** True if `tag` is one of ours (guards text read back from the database). O(1). */
@@ -76,8 +71,8 @@ export function isRefluxTag(tag: string): tag is RefluxTag {
 }
 
 /** The user-facing name of a tag. O(1). */
-export function refluxTagLabel(tag: RefluxTag): string {
-  return TAG_LABEL.get(tag) ?? tag;
+export function refluxTagLabel(t: T, tag: RefluxTag): string {
+  return t(`refluxTags.${tag}`);
 }
 
 /** Tags in screen order (sets have no order of their own). O(19). */
@@ -98,26 +93,15 @@ export function isSeverity(n: number): n is Severity {
  */
 const REFLUX_RED_FLAGS: ReadonlySet<RefluxTag> = new Set<RefluxTag>(['chest_pain', 'trouble_swallowing', 'vomiting']);
 
-/** The GP card's words for a heartburn red flag. */
-export const REFLUX_GP_TITLE = 'Contact your GP soon';
-export const REFLUX_GP_MESSAGE =
-  "Trouble swallowing or vomiting with heartburn is worth getting checked. Please contact your GP soon, especially if it keeps happening.";
-
-/** The chest-pain card: shown only when "Chest pain" is ticked (2027-01-01). */
-export const CHEST_PAIN_TITLE = 'When to call 112 or 999';
-export const CHEST_PAIN_MESSAGE =
-  "Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn. Call 112 or 999.";
-
-export type RefluxNote = { title: string; message: string };
-const CHEST_PAIN_NOTE: RefluxNote = { title: CHEST_PAIN_TITLE, message: CHEST_PAIN_MESSAGE };
-const GP_NOTE: RefluxNote = { title: REFLUX_GP_TITLE, message: REFLUX_GP_MESSAGE };
+/** A card's name. Its words are in the language files, under `safety`. */
+export type RefluxNote = 'chestPain' | 'refluxGp';
 
 /** The cards these tags need: chest pain first (it can't wait), then the GP one. O(k). */
 export function refluxNotes(tags: Iterable<RefluxTag>): RefluxNote[] {
   const flags = [...tags].filter((t) => REFLUX_RED_FLAGS.has(t));
   const notes: RefluxNote[] = [];
-  if (flags.includes('chest_pain')) notes.push(CHEST_PAIN_NOTE);
-  if (flags.some((t) => t !== 'chest_pain')) notes.push(GP_NOTE);
+  if (flags.includes('chest_pain')) notes.push('chestPain');
+  if (flags.some((t) => t !== 'chest_pain')) notes.push('refluxGp');
   return notes;
 }
 
@@ -130,13 +114,13 @@ export function refluxFlag(tags: Iterable<RefluxTag>): RefluxFlag | undefined {
   const notes = refluxNotes(tags);
   if (notes.length === 0) return undefined;
   if (notes.length === 2) return 'both';
-  return notes[0] === CHEST_PAIN_NOTE ? 'chest' : '1';
+  return notes[0] === 'chestPain' ? 'chest' : '1';
 }
 /** ...and back to the cards. */
 export function notesOfFlag(flag: string | null): RefluxNote[] {
-  if (flag === 'both') return [CHEST_PAIN_NOTE, GP_NOTE];
-  if (flag === 'chest') return [CHEST_PAIN_NOTE];
-  return flag === '1' ? [GP_NOTE] : [];
+  if (flag === 'both') return ['chestPain', 'refluxGp'];
+  if (flag === 'chest') return ['chestPain'];
+  return flag === '1' ? ['refluxGp'] : [];
 }
 
 /** A heartburn entry, before it's saved. Severity 0 always has no tags. */
@@ -207,24 +191,24 @@ export function refluxFormOf(entry: { severity: Severity; tags: readonly RefluxT
 }
 
 /** A severity as one short phrase: "No heartburn" or "3 · Uncomfortable". */
-export function severityText(severity: Severity): string {
-  return severity === 0 ? 'No heartburn' : `${severity} · ${SEVERITY_LABEL[severity]}`;
+export function severityText(t: T, severity: Severity): string {
+  return severity === 0 ? t('entry.noHeartburn') : `${severity} · ${severityLabel(t, severity)}`;
 }
 
 /**
  * The Saved screen's words: full sentences, no judgement. Gus cheers only
  * for "No heartburn"; an episode gets a calm, kind line.
  */
-export function refluxSavedCopy(severity: Severity, redFlag: boolean): { heading: string; message: string } {
-  if (redFlag) return { heading: 'Logged.', message: 'Thanks for logging it. Please read the note below.' };
+export function refluxSavedCopy(t: T, severity: Severity, redFlag: boolean): { heading: string; message: string } {
+  if (redFlag) return { heading: t('saved.logged'), message: t('saved.readNote') };
   if (severity === 0) {
     return {
-      heading: 'No heartburn, saved.',
-      message: 'Logging good days too helps Gus see what is different on the bad ones.',
+      heading: t('saved.noHeartburnTitle'),
+      message: t('saved.noHeartburn'),
     };
   }
   return {
-    heading: 'Heartburn logged.',
-    message: "Sorry it's bothering you. Logging it helps Gus spot what sets it off.",
+    heading: t('saved.heartburnTitle'),
+    message: t('saved.heartburn'),
   };
 }

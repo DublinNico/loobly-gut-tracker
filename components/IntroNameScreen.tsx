@@ -14,6 +14,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTimi
 import { AppText } from '@/components/AppText';
 import { ASPECT, Mascot } from '@/components/Mascot';
 import { Wordmark } from '@/components/Wordmark';
+import { useLanguage } from '@/hooks/useLanguage';
 import { spacing } from '@/theme';
 
 /** Gus's size on screen 1 (app/intro.tsx draws him at this size). */
@@ -40,6 +41,7 @@ export function nameGusStartY(columnHeight: number): number {
 
 /** Screen 2: Gus shrinks up, the name pops in, the tagline rises in. */
 export function NameScreen({ still }: { still: boolean }) {
+  const { t } = useLanguage();
   // Where screen 1 left Gus: the middle of the screen. Screen 2's Gus is at
   // the top of the column, so he starts pushed down by half the column minus
   // half of himself (measured on layout; text size can change the column).
@@ -99,7 +101,7 @@ export function NameScreen({ still }: { still: boolean }) {
       </Animated.View>
       <Animated.View style={tagStyle}>
         <AppText weight="black" variant="heading" color="onColour" style={styles.tagline}>
-          Get to know your gut
+          {t('intro.tagline')}
         </AppText>
       </Animated.View>
     </View>

@@ -13,6 +13,7 @@ import SavedScreen from '@/app/saved';
 import { insertMeal, insertReflux, insertStool, insertWater, saveCheckIn, softDeleteStool } from '@/db/db';
 import { SQL } from '@/db/queries';
 import { BADGES } from '@/lib/badges';
+import { en } from '@/lib/i18n/en';
 import { NO_SYMPTOMS } from '@/lib/stool';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 import { palettes } from '@/theme';
@@ -112,7 +113,8 @@ describe('Insights', () => {
     await openInsights();
     expect(await screen.findByText(`0 of ${BADGES.length} earned`)).toBeTruthy();
     expect(screen.getAllByTestId('badge-locked', { includeHiddenElements: true })).toHaveLength(BADGES.length);
-    for (const { name } of BADGES) {
+    for (const { id } of BADGES) {
+      const { name } = en.badges[id];
       expect(screen.getByLabelText(new RegExp(`^${name}, locked`))).toBeTruthy();
       expect(StyleSheet.flatten(screen.getByText(name).props.style).color).toBe(palettes.light.muted);
     }

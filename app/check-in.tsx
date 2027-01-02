@@ -49,15 +49,16 @@ import { MoodOption, StressOption } from '@/components/MoodOption';
 import { ClearSleep, SleepStepper } from '@/components/SleepStepper';
 import { TextLink } from '@/components/TextLink';
 import { getCheckIn, getCheckInForDay, getLiveCheckIn, saveCheckIn, softDeleteCheckIn, updateCheckIn } from '@/db/db';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import {
   checkInFormOf,
   EMPTY_CHECK_IN,
-  MOOD_LABEL,
+  moodLabel,
   MOODS,
   MOVEMENTS,
   sameCheckInForm,
-  STRESS_LABEL,
+  stressWord,
   STRESS_LEVELS,
   toNewCheckIn,
   type CheckInForm,
@@ -65,6 +66,8 @@ import {
 } from '@/lib/checkIn';
 import { dayParam, MIDDAY, momentOn } from '@/lib/backdate';
 import { dayLabel } from '@/lib/calendar';
+import type { Language } from '@/lib/i18n/language';
+import type { TextKey } from '@/lib/i18n/translate';
 import { localDay } from '@/lib/localDay';
 import { oneParam } from '@/lib/params';
 import { leaveDecision } from '@/lib/stool';
@@ -74,16 +77,15 @@ import { spacing } from '@/theme';
 
 /** Gus's height at most, and what the rest of the screen needs. */
 const PICTURE = { max: 190, rest: 590 };
-const WIDEST_MOOD = 44; // "Awful" under its tile, at the normal font size: with large text the faces wrap
+/** The widest word under a face ("Awful", "hiontach"), at the normal font size: with large text the faces wrap. */
+const WIDEST_MOOD: Record<Language, number> = { en: 44, ga: 59 };
 /** Gus's face for each mood. */
 const GUS_FACE: Record<Mood, MascotMood> = { 1: 'sad', 2: 'meh', 3: 'okay', 4: 'happy', 5: 'cheering' };
-
-export const DAY_NOT_STARTED = "That day hasn't started yet on this phone. Please check the phone's date and time.";
 
 /**
  * What the screen is working on. `start` = the answers it opened with, to tell
  * whether anything changed. missing = deleted meanwhile; failed = the read
- * went wrong (Try again). pastDay = its day in words if that isn't today
+ * went wrong (Try again). pastDay = its day ('YYYY-MM-DD') if that isn't today
  * (opened from History), so the questions don't ask about "today".
  */
 type Target =
@@ -111,6 +113,7 @@ export default function CheckInScreen() {
 
 /** The check-in screen itself, for one entry (or a new one). */
 function CheckInContent({ editId, undoneId, day }: { editId: string | null; undoneId: string | null; day: string | null }) {
+  const { t, language } = useLanguage();
   const pictureHeight = useLogPictureHeight(PICTURE);
   const { colors } = useTheme();
   const db = useSQLiteContext();
@@ -118,7 +121,7 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
   const [attempt, setAttempt] = useState(0); // + 1 = Try again
   const [form, setForm] = useState<CheckInForm>(EMPTY_CHECK_IN);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false); // "Delete this check-in?" is open
   const savingRef = useRef(false); // instant double-tap guard
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -129,9 +132,9 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
     let cancelled = false;
     async function read(): Promise<Target> {
       const now = dayRange(new Date());
-      // The day in words, or null for today.
-      const inWords = (d: string) => (d === now.day ? null : dayLabel(d, now.day));
-      const pastDay = day ? inWords(day) : null;
+      // The day, or null for today.
+      const notToday = (d: string) => (d === now.day ? null : d);
+      const pastDay = day ? notToday(day) : null;
       if (editId) {
         const entry = await getLiveCheckIn(db, editId);
         if (!entry) return { status: 'missing' };
@@ -139,7 +142,7 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
           status: 'existing',
           id: entry.id,
           start: checkInFormOf(entry),
-          pastDay: inWords(localDay(entry.loggedAt, entry.offsetMin)),
+          pastDay: notToday(localDay(entry.loggedAt, entry.offsetMin)),
         };
       }
       if (undoneId) {
@@ -207,7 +210,7 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
     // The phone's clock went back while this was open (e.g. a new time zone), so
     // the picked day hasn't started: never save an entry in the future.
     if (target.status === 'new' && day !== null && day > today) {
-      setError(DAY_NOT_STARTED);
+      setError('checkIn.dayNotStarted');
       return;
     }
     savingRef.current = true;
@@ -234,7 +237,7 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
     } catch {
       savingRef.current = false;
       setSaving(false);
-      setError("Couldn't save. Please try again.");
+      setError('common.saveFailed');
     }
   }
 
@@ -253,18 +256,19 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
     } catch {
       savingRef.current = false;
       setSaving(false);
-      setError("Couldn't delete. Please try again.");
+      setError('common.deleteFailed');
     }
   }
 
   const pastDay = target.status === 'existing' || target.status === 'new' ? target.pastDay : null;
+  const today = dayRange(new Date()).day;
   const canSave = ready && form.mood !== null && !saving;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['bottom']}>
       <LogHeader
         color="topCheckIn"
-        title={target.status === 'existing' ? 'Change your check-in' : pastDay ? 'How were you feeling?' : 'How are you feeling?'}
+        title={t(target.status === 'existing' ? 'checkIn.titleEdit' : pastDay ? 'checkIn.titlePast' : 'checkIn.title')}
         onClose={() => router.back()}
       />
 
@@ -274,11 +278,11 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
           <ColourTop color="topCheckIn">
             <Picked
               height={pictureHeight}
-              title={form.mood === null ? 'Pick a face' : MOOD_LABEL[form.mood]}
-              message={pastDay ?? undefined}>
+              title={form.mood === null ? t('checkIn.pick') : moodLabel(t, form.mood)}
+              message={pastDay ? dayLabel(t, pastDay, today) : undefined}>
               <Mascot mood={form.mood === null ? 'thinking' : GUS_FACE[form.mood]} size={pictureHeight / ASPECT} />
             </Picked>
-            <PictureRow label="Mood" count={MOODS.length} wordWidth={WIDEST_MOOD}>
+            <PictureRow label={t('kinds.checkin')} count={MOODS.length} wordWidth={WIDEST_MOOD[language]}>
               {(width) =>
                 MOODS.map((m) => (
                   <MoodOption key={m} mood={m} width={width} selected={form.mood === m} onSelect={(mood) => change({ mood })} />
@@ -289,18 +293,18 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
         ) : null}
 
         <LogBody>
-          {ready ? <AppText color="muted">Only your mood is needed. The rest is optional.</AppText> : null}
+          {ready ? <AppText color="muted">{t('checkIn.optional')}</AppText> : null}
           {target.status === 'missing' ? (
-            <AppText color="brickText">This check-in was deleted, so it can&apos;t be changed.</AppText>
+            <AppText color="brickText">{t('checkIn.deleted')}</AppText>
           ) : null}
-          {target.status === 'failed' ? <LoadError text="Couldn't load your check-in." onRetry={tryAgain} /> : null}
+          {target.status === 'failed' ? <LoadError text={t('checkIn.loadFailed')} onRetry={tryAgain} /> : null}
 
           {ready ? (
             <>
               <Section
-                title="Stress"
-                aside={form.stress === null ? null : <AppText color="muted">{STRESS_LABEL[form.stress]}</AppText>}>
-                <View accessibilityRole="radiogroup" accessibilityLabel="Stress" style={styles.stress}>
+                title={t('checkIn.stress')}
+                aside={form.stress === null ? null : <AppText color="muted">{stressWord(t, form.stress)}</AppText>}>
+                <View accessibilityRole="radiogroup" accessibilityLabel={t('checkIn.stress')} style={styles.stress}>
                   {STRESS_LEVELS.map((s) => (
                     <StressOption key={s} stress={s} picked={form.stress} onChange={(stress) => change({ stress })} />
                   ))}
@@ -311,22 +315,22 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
               <View style={styles.sleep}>
                 <View>
                   <AppText weight="black" variant="heading" accessibilityRole="header">
-                    {pastDay ? 'Sleep the night before' : 'Sleep last night'}
+                    {t(pastDay ? 'checkIn.sleepPast' : 'checkIn.sleep')}
                   </AppText>
                   {form.sleepHours === null ? null : <ClearSleep onPress={() => change({ sleepHours: null })} />}
                 </View>
                 <SleepStepper hours={form.sleepHours} onChange={(sleepHours) => change({ sleepHours })} />
               </View>
 
-              <Section title={pastDay ? 'Moved that day?' : 'Moved today?'}>
+              <Section title={t(pastDay ? 'checkIn.movedPast' : 'checkIn.moved')}>
                 <View
                   accessibilityRole="radiogroup"
-                  accessibilityLabel={pastDay ? 'Moved that day' : 'Moved today'}
+                  accessibilityLabel={t(pastDay ? 'checkIn.movedPast' : 'checkIn.moved')}
                   style={styles.chips}>
-                  {MOVEMENTS.map(({ key, label }) => (
+                  {MOVEMENTS.map((key) => (
                     <Chip
                       key={key}
-                      label={label}
+                      label={t(`movement.${key}`)}
                       role="radio"
                       selected={form.movement === key}
                       onToggle={(on) => change({ movement: on ? key : null })}
@@ -342,7 +346,7 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
       {/* Pinned footer: always on screen. */}
       <LogFooter error={error}>
         <PillButton
-          label="Done"
+          label={t('common.done')}
           size="lg"
           onPress={save}
           disabled={!canSave}
@@ -352,28 +356,28 @@ function CheckInContent({ editId, undoneId, day }: { editId: string | null; undo
               ? () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion })
               : undefined
           }
-          accessibilityLabel={ready && form.mood === null ? 'Done, pick how you feel first' : 'Done'}
+          accessibilityLabel={t(ready && form.mood === null ? 'checkIn.doneMoodFirst' : 'common.done')}
         />
         {target.status === 'existing' ? (
-          <TextLink label="Delete this check-in" onPress={() => setConfirmDelete(true)} disabled={saving} />
+          <TextLink label={t('checkIn.delete')} onPress={() => setConfirmDelete(true)} disabled={saving} />
         ) : null}
       </LogFooter>
 
       <ConfirmDialog
         visible={pendingLeave !== null}
-        title="Discard this log?"
-        message="You haven't saved these choices yet. If you leave now, they'll be lost."
-        cancelLabel="Keep editing"
-        confirmLabel="Discard"
+        title={t('common.discardTitle')}
+        message={t('common.discardMessage')}
+        cancelLabel={t('common.keepEditing')}
+        confirmLabel={t('common.discard')}
         onCancel={() => setPendingLeave(null)}
         onConfirm={discard}
       />
       <ConfirmDialog
         visible={confirmDelete}
-        title="Delete this check-in?"
-        message="It will be removed from your log and from your insights."
-        cancelLabel="Keep it"
-        confirmLabel="Delete"
+        title={t('checkIn.deleteTitle')}
+        message={t('entry.deleteMessage')}
+        cancelLabel={t('common.keepIt')}
+        confirmLabel={t('common.delete')}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={deleteCheckIn}
       />

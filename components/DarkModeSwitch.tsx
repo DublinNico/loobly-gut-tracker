@@ -11,6 +11,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { useLanguage } from '@/hooks/useLanguage';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { radii, touchTarget } from '@/theme';
 
@@ -22,6 +23,7 @@ const TRAVEL = SWITCH_WIDTH - KNOB - 2 * PAD;
 
 /** `onNotSaved`: told after each tap whether the choice could NOT be kept for next time. */
 export function DarkModeSwitch({ onNotSaved }: { onNotSaved: (failed: boolean) => void }) {
+  const { t } = useLanguage();
   const styles = useStyles();
   const { mode, colors, setChoice } = useTheme();
   const dark = mode === 'dark';
@@ -32,7 +34,7 @@ export function DarkModeSwitch({ onNotSaved }: { onNotSaved: (failed: boolean) =
     <Pressable
       onPress={() => onNotSaved(!setChoice(dark ? 'light' : 'dark'))}
       accessibilityRole="switch"
-      accessibilityLabel="Dark mode"
+      accessibilityLabel={t('today.darkMode')}
       accessibilityState={{ checked: dark }}
       style={styles.target}>
       <View style={styles.track}>

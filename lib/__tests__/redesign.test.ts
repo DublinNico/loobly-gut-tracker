@@ -2,11 +2,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { parseChoice, resolveMode } from '@/lib/appearance';
+import { makeT } from '@/lib/i18n/translate';
 import { circleWords, DAY_RING_GAP, dayCircle, dayNumberStep, largeTextStep, logRow, pictureSize, scrollToCard, tabNamesFit, tileRow, weekCircle, wordStep } from '@/lib/layout';
 import { dailyGoals } from '@/lib/today';
 import { circleLabel, heartburnCircle, mealsCircle, moodCircle, waterCircle } from '@/lib/todayCircles';
 import { todaySentence } from '@/lib/todaySentence';
 import { edge, palettes, screenEdge, touchTarget, typeScale, type TypeVariant } from '@/theme';
+
+const t = makeT('en');
 
 describe('appearance', () => {
   it('TC-EN02-08 a saved choice is used; nothing, or anything unexpected, means match the phone', () => {
@@ -71,12 +74,13 @@ describe('what fits', () => {
   });
 
   it('TC-EN02-11 a name in the log never breaks: the time moves under it, then the size steps down', () => {
-    // "Uncomfortable" is 7.13 font sizes wide in real Nunito 800, a time 2.65 in Nunito 700.
+    // "Míchompordach" (Irish for "Uncomfortable") is 7.55 font sizes wide in real Nunito 800, a time 2.65 in Nunito 700.
     for (const width of [320, 360, 412]) {
-      for (const scale of [0.85, 1, 1.15, 1.3, 1.5, 1.8]) {
+      // Every step of 0.01: a size that's only just too wide shows up between the usual settings.
+      for (let scale = 0.85; scale <= 1.8; scale += 0.01) {
         const { timeUnder, variant } = logRow(width, scale);
         const time = timeUnder ? 0 : 12 + typeScale.small.fontSize * scale * 2.65;
-        expect(typeScale[variant].fontSize * scale * 7.13 + time).toBeLessThanOrEqual(width - 2 * screenEdge - 50 - 16 - 2 * 12);
+        expect(typeScale[variant].fontSize * scale * 7.55 + time).toBeLessThanOrEqual(width - 2 * screenEdge - 50 - 16 - 2 * 12);
       }
     }
     expect(logRow(412, 1)).toEqual({ timeUnder: false, variant: 'body' });
@@ -124,10 +128,10 @@ describe('what fits', () => {
 
 describe("Today's round buttons", () => {
   it('TC-FR13-12 meals: how many of the goal, and how full the ring is', () => {
-    expect(mealsCircle(0)).toEqual({ value: '0 of 3', part: 0 });
-    expect(mealsCircle(2).part).toBeCloseTo(2 / 3);
-    expect(mealsCircle(4)).toEqual({ value: '4 of 3', part: 1 }); // over the goal: full, never more
-    expect(mealsCircle(null)).toEqual({ value: 'Not loaded', part: 0 });
+    expect(mealsCircle(t, 0)).toEqual({ value: '0 of 3', part: 0 });
+    expect(mealsCircle(t, 2).part).toBeCloseTo(2 / 3);
+    expect(mealsCircle(t, 4)).toEqual({ value: '4 of 3', part: 1 }); // over the goal: full, never more
+    expect(mealsCircle(t, null)).toEqual({ value: 'Not loaded', part: 0 });
   });
 
   it.each([
@@ -136,12 +140,12 @@ describe("Today's round buttons", () => {
     [1250, 2500, '5 of 10', 0.5],
     [2250, 2000, '9 of 8', 1],
   ])('TC-FR13-12 %i ml of a %i ml goal shows "%s"', (ml, goal, value, part) => {
-    expect(waterCircle(ml, goal)).toEqual({ value, part });
+    expect(waterCircle(t, ml, goal)).toEqual({ value, part });
   });
 
   it('TC-FR05-12 a goal that could not be read: just the amount, and an empty ring, never a guessed goal', () => {
-    expect(waterCircle(3000, null)).toEqual({ value: '12 glasses', part: 0 });
-    expect(waterCircle(null, 2000)).toEqual({ value: 'Not loaded', part: 0 });
+    expect(waterCircle(t, 3000, null)).toEqual({ value: '12 glasses', part: 0 });
+    expect(waterCircle(t, null, 2000)).toEqual({ value: 'Not loaded', part: 0 });
   });
 
   // The widest words in real Nunito: "Not logged" 5.22 font sizes (700), "Heartburn" 5.03 (900).
@@ -154,22 +158,22 @@ describe("Today's round buttons", () => {
   });
 
   it('TC-FR13-12 heartburn: unlogged is not "None"; only a "No heartburn" log is', () => {
-    expect(heartburnCircle([]).value).toBe('Not logged');
-    expect(heartburnCircle([0]).value).toBe('None today');
-    expect(heartburnCircle([3]).value).toBe('1 time');
-    expect(heartburnCircle([3, 0, 5])).toEqual({ value: '2 times', part: 0 }); // no goal, so no ring
-    expect(heartburnCircle(null).value).toBe('Not loaded');
+    expect(heartburnCircle(t, []).value).toBe('Not logged');
+    expect(heartburnCircle(t, [0]).value).toBe('None today');
+    expect(heartburnCircle(t, [3]).value).toBe('1 time');
+    expect(heartburnCircle(t, [3, 0, 5])).toEqual({ value: '2 times', part: 0 }); // no goal, so no ring
+    expect(heartburnCircle(t, null).value).toBe('Not loaded');
   });
 
   it('TC-FR13-12 mood', () => {
-    expect(moodCircle(4)).toEqual({ value: 'Good', part: 1 });
-    expect(moodCircle(null)).toEqual({ value: 'Not logged', part: 0 });
-    expect(moodCircle(undefined)).toEqual({ value: 'Not loaded', part: 0 });
+    expect(moodCircle(t, 4)).toEqual({ value: 'Good', part: 1 });
+    expect(moodCircle(t, null)).toEqual({ value: 'Not logged', part: 0 });
+    expect(moodCircle(t, undefined)).toEqual({ value: 'Not loaded', part: 0 });
   });
 
   it('TC-FR13-12 TalkBack hears the action, then the value', () => {
-    expect(circleLabel('Log a meal', mealsCircle(2))).toBe('Log a meal, 2 of 3');
-    expect(circleLabel('Log heartburn', heartburnCircle([]))).toBe('Log heartburn, not logged');
+    expect(circleLabel(t, 'Log a meal', mealsCircle(t, 2))).toBe('Log a meal, 2 of 3');
+    expect(circleLabel(t, 'Log heartburn', heartburnCircle(t, []))).toBe('Log heartburn, not logged');
   });
 });
 
@@ -177,22 +181,22 @@ describe("Gus's sentence on Today", () => {
   const goals = (c: Partial<Parameters<typeof dailyGoals>[0]> = {}) => dailyGoals({ stools: 0, meals: 0, waterMl: 0, checkIns: 0, ...c });
 
   it('TC-FR13-13 names what is left of the four goals', () => {
-    expect(todaySentence(goals({ stools: 1, meals: 1 }), true)).toBe('You have two meals, some water and a mood check-in left today.');
-    expect(todaySentence(goals({ meals: 2, waterMl: 2000, checkIns: 1 }), true)).toBe('You have a stool and one meal left today.');
-    expect(todaySentence(goals({ stools: 1, meals: 3, waterMl: 1999, checkIns: 1 }), true)).toBe('You have some water left today.');
+    expect(todaySentence(t, goals({ stools: 1, meals: 1 }), true)).toBe('You have two meals, some water and a mood check-in left today.');
+    expect(todaySentence(t, goals({ meals: 2, waterMl: 2000, checkIns: 1 }), true)).toBe('You have a stool and one meal left today.');
+    expect(todaySentence(t, goals({ stools: 1, meals: 3, waterMl: 1999, checkIns: 1 }), true)).toBe('You have some water left today.');
   });
 
   it('TC-FR13-13 nothing logged, all still open, all done', () => {
-    expect(todaySentence(goals(), false)).toBe('Nothing is logged yet today. What comes first?');
-    expect(todaySentence(goals({ waterMl: 250 }), true)).toBe("You've made a start. All four goals are still open.");
-    expect(todaySentence(goals({ stools: 2, meals: 5, waterMl: 2000, checkIns: 1 }), true)).toBe("You've done all four goals today. Nice work!");
+    expect(todaySentence(t, goals(), false)).toBe('Nothing is logged yet today. What comes first?');
+    expect(todaySentence(t, goals({ waterMl: 250 }), true)).toBe("You've made a start. All four goals are still open.");
+    expect(todaySentence(t, goals({ stools: 2, meals: 5, waterMl: 2000, checkIns: 1 }), true)).toBe("You've done all four goals today. Nice work!");
   });
 
   it('TC-FR13-13 never guesses when something could not be read', () => {
     const failed = "Some of today's log couldn't be loaded.";
-    expect(todaySentence(null, false)).toBe(failed);
-    expect(todaySentence(goals({ meals: null }), true)).toBe(failed);
-    expect(todaySentence(goals({ waterGoalMl: null, waterMl: 250 }), true)).toBe(failed);
-    expect(todaySentence(goals(), false, false)).toBe(failed); // heartburn couldn't be read
+    expect(todaySentence(t, null, false)).toBe(failed);
+    expect(todaySentence(t, goals({ meals: null }), true)).toBe(failed);
+    expect(todaySentence(t, goals({ waterGoalMl: null, waterMl: 250 }), true)).toBe(failed);
+    expect(todaySentence(t, goals(), false, false)).toBe(failed); // heartburn couldn't be read
   });
 });

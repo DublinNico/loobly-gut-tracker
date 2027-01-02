@@ -1,6 +1,7 @@
 // The logging streak (Stage 8, FR-13 #17).
 import { describe, expect, it } from '@jest/globals';
 
+import { makeT } from '@/lib/i18n/translate';
 import { currentStreak, streakLabel } from '@/lib/streak';
 
 describe('currentStreak', () => {
@@ -23,6 +24,6 @@ describe('currentStreak', () => {
   });
 
   it('TC-FR13-02 the label: 0 days, 1 day, 2 days', () => {
-    expect([0, 1, 2].map(streakLabel)).toEqual(['0 days', '1 day', '2 days']);
+    expect([0, 1, 2].map((n) => streakLabel(makeT('en'), n))).toEqual(['0 days', '1 day', '2 days']);
   });
 });

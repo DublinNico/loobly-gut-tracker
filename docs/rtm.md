@@ -344,6 +344,36 @@ Scenario 1 asked for bars with one daily average and "healthy days X/7". Decided
 | 2. Insights lists every badge; locked ones are grey with a padlock and their progress; hiding the only log (the soft delete Undo and Delete use) locks First log again; a failed read says so and "Try again" works | TC-FR21-08 | Automated | `tests/integration/badges.test.tsx` | ⏳ CI |
 | On the phone: earned and locked badges in light and dark, earn one, then undo it | TC-FR21-09 | Manual | Phone (Expo Go) | ✅ 2027-01-01 |
 
+## EN-06 — Two languages (Stage 12, no issue yet)
+
+| Scenario | Test case | Type | Where | Result |
+|---|---|---|---|---|
+| Irish phone: Irish. English, French or unknown: English. A choice in Settings wins (DT) | TC-EN06-01 | Automated | `lib/__tests__/i18n.test.ts` | ⏳ CI |
+| A damaged saved choice matches the phone (EP) | TC-EN06-02 | Automated | `lib/__tests__/i18n.test.ts` | ⏳ CI |
+| Plural forms at every edge: 0, 1, 2, 3, 6, 7, 10, 11, 21 (BVA) | TC-EN06-03 | Automated | `lib/__tests__/i18n.test.ts` | ⏳ CI |
+| No text is missing or blank in either language, each pair has the same fill-in words, and Irish plurals have all five forms | TC-EN06-04 | Automated | `lib/__tests__/i18n.test.ts` | ⏳ CI |
+| Words and numbers are filled in; a missing one stays visible and never crashes | TC-EN06-05 | Automated | `lib/__tests__/i18n.test.ts` | ⏳ CI |
+| The phone changes language while Loobly is in the background: it follows when it comes back, unless a language was picked | TC-EN06-06 | Automated | `tests/integration/language.test.tsx` | ⏳ CI |
+| The error screen is in the user's language, and Retry works | TC-EN06-07 | Automated | `tests/integration/language.test.tsx` | ⏳ CI |
+| No words are written straight into the code of any screen, component, hook or `lib/` file | TC-EN06-09 | Automated | `lib/__tests__/i18n.test.ts` | ⏳ CI |
+| Safety wording: 112 and 999 in both languages, and every safety text is on the two-check list | TC-EN06-10 | Automated | `lib/__tests__/i18n.test.ts` | ⏳ CI |
+| On the phone: change the phone's language with a half-filled log open | TC-EN06-08 | Manual | Phone (Expo Go) | ✅ 2027-01-02 |
+
+## FR-30 — Choose my language (Stage 12, no issue yet)
+
+| Scenario | Test case | Type | Where | Result |
+|---|---|---|---|---|
+| Gaeilge changes the screen and the tabs at once, and is there next time | TC-FR30-01 | Automated | `tests/integration/language.test.tsx` | ⏳ CI |
+| Changing it only redraws: a half-filled stool, and a stool, meal, heartburn or check-in being edited, keep their answers | TC-FR30-02 | Automated | `tests/integration/language.test.tsx`, `tests/integration/irish-screens.test.tsx` | ⏳ CI |
+| Storage fails: it still changes, and says so in that language | TC-FR30-03 | Automated | `tests/integration/language.test.tsx` | ⏳ CI |
+| Today has a link to Settings | TC-FR30-04 | Automated | `tests/integration/today.test.tsx` | ⏳ CI |
+| Every screen in Irish, empty and with a full day: no English word is shown or read out | TC-FR30-06 | Automated | `tests/integration/irish-screens.test.tsx` | ⏳ CI |
+| The blood, chest pain and GP cards show in Irish, on the form and on Saved | TC-FR30-07 | Automated | `tests/integration/irish-screens.test.tsx` | ⏳ CI |
+| Longer Irish words fit under their pictures at 320, 360 and 412 dp, up to font size 2 (BVA) | TC-FR30-08 | Automated | `tests/integration/irish-screens.test.tsx` | ⏳ CI |
+| An error already on the screen changes language too | TC-FR30-09 | Automated | `tests/integration/irish-screens.test.tsx` | ⏳ CI |
+| The longest Irish month fits on one line in History at 360 and 412 dp, so the calendar doesn't jump | TC-FR30-10 | Automated | `tests/integration/irish-screens.test.tsx` | ⏳ CI |
+| On the phone: switch, restart, large text (TalkBack not tested yet, see Before release) | TC-FR30-05 | Manual | Phone (Expo Go) | ✅ 2027-01-02 |
+
 ## Not yet traced
 
 Other tests that support the components but don't map to an acceptance scenario on their own (e.g. Chip and Mascot rendering and accessibility) run in CI without an ID. Give them one when a story's scenario depends on them.

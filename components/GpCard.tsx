@@ -9,21 +9,20 @@
 import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { useLanguage } from '@/hooks/useLanguage';
 import { makeStyles } from '@/hooks/useTheme';
+import type { RefluxNote } from '@/lib/reflux';
 import { edge, radii, spacing } from '@/theme';
 
 type GpCardProps = {
-  /** The heading. */
-  title?: string;
-  /** The explanation, in plain words. */
-  message?: string;
+  /** Which card. Its words are in the language files, under `safety`. */
+  note?: 'blood' | RefluxNote;
 };
 
-export const GP_CARD_TITLE = 'Worth a chat with your GP';
-export const GP_CARD_BLOOD_MESSAGE =
-  "Blood or a black colour can have simple causes, but it's worth mentioning to your GP, especially if it happens again.";
-
-export function GpCard({ title = GP_CARD_TITLE, message = GP_CARD_BLOOD_MESSAGE }: GpCardProps) {
+export function GpCard({ note = 'blood' }: GpCardProps) {
+  const { t } = useLanguage();
+  const title = t(`safety.${note}.title`);
+  const message = t(`safety.${note}.message`);
   const styles = useStyles();
   return (
     // accessible: TalkBack reads the card as one item, heading then message.

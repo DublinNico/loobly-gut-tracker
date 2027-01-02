@@ -29,19 +29,16 @@ import { SegmentedSwitch } from '@/components/SegmentedSwitch';
 import { TextLink } from '@/components/TextLink';
 import { PICTURE } from '@/components/TimelineItem';
 import { useHistory } from '@/hooks/useHistory';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useNewDay } from '@/hooks/useNewDay';
 import { makeStyles } from '@/hooks/useTheme';
-import { dayLabel, monthTitle, periodLabel } from '@/lib/calendar';
+import { allMonths, dayLabel, monthTitle, periodLabel } from '@/lib/calendar';
 import { wordStep } from '@/lib/layout';
-import { formatGlasses } from '@/lib/water';
-import { radii, rowHeight, screenEdge, spacing, touchTarget } from '@/theme';
-
-const VIEWS = [
-  { key: 'week', label: 'Week' },
-  { key: 'month', label: 'Month' },
-] as const;
+import { formatGlasses, glassCount } from '@/lib/water';
+import { radii, rowHeight, screenEdge, spacing } from '@/theme';
 
 export default function HistoryScreen() {
+  const { t } = useLanguage();
   const styles = useStyles();
   const db = useSQLiteContext();
   const history = useHistory(db);
@@ -61,14 +58,18 @@ export default function HistoryScreen() {
   }, [load, refreshToday]);
   useNewDay(refreshToday, onActive);
 
+  const views = [
+    { key: 'week', label: t('common.week') },
+    { key: 'month', label: t('common.month') },
+  ] as const;
   const isToday = selected === today;
   // Not "nothing" when there was water, or when water couldn't be read.
-  const emptyText = waterMl !== 0 ? null : isToday ? 'Nothing logged yet today.' : 'Nothing was logged on this day.';
+  const emptyText = waterMl !== 0 ? null : t(isToday ? 'history.emptyToday' : 'history.emptyDay');
 
-  // The month's name never breaks in the middle. Sized for the longest one, so it
-  // stays the same size from month to month.
+  // The month's name stays on one line (with very large text a long one may wrap).
+  // Sized for the longest one, so nothing moves from month to month.
   const { width, fontScale } = useWindowDimensions();
-  const titleSize = wordStep('screen', 'September', width - 2 * screenEdge - 2 * touchTarget, fontScale);
+  const titleSize = wordStep('screen', allMonths(t), width - 2 * screenEdge, fontScale);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -76,26 +77,27 @@ export default function HistoryScreen() {
         {/* Group 1: which days. */}
         <View style={styles.days}>
           <View>
+            <AppText weight="black" variant={titleSize} accessibilityRole="header" accessibilityLiveRegion="polite">
+              {monthTitle(t, selected)}
+            </AppText>
+            {/* The arrows sit beside the dates they change, so the month has the full width. */}
             <View style={styles.row}>
-              <AppText weight="black" variant={titleSize} accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.fill}>
-                {monthTitle(selected)}
+              <AppText color="muted" accessibilityLiveRegion="polite" style={styles.fill}>
+                {periodLabel(t, view, selected, today)}
               </AppText>
-              <RoundButton icon="back" look="none" label={`Previous ${view}`} onPress={() => history.move(-1)} />
+              <RoundButton icon="back" look="none" label={t(view === 'week' ? 'history.previousWeek' : 'history.previousMonth')} onPress={() => history.move(-1)} />
               <RoundButton
                 icon="forward"
                 look="none"
-                label={`Next ${view}`}
+                label={t(view === 'week' ? 'history.nextWeek' : 'history.nextMonth')}
                 onPress={() => history.move(1)}
                 disabled={!history.canGoNext}
               />
             </View>
-            <AppText color="muted" accessibilityLiveRegion="polite">
-              {periodLabel(view, selected, today)}
-            </AppText>
           </View>
           <View style={[styles.row, styles.wrap]}>
-            <SegmentedSwitch options={VIEWS} value={view} onChange={history.setView} />
-            {isToday ? null : <TextLink label="Back to today" size="sm" onPress={() => history.select(today)} />}
+            <SegmentedSwitch options={views} value={view} onChange={history.setView} />
+            {isToday ? null : <TextLink label={t('history.backToToday')} size="sm" onPress={() => history.select(today)} />}
           </View>
           <CalendarGrid
             days={history.days}
@@ -106,26 +108,26 @@ export default function HistoryScreen() {
             month={view === 'month' ? selected.slice(0, 7) : undefined}
             onSelect={history.select}
           />
-          {history.calendarFailed ? <LoadError text="Couldn't load the calendar's colours." onRetry={load} /> : null}
+          {history.calendarFailed ? <LoadError text={t('history.coloursFailed')} onRetry={load} /> : null}
         </View>
 
         {/* Group 2: the chosen day, on a soft green panel down to the menu. */}
         <View style={styles.panel} testID="day-panel">
           <AppText weight="black" variant="question" accessibilityRole="header">
-            {dayLabel(selected, today)}
+            {dayLabel(t, selected, today)}
           </AppText>
           <View>
             {/* A new key per day: an open dialog or an error never carries over. */}
-            <DayLog key={selected} list={history.list} whose="this day's" emptyText={emptyText} reload={history.reload} />
+            <DayLog key={selected} list={history.list} whose="day" emptyText={emptyText} reload={history.reload} />
             {waterMl ? (
-              <View style={styles.water} accessible accessibilityLabel={`Water, ${formatGlasses(waterMl)}`}>
+              <View style={styles.water} accessible accessibilityLabel={t('water.spoken', { glasses: formatGlasses(t, waterMl) })}>
                 <View style={styles.waterPicture}>
                   <LogIcon icon="water" size={26} />
                 </View>
-                <AppText weight="extraBold">{formatGlasses(waterMl)} of water</AppText>
+                <AppText weight="extraBold">{t('water.ofWater', { count: glassCount(waterMl) })}</AppText>
               </View>
             ) : null}
-            {history.waterFailed ? <LoadError text="Couldn't load this day's water." onRetry={load} /> : null}
+            {history.waterFailed ? <LoadError text={t('water.dayLoadFailed')} onRetry={load} /> : null}
           </View>
           <AddToDay day={selected} today={today} />
         </View>

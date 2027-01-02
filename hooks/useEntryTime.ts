@@ -11,10 +11,9 @@
 import { useState } from 'react';
 
 import { clockText, dayParam, isFuture, momentOn, timeParam, type ClockTime } from '@/lib/backdate';
+import type { TextKey } from '@/lib/i18n/translate';
 import { oneParam } from '@/lib/params';
 import { dayRange } from '@/lib/today';
-
-export const FUTURE_TIME = "That time hasn't happened yet. Please choose an earlier one.";
 
 type RouteValue = string | string[] | undefined;
 export type EntryTime = ReturnType<typeof useEntryTime>;
@@ -29,7 +28,7 @@ export function useEntryTime(params: { day?: RouteValue; time?: RouteValue; edit
     return { today, day, time: day && time && !isFuture(momentOn(day, time), now) ? time : null };
   });
   const [time, setTime] = useState<ClockTime | null>(start.time);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
   const { day, today } = start;
 
   return {
@@ -46,14 +45,14 @@ export function useEntryTime(params: { day?: RouteValue; time?: RouteValue; edit
     choose(next: ClockTime) {
       if (day === null) return;
       if (isFuture(momentOn(day, next), new Date())) {
-        setError(FUTURE_TIME);
+        setError('time.future');
         return;
       }
       setError(null);
       setTime(next);
     },
     /** Log it tapped too early: say what's missing, until a time is chosen. */
-    ask: () => setError('Choose a time first.'),
+    ask: () => setError('time.first'),
     /**
      * Ask just before saving: the phone's clock may have gone back since the time
      * was chosen (e.g. a new time zone). If so, the time must be chosen again.
@@ -61,7 +60,7 @@ export function useEntryTime(params: { day?: RouteValue; time?: RouteValue; edit
     stillPast(): boolean {
       if (day === null || time === null || !isFuture(momentOn(day, time), new Date())) return true;
       setTime(null);
-      setError(FUTURE_TIME);
+      setError('time.future');
       return false;
     },
     /** The moment to save. Throws if the time is missing (the buttons are off then). */

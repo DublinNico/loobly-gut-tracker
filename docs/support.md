@@ -45,7 +45,7 @@ The app isn't on the Play Store yet. This playbook is written now so it's ready 
 - **Tier:** 2 (to work out which case it is). Tier 3 if several people report it after an update.
 
 ### "The app won't open" / "It says Something went wrong, with a Retry button"
-- **Likely cause:** the splash screen waits for the fonts and the database (`app/_layout.tsx`). If either fails, the app shows "Something went wrong" with **Retry**. Causes found in the code:
+- **Likely cause:** the splash screen waits for the fonts and the database (`app/_layout.tsx`). If either fails, the app shows "Something went wrong" with **Retry** (in Irish: "Chuaigh rud éigin mícheart", **Bain triail eile as**), and a technical line under it: ask for that line. Causes found in the code:
   - **A database update (migration) failed.** It rolls back and tries again next launch, and entries from before stay (`db/db.ts` `initDatabase`; TC-EN04-14).
   - **"The saved database key is damaged."** (`db/key.ts`). The app refuses to make a new key, because that would lock the user out of their entries for good.
   - **"This build has no database encryption, so Loobly will not store health data."** (`db/db.ts`). That's a broken release on our side: Tier 3.

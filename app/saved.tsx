@@ -51,8 +51,10 @@ import {
 } from '@/db/db';
 import type { SavedCheckIn, SavedMeal, SavedReflux, SavedStool } from '@/db/queries';
 import { useBadges } from '@/hooks/useBadges';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useProgress } from '@/hooks/useProgress';
 import { checkInSavedCopy, cheersFor } from '@/lib/checkIn';
+import type { TextKey } from '@/lib/i18n/translate';
 import { mealSavedCopy } from '@/lib/meal';
 import { oneParam } from '@/lib/params';
 import { notesOfFlag, refluxNotes, refluxSavedCopy } from '@/lib/reflux';
@@ -134,6 +136,7 @@ type SavedContentProps = {
 
 /** The Saved screen itself, only rendered with a real id. */
 function SavedContent({ id, kind, flagFromLog, day, time }: SavedContentProps) {
+  const { t } = useLanguage();
   const styles = useStyles();
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
@@ -156,7 +159,7 @@ function SavedContent({ id, kind, flagFromLog, day, time }: SavedContentProps) {
   const [undoing, setUndoing] = useState(false);
   // True once Undo has finished and is handing over to the Log stool form.
   const [handedOff, setHandedOff] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
 
   // While Undo is saving, Android Back is ignored too (Continue is already
   // disabled). Leaving mid-way would hide a failure's error and retry on a
@@ -215,7 +218,7 @@ function SavedContent({ id, kind, flagFromLog, day, time }: SavedContentProps) {
     } catch {
       undoingRef.current = false;
       setUndoing(false);
-      setError("Couldn't undo. Please try again.");
+      setError('saved.undoFailed');
     }
   }
 
@@ -229,14 +232,14 @@ function SavedContent({ id, kind, flagFromLog, day, time }: SavedContentProps) {
   const redFlag =
     kind === 'reflux' ? refluxCards.length > 0 : flagFromLog === '1' || (entry !== null && hasRedFlag(entry.symptoms));
   const copy = meal
-    ? mealSavedCopy(meal.mealType)
+    ? mealSavedCopy(t, meal.mealType)
     : reflux
-      ? refluxSavedCopy(reflux.severity, redFlag)
+      ? refluxSavedCopy(t, reflux.severity, redFlag)
       : checkIn
-        ? checkInSavedCopy(checkIn.mood, day !== null && day !== dayRange(new Date()).day)
+        ? checkInSavedCopy(t, checkIn.mood, day !== null && day !== dayRange(new Date()).day)
         : entry
-          ? savedCopy(entry, redFlag)
-          : { heading: redFlag ? 'Logged.' : 'Saved.', message: '' };
+          ? savedCopy(t, entry, redFlag)
+          : { heading: t(redFlag ? 'saved.logged' : 'saved.saved'), message: '' };
   // Gus only cheers when we KNOW there's no red flag (entry read, none ticked),
   // and never for a heartburn episode: only for "No heartburn".
   // After a check-in he cheers for Okay or better, and stays calm on a bad day.
@@ -283,7 +286,7 @@ function SavedContent({ id, kind, flagFromLog, day, time }: SavedContentProps) {
                 size={gusSize}
                 animation={cheer ? 'cheer' : 'none'}
                 playKey={cheer ? 1 : 0}
-                accessibilityLabel={cheer ? 'Gus the bean, cheering' : 'Gus the bean'}
+                accessibilityLabel={t(cheer ? 'saved.gusCheering' : 'saved.gus')}
               />
             </View>
           }>
@@ -298,15 +301,15 @@ function SavedContent({ id, kind, flagFromLog, day, time }: SavedContentProps) {
           </View>
           {showRewards ? <WeekCircles streak={streak} days={days} today={dayRange(new Date()).day} xpEarned={XP_PER_LOG} /> : null}
           {showRewards && earnedBadges.length > 0 ? <NewBadgeCard badges={earnedBadges} /> : null}
-          {kind === 'reflux' ? refluxCards.map((note) => <GpCard key={note.title} {...note} />) : redFlag ? <GpCard /> : null}
+          {kind === 'reflux' ? refluxCards.map((note) => <GpCard key={note} note={note} />) : redFlag ? <GpCard /> : null}
         </View>
       </ScrollView>
 
       {/* Pinned: one main button, with Undo as a quiet link under it. */}
       <SafeAreaView style={styles.footer} edges={['bottom']}>
         <LogFooter error={error}>
-          <PillButton label="Continue" size="lg" onPress={done} disabled={undoing} />
-          <TextLink lead="Logged by mistake?" label="Undo" onPress={undo} />
+          <PillButton label={t('saved.continue')} size="lg" onPress={done} disabled={undoing} />
+          <TextLink lead={t('saved.mistake')} label={t('saved.undo')} onPress={undo} />
         </LogFooter>
       </SafeAreaView>
     </SafeAreaView>

@@ -29,6 +29,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTimi
 
 import { INTRO_GUS_SIZE, NameScreen } from '@/components/IntroNameScreen';
 import { Mascot } from '@/components/Mascot';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { markIntroSeen } from '@/db/db';
 import { scrollTodayToTopNext } from '@/lib/todayScroll';
@@ -46,6 +47,7 @@ export const EXIT_MS = 400;
 const out = Easing.out(Easing.cubic);
 
 export default function IntroScreen() {
+  const { t } = useLanguage();
   const { colors, mode } = useTheme();
   const db = useSQLiteContext();
   const reduceMotion = useReduceMotion();
@@ -123,7 +125,7 @@ export default function IntroScreen() {
       style={styles.screen}
       onPress={finish}
       accessibilityRole="button"
-      accessibilityLabel="Loobly. Get to know your gut. Tap to skip.">
+      accessibilityLabel={t('intro.spoken')}>
       {/* Dark icons on the yellow; then whatever suits Today. */}
       <StatusBar style={leaving && mode === 'dark' ? 'light' : 'dark'} />
       <Animated.View style={contentStyle}>

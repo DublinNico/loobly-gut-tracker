@@ -1,17 +1,15 @@
 // Heartburn rules (Stage 6, FR-03 #7). Pure functions, no database.
 import { describe, expect, it } from '@jest/globals';
 
+import { makeT } from '@/lib/i18n/translate';
 import {
   EMPTY_REFLUX_FORM,
   EPISODE_SEVERITIES,
-  CHEST_PAIN_MESSAGE,
-  CHEST_PAIN_TITLE,
   hasUnsavedRefluxChoices,
   isRefluxTag,
   isSeverity,
   noHeartburn,
   notesOfFlag,
-  REFLUX_GP_TITLE,
   REFLUX_TAGS,
   refluxFlag,
   refluxFormOf,
@@ -19,7 +17,8 @@ import {
   refluxSavedCopy,
   refluxTagsInGroup,
   sameRefluxForm,
-  SEVERITY_LABEL,
+  refluxTagLabel,
+  severityLabel,
   severityText,
   sortRefluxTags,
   toggleRefluxTag,
@@ -29,12 +28,14 @@ import {
 } from '@/lib/reflux';
 import { refluxEntryText } from '@/lib/today';
 
+const t = makeT('en');
+
 const NOW = new Date('2026-12-29T20:00:00.000Z');
 const form = (severity: RefluxForm['severity'], tags: RefluxTag[] = []): RefluxForm => ({ severity, tags: new Set(tags) });
 
 describe('severity (TC-FR03-01)', () => {
   it('1-5 have the CLAUDE.md words, in order', () => {
-    expect(EPISODE_SEVERITIES.map((s) => SEVERITY_LABEL[s])).toEqual(['Mild', 'Annoying', 'Uncomfortable', 'Bad', 'Severe']);
+    expect(EPISODE_SEVERITIES.map((s) => severityLabel(t, s))).toEqual(['Mild', 'Annoying', 'Uncomfortable', 'Bad', 'Severe']);
   });
 
   it('only whole numbers 0-5 are severities (BVA: -1, 0, 5, 6)', () => {
@@ -42,14 +43,14 @@ describe('severity (TC-FR03-01)', () => {
   });
 
   it('severityText: "No heartburn" for 0, number and word otherwise', () => {
-    expect(severityText(0)).toBe('No heartburn');
-    expect(severityText(3)).toBe('3 · Uncomfortable');
+    expect(severityText(t, 0)).toBe('No heartburn');
+    expect(severityText(t, 3)).toBe('3 · Uncomfortable');
   });
 });
 
 describe('tags (TC-FR03-01)', () => {
   it('three groups, in wireframe order, with unique keys', () => {
-    expect(refluxTagsInGroup('feel').map((t) => t.label)).toEqual([
+    expect(refluxTagsInGroup('feel').map(({ key }) => refluxTagLabel(t, key))).toEqual([
       'Burning chest',
       'Chest pain',
       'Sour taste',
@@ -61,14 +62,14 @@ describe('tags (TC-FR03-01)', () => {
       'Trouble swallowing',
       'Vomiting',
     ]);
-    expect(refluxTagsInGroup('start').map((t) => t.label)).toEqual([
+    expect(refluxTagsInGroup('start').map(({ key }) => refluxTagLabel(t, key))).toEqual([
       'After eating',
       'Lying down',
       'Bending over',
       'Woke me up',
       'Stressed',
     ]);
-    expect(refluxTagsInGroup('help').map((t) => t.label)).toEqual(['Antacid', 'Prescribed medicine', 'Water or milk', 'Nothing helped']);
+    expect(refluxTagsInGroup('help').map(({ key }) => refluxTagLabel(t, key))).toEqual(['Antacid', 'Prescribed medicine', 'Water or milk', 'Nothing helped']);
     expect(new Set(REFLUX_TAGS.map((t) => t.key)).size).toBe(REFLUX_TAGS.length);
   });
 
@@ -138,7 +139,7 @@ describe('red flags (TC-FR03-03)', () => {
 
 describe('chest pain', () => {
   it('TC-FR03-04 the card is exactly the CLAUDE.md sentence', () => {
-    expect(CHEST_PAIN_MESSAGE).toBe(
+    expect(t('safety.chestPain.message')).toBe(
       "Chest pain with breathlessness, sweating, or pain spreading to your arm or jaw isn't heartburn. Call 112 or 999.",
     );
   });
@@ -146,32 +147,32 @@ describe('chest pain', () => {
   // Decision table: chest pain x a GP red flag. "Burning chest" is ordinary heartburn.
   it.each([
     [['burning_chest'], []],
-    [['chest_pain'], [CHEST_PAIN_TITLE]],
-    [['vomiting'], [REFLUX_GP_TITLE]],
-    [['vomiting', 'chest_pain', 'trouble_swallowing'], [CHEST_PAIN_TITLE, REFLUX_GP_TITLE]], // it can't wait: first
-  ] as [RefluxTag[], string[]][])('TC-FR03-04 %j shows %j, also through the flag sent to Saved', (tags, titles) => {
-    expect(refluxNotes(tags).map((n) => n.title)).toEqual(titles);
-    expect(notesOfFlag(refluxFlag(tags) ?? null).map((n) => n.title)).toEqual(titles);
+    [['chest_pain'], ['chestPain']],
+    [['vomiting'], ['refluxGp']],
+    [['vomiting', 'chest_pain', 'trouble_swallowing'], ['chestPain', 'refluxGp']], // it can't wait: first
+  ] as [RefluxTag[], string[]][])('TC-FR03-04 %j shows %j, also through the flag sent to Saved', (tags, notes) => {
+    expect(refluxNotes(tags)).toEqual(notes);
+    expect(notesOfFlag(refluxFlag(tags) ?? null)).toEqual(notes);
   });
 });
 
 describe('the words', () => {
   it('Saved: calm for an episode, a red flag says to read the card, "No heartburn" is upbeat', () => {
-    expect(refluxSavedCopy(3, false).heading).toBe('Heartburn logged.');
-    expect(refluxSavedCopy(5, true).heading).toBe('Logged.');
-    expect(refluxSavedCopy(0, false).heading).toBe('No heartburn, saved.');
+    expect(refluxSavedCopy(t, 3, false).heading).toBe('Heartburn logged.');
+    expect(refluxSavedCopy(t, 5, true).heading).toBe('Logged.');
+    expect(refluxSavedCopy(t, 0, false).heading).toBe('No heartburn, saved.');
   });
 
   it('TC-FR12-01 a timeline row: severity and tags, or just "No heartburn"', () => {
-    expect(refluxEntryText({ severity: 3, tags: ['burning_chest', 'antacid'] })).toEqual({
+    expect(refluxEntryText(t, { severity: 3, tags: ['burning_chest', 'antacid'] })).toEqual({
       title: 'Heartburn 3 · Uncomfortable',
       detail: 'Burning chest, Antacid',
       name: 'Heartburn 3 · Uncomfortable',
       more: 'Burning chest, Antacid',
     });
-    expect(refluxEntryText({ severity: 1, tags: [] })).toMatchObject({ title: 'Heartburn 1 · Mild', detail: null, more: null });
+    expect(refluxEntryText(t, { severity: 1, tags: [] })).toMatchObject({ title: 'Heartburn 1 · Mild', detail: null, more: null });
     // Without its heading, the help tag still says what it means.
-    expect(refluxEntryText({ severity: 3, tags: ['burning_chest', 'nothing_helped'] }).detail).toBe('Burning chest, Nothing helped');
-    expect(refluxEntryText({ severity: 0, tags: [] })).toMatchObject({ title: 'No heartburn', detail: null, name: 'No heartburn', more: null });
+    expect(refluxEntryText(t, { severity: 3, tags: ['burning_chest', 'nothing_helped'] }).detail).toBe('Burning chest, Nothing helped');
+    expect(refluxEntryText(t, { severity: 0, tags: [] })).toMatchObject({ title: 'No heartburn', detail: null, name: 'No heartburn', more: null });
   });
 });

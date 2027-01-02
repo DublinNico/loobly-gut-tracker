@@ -1,17 +1,14 @@
 // Meal log types and form rules (Stage 5, FR-02 #6). Pure: no React, no database.
 
+import type { T } from '@/lib/i18n/translate';
+
 /** The four meal types, in screen order. */
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
-export const MEAL_TYPES: readonly { key: MealType; label: string }[] = [
-  { key: 'breakfast', label: 'Breakfast' },
-  { key: 'lunch', label: 'Lunch' },
-  { key: 'dinner', label: 'Dinner' },
-  { key: 'snack', label: 'Snack' },
-];
+export const MEAL_TYPES: readonly MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
-/** A meal type's name as shown to the user, built from MEAL_TYPES so the words live in one place. */
-export const MEAL_TYPE_LABEL = Object.fromEntries(MEAL_TYPES.map((t) => [t.key, t.label])) as Record<MealType, string>;
+/** A meal type's name as shown to the user. O(1). */
+export const mealTypeLabel = (t: T, type: MealType): string => t(`mealTypes.${type}`);
 
 /**
  * The meal tags, in screen order, in two groups:
@@ -19,30 +16,30 @@ export const MEAL_TYPE_LABEL = Object.fromEntries(MEAL_TYPES.map((t) => [t.key, 
  * - 'about': facts about the meal itself, the two reflux triggers from
  *   CLAUDE.md (large meal, lying down within 3h of eating)
  * The key is what's stored in meal_tag.tag, so never rename a key once
- * released; change only the label. New tags need no migration.
+ * released; its words are in the language files (mealTags). New tags need no migration.
  */
 export const MEAL_TAGS = [
-  { key: 'dairy', label: 'Dairy', group: 'contents' },
-  { key: 'gluten', label: 'Gluten', group: 'contents' },
-  { key: 'spicy', label: 'Spicy', group: 'contents' },
-  { key: 'fried_fatty', label: 'Fried / fatty', group: 'contents' },
-  { key: 'alcohol', label: 'Alcohol', group: 'contents' },
-  { key: 'caffeine', label: 'Caffeine', group: 'contents' },
-  { key: 'high_fibre', label: 'High-fibre', group: 'contents' },
-  { key: 'onion_garlic', label: 'Onion / garlic', group: 'contents' },
-  { key: 'beans_lentils', label: 'Beans / lentils', group: 'contents' },
-  { key: 'sweeteners', label: 'Sweeteners', group: 'contents' },
-  { key: 'processed', label: 'Processed', group: 'contents' },
-  { key: 'fruit', label: 'Fruit', group: 'contents' },
-  { key: 'chocolate', label: 'Chocolate', group: 'contents' },
-  { key: 'citrus_tomato', label: 'Citrus / tomato', group: 'contents' },
-  { key: 'fizzy', label: 'Fizzy drinks', group: 'contents' },
-  { key: 'mint', label: 'Mint', group: 'contents' },
+  { key: 'dairy', group: 'contents' },
+  { key: 'gluten', group: 'contents' },
+  { key: 'spicy', group: 'contents' },
+  { key: 'fried_fatty', group: 'contents' },
+  { key: 'alcohol', group: 'contents' },
+  { key: 'caffeine', group: 'contents' },
+  { key: 'high_fibre', group: 'contents' },
+  { key: 'onion_garlic', group: 'contents' },
+  { key: 'beans_lentils', group: 'contents' },
+  { key: 'sweeteners', group: 'contents' },
+  { key: 'processed', group: 'contents' },
+  { key: 'fruit', group: 'contents' },
+  { key: 'chocolate', group: 'contents' },
+  { key: 'citrus_tomato', group: 'contents' },
+  { key: 'fizzy', group: 'contents' },
+  { key: 'mint', group: 'contents' },
   // "None of these" (#56): a plain meal is still a known answer, not a blank.
   // It can't be ticked together with a food or drink tag (toggleTag).
-  { key: 'none_of_these', label: 'None of these', group: 'contents' },
-  { key: 'large_meal', label: 'Large meal', group: 'about' },
-  { key: 'lying_down_3h', label: 'Lay down within 3 hours after', group: 'about' },
+  { key: 'none_of_these', group: 'contents' },
+  { key: 'large_meal', group: 'about' },
+  { key: 'lying_down_3h', group: 'about' },
 ] as const;
 
 /** One tag key. `typeof MEAL_TAGS[number]['key']` = the union of the keys above. */
@@ -60,7 +57,6 @@ export const NONE_OF_THESE = 'none_of_these' satisfies MealTag;
 const CONTENT_TAGS: ReadonlySet<MealTag> = new Set(tagsInGroup('contents').map((t) => t.key));
 
 const TAG_KEYS: ReadonlySet<string> = new Set(MEAL_TAGS.map((t) => t.key));
-const TAG_LABEL = new Map<string, string>(MEAL_TAGS.map((t) => [t.key, t.label]));
 
 /** True if `tag` is one of ours (guards text read back from the database). O(1). */
 export function isMealTag(tag: string): tag is MealTag {
@@ -68,16 +64,21 @@ export function isMealTag(tag: string): tag is MealTag {
 }
 
 /** The user-facing name of a tag, as on its chip. O(1). */
-export function mealTagLabel(tag: MealTag): string {
-  return TAG_LABEL.get(tag) ?? tag;
+export function mealTagLabel(t: T, tag: MealTag): string {
+  return t(`mealTags.${tag}`);
 }
 
 /**
  * A tag's name away from the tag list (Today, favourites, TalkBack): there
  * "None of these" wouldn't say none of what, so it reads "Nothing listed" (#56).
  */
-export function mealTagShortLabel(tag: MealTag): string {
-  return tag === 'none_of_these' ? 'Nothing listed' : mealTagLabel(tag);
+export function mealTagShortLabel(t: T, tag: MealTag): string {
+  return tag === 'none_of_these' ? t('logMeal.nothingListed') : mealTagLabel(t, tag);
+}
+
+/** "Dairy, Fruit". O(k). */
+export function mealTagNames(t: T, tags: readonly MealTag[]): string {
+  return tags.map((tag) => mealTagShortLabel(t, tag)).join(', ');
 }
 
 /** Tags in screen order (sets have no order of their own). O(19). */
@@ -177,9 +178,9 @@ export function toNewMeal(form: MealForm, now: Date): NewMeal {
  * "Breakfast · Dairy, Fruit" or "Snack · no tags". Names, not a count, so two
  * "Toast" meals with different tags can be told apart (PR #48 review). O(k).
  */
-export function favouriteDetail(mealType: MealType, tags: readonly MealTag[]): string {
-  const names = tags.length === 0 ? 'no tags' : tags.map(mealTagShortLabel).join(', ');
-  return `${MEAL_TYPE_LABEL[mealType]} · ${names}`;
+export function favouriteDetail(t: T, mealType: MealType, tags: readonly MealTag[]): string {
+  const names = tags.length === 0 ? t('logMeal.noTags') : mealTagNames(t, tags);
+  return `${mealTypeLabel(t, mealType)} · ${names}`;
 }
 
 /**
@@ -187,15 +188,16 @@ export function favouriteDetail(mealType: MealType, tags: readonly MealTag[]): s
  * Breakfast, with Dairy, Gluten". A pick saved before #56 with no food/drink
  * tag fills the form instead, and the label says so.
  */
-export function logAgainLabel(name: string, mealType: MealType, tags: readonly MealTag[]): string {
-  if (!hasContentTag(tags)) return `Fill in ${name}, as ${MEAL_TYPE_LABEL[mealType]}, then tick what was in it`;
-  return `Log ${name} again, as ${MEAL_TYPE_LABEL[mealType]}, with ${tags.map(mealTagShortLabel).join(', ')}`;
+export function logAgainLabel(t: T, name: string, mealType: MealType, tags: readonly MealTag[]): string {
+  const type = mealTypeLabel(t, mealType);
+  if (!hasContentTag(tags)) return t('logMeal.fillInSpoken', { name, type });
+  return t('logMeal.logAgainSpoken', { name, type, tags: mealTagNames(t, tags) });
 }
 
 /** The Saved screen's words for a meal: full sentences, no judgement. */
-export function mealSavedCopy(mealType: MealType): { heading: string; message: string } {
+export function mealSavedCopy(t: T, mealType: MealType): { heading: string; message: string } {
   return {
-    heading: `${MEAL_TYPE_LABEL[mealType]} saved.`,
-    message: 'Logging meals helps Gus spot which foods go with how your gut feels.',
+    heading: t('saved.mealTitle', { type: mealTypeLabel(t, mealType) }),
+    message: t('saved.meal'),
   };
 }

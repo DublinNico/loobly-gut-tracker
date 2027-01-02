@@ -14,8 +14,9 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { PictureTile } from '@/components/PictureTile';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
-import { MOOD_LABEL, stressLabel, type Mood, type Stress } from '@/lib/checkIn';
+import { moodLabel, stressLabel, type Mood, type Stress } from '@/lib/checkIn';
 import { edge, fixedColors, radii, touchTarget } from '@/theme';
 
 /** Each face: a colour and a mouth of its own, so it never depends on the colour. */
@@ -44,12 +45,13 @@ export function MoodFace({ mood, size = 42 }: { mood: Mood; size?: number }) {
 type MoodOptionProps = { mood: Mood; width: number; selected: boolean; onSelect: (mood: Mood) => void };
 
 export function MoodOption({ mood, width, selected, onSelect }: MoodOptionProps) {
+  const { t } = useLanguage();
   return (
     <PictureTile
       width={width}
       height={60}
-      caption={MOOD_LABEL[mood]}
-      accessibilityLabel={MOOD_LABEL[mood]}
+      caption={moodLabel(t, mood)}
+      accessibilityLabel={moodLabel(t, mood)}
       selected={selected}
       onSelect={() => onSelect(mood)}>
       <MoodFace mood={mood} />
@@ -66,6 +68,7 @@ type StressOptionProps = {
 };
 
 export function StressOption({ stress, picked, onChange }: StressOptionProps) {
+  const { t } = useLanguage();
   const { colors } = useTheme();
   const selected = picked === stress;
   const filled = picked !== null && stress <= picked;
@@ -73,7 +76,7 @@ export function StressOption({ stress, picked, onChange }: StressOptionProps) {
     <Pressable
       onPress={() => onChange(selected ? null : stress)}
       accessibilityRole="radio"
-      accessibilityLabel={stressLabel(stress)}
+      accessibilityLabel={stressLabel(t, stress)}
       accessibilityState={{ checked: selected }}
       testID={`stress-${stress}-${filled ? 'filled' : 'empty'}`}
       style={[

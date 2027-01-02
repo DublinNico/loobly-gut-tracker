@@ -31,21 +31,21 @@ export function useRevealCard(scrollRef: RefObject<ComponentRef<typeof ScrollVie
     onViewLayout: (e: LayoutChangeEvent) => void (viewHeight.current = e.nativeEvent.layout.height),
     onBodyLayout: (e: LayoutChangeEvent) => void (bodyY.current = e.nativeEvent.layout.y),
     onSectionLayout: (e: LayoutChangeEvent) => void (sectionY.current = e.nativeEvent.layout.y),
-    onCardLayout: (title: string, e: LayoutChangeEvent) => {
+    onCardLayout: (name: string, e: LayoutChangeEvent) => {
       const { y, height } = e.nativeEvent.layout;
-      cards.current.set(title, { y, height });
-      if (wanted.current !== title) return;
+      cards.current.set(name, { y, height });
+      if (wanted.current !== name) return;
       wanted.current = null;
       scrollTo({ y, height });
     },
     /**
-     * After a tick. `title` = the card it asks for, or null (an ordinary chip, or
+     * After a tick. `name` = the card it asks for, or null (an ordinary chip, or
      * one unticked). `showing`: that card is on the form already (Vomiting after
      * Trouble swallowing), so it won't be laid out again: go there now.
      */
-    reveal: (title: string | null, showing: boolean) => {
-      const card = title !== null && showing ? cards.current.get(title) : undefined;
-      wanted.current = card ? null : title;
+    reveal: (name: string | null, showing: boolean) => {
+      const card = name !== null && showing ? cards.current.get(name) : undefined;
+      wanted.current = card ? null : name;
       if (card) scrollTo(card);
     },
     /** To the top of the form ("When was it?"). */

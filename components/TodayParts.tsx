@@ -16,8 +16,8 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { AppText } from '@/components/AppText';
 import { DarkModeSwitch, SWITCH_WIDTH } from '@/components/DarkModeSwitch';
 import { LogIcon } from '@/components/LogIcon';
+import { useLanguage } from '@/hooks/useLanguage';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
-import { APPEARANCE_NOT_SAVED } from '@/lib/appearance';
 import { pillFontLimit } from '@/lib/statsBar';
 import { streakLabel } from '@/lib/streak';
 import { radii, screenEdge, spacing, touchTarget } from '@/theme';
@@ -40,9 +40,10 @@ const NOT_TEXT = 2 * screenEdge + 4 * PILL_PADDING + FLAME + spacing.xs + 2 * sp
 export function TodayHeader({ streak, xp }: TodayHeaderProps) {
   const styles = useStyles();
   const { width } = useWindowDimensions();
+  const { t } = useLanguage();
   const [notSaved, setNotSaved] = useState(false);
-  const streakText = streak === null ? '–' : streakLabel(streak);
-  const xpText = `${xp ?? '–'} XP`;
+  const streakText = streak === null ? '–' : streakLabel(t, streak);
+  const xpText = t('today.xp', { xp: xp ?? '–' });
   // The same for both. adjustsFontSizeToFit is only a safety net: the size
   // already fits, but a cut-off number must never happen.
   const text = {
@@ -56,12 +57,12 @@ export function TodayHeader({ streak, xp }: TodayHeaderProps) {
   return (
     <View style={styles.header}>
       <View style={styles.pills} testID="stats-bar">
-        <View style={styles.pill} accessible accessibilityLabel={`Streak, ${streak === null ? 'not loaded' : streakText}`}>
+        <View style={styles.pill} accessible accessibilityLabel={streak === null ? t('streak.spokenNotLoaded') : t('streak.spoken', { days: streakText })}>
           <LogIcon icon="heartburn" color="topPillFlame" size={FLAME} />
           <AppText {...text}>{streakText}</AppText>
         </View>
         <DarkModeSwitch onNotSaved={setNotSaved} />
-        <View style={styles.pill} accessible accessibilityLabel={`XP, ${xp ?? 'not loaded'}`}>
+        <View style={styles.pill} accessible accessibilityLabel={xp === null ? t('today.xpNotLoaded') : t('today.xpSpoken', { xp })}>
           <AppText {...text}>{xpText}</AppText>
         </View>
       </View>
@@ -69,7 +70,7 @@ export function TodayHeader({ streak, xp }: TodayHeaderProps) {
         // Brick is too faint on the coloured top, so the words sit on the page colour.
         <View style={styles.problem}>
           <AppText color="brickText" accessibilityLiveRegion="polite">
-            {APPEARANCE_NOT_SAVED}
+            {t('settings.notSaved')}
           </AppText>
         </View>
       ) : null}
@@ -81,20 +82,21 @@ export function TodayHeader({ streak, xp }: TodayHeaderProps) {
 
 /** Cigarette, Vape and Drink: dimmed, not tappable, until their stage. */
 export function HabitChips() {
+  const { t } = useLanguage();
   const styles = useStyles();
   const { colors } = useTheme();
   const line = { stroke: colors.text, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
   return (
     <View style={styles.habits}>
-      <HabitChip label="Cigarette">
+      <HabitChip label={t('today.cigarette')}>
         <Rect x={2} y={13} width={17} height={5} rx={1.5} {...line} />
         <Path d="M14 13v5M20 4c-2 2 2 3 0 6" {...line} />
       </HabitChip>
-      <HabitChip label="Vape">
+      <HabitChip label={t('today.vape')}>
         <Rect x={9} y={7} width={6} height={15} rx={2.5} {...line} />
         <Path d="M11 7V4h2v3M12 17h.01" {...line} />
       </HabitChip>
-      <HabitChip label="Drink">
+      <HabitChip label={t('today.drink')}>
         <Path d="M6 6h10l-1 15H7zM16 9h2a2 2 0 0 1 0 6h-2.5" {...line} />
       </HabitChip>
     </View>
@@ -102,13 +104,14 @@ export function HabitChips() {
 }
 
 function HabitChip({ label, children }: { label: string; children: React.ReactNode }) {
+  const { t } = useLanguage();
   const styles = useStyles();
   return (
     <View
       style={styles.habit}
       accessible
       accessibilityRole="button"
-      accessibilityLabel={`${label}, not built yet`}
+      accessibilityLabel={t('today.notBuilt', { name: label })}
       accessibilityState={{ disabled: true }}>
       <Svg width={18} height={18} viewBox="0 0 24 24" aria-hidden>
         {children}

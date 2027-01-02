@@ -17,7 +17,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { RoundButton } from '@/components/RoundButton';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
+import type { TextKey } from '@/lib/i18n/translate';
 import { pictureSize, wordStep } from '@/lib/layout';
 import { screenEdge, spacing, type ColorName } from '@/theme';
 
@@ -31,7 +33,8 @@ type LogHeaderProps = {
 
 const CLOSE_SIZE = 48;
 
-export function LogHeader({ title, onClose, closeLabel = 'Close without saving', color = 'page' }: LogHeaderProps) {
+export function LogHeader({ title, onClose, closeLabel, color = 'page' }: LogHeaderProps) {
+  const { t } = useLanguage();
   const { colors } = useTheme();
   const top = useSafeAreaInsets().top;
   return (
@@ -39,7 +42,7 @@ export function LogHeader({ title, onClose, closeLabel = 'Close without saving',
       <AppText weight="black" variant="question" accessibilityRole="header" style={styles.title}>
         {title}
       </AppText>
-      <RoundButton icon="close" label={closeLabel} size={CLOSE_SIZE} look={color === 'page' ? 'soft' : 'page'} onPress={onClose} />
+      <RoundButton icon="close" label={closeLabel ?? t('common.closeWithoutSaving')} size={CLOSE_SIZE} look={color === 'page' ? 'soft' : 'page'} onPress={onClose} />
     </View>
   );
 }
@@ -127,17 +130,18 @@ export function Section({
 }
 
 type LogFooterProps = {
-  error?: string | null;
+  error?: TextKey | null;
   /** The one main button, then the link under it (a TextLink). */
   children: ReactNode;
 };
 
 export function LogFooter({ error, children }: LogFooterProps) {
+  const { t } = useLanguage();
   return (
     <View style={styles.footer}>
       {error ? (
         <AppText color="brickText" accessibilityLiveRegion="polite" style={styles.error}>
-          {error}
+          {t(error)}
         </AppText>
       ) : null}
       {children}

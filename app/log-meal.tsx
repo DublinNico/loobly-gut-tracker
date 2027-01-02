@@ -62,13 +62,16 @@ import {
   updateMeal,
 } from '@/db/db';
 import type { Favourite, RecentMeal, SavedMeal } from '@/db/queries';
+import { useLanguage } from '@/hooks/useLanguage';
+import type { TextKey } from '@/lib/i18n/translate';
 import {
   EMPTY_MEAL_FORM,
   hasContentTag,
   hasUnsavedMealChoices,
   MAX_DESCRIPTION,
   mealSaveBlock,
-  MEAL_TYPE_LABEL,
+  mealTagLabel,
+  mealTypeLabel,
   MEAL_TYPES,
   sameMealForm,
   tagsInGroup,
@@ -86,15 +89,12 @@ import { leaveDecision } from '@/lib/stool';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { fonts, radii, rowHeight, screenEdge, spacing, typeScale } from '@/theme';
 
-/** The two tag headings, in screen order. */
-const TAG_SECTIONS: readonly { group: MealTagGroup; title: string }[] = [
-  { group: 'contents', title: 'What was in it?' },
-  { group: 'about', title: 'Anything else about this meal?' },
-];
+/** The two groups of tags, in screen order. */
+const TAG_GROUPS: readonly MealTagGroup[] = ['contents', 'about'];
 
 /** Gus's height at most, and what the rest of the screen needs. */
 const PICTURE = { max: 150, rest: 590 };
-/** "Breakfast" under its tile, at the normal font size. */
+/** "Breakfast" or "Bricfeasta" under its tile, at the normal font size. */
 const WIDEST_MEAL = 72;
 
 /** A saved meal's choices as a form. */
@@ -105,6 +105,7 @@ const formOf = (m: SavedMeal): MealForm => ({
 });
 
 export default function LogMealScreen() {
+  const { t } = useLanguage();
   const styles = useStyles();
   const { colors } = useTheme();
   const db = useSQLiteContext();
@@ -117,7 +118,7 @@ export default function LogMealScreen() {
 
   const [form, setForm] = useState<MealForm>(EMPTY_MEAL_FORM);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
   const savingRef = useRef(false); // instant double-tap guard
   const touchedRef = useRef(false); // a late pre-fill must not overwrite taps
   // A greyed Save meal (no contents ticked) scrolls to the food and drink tags (#56).
@@ -278,7 +279,7 @@ export default function LogMealScreen() {
    * Log it: log a favourite or a recent meal (now, or at the chosen time), then open Saved (whose
    * Undo catches mistakes). `log` returns null if it was removed meanwhile.
    */
-  async function logPick(log: () => Promise<string | null>, goneMessage: string) {
+  async function logPick(log: () => Promise<string | null>, goneMessage: TextKey) {
     if (savingRef.current) return; // double tap, or a Save meal already running
     if (when.missing) {
       when.ask();
@@ -308,7 +309,7 @@ export default function LogMealScreen() {
     } catch {
       savingRef.current = false;
       setSaving(false);
-      setError("Couldn't save. Please try again.");
+      setError('common.saveFailed');
     }
   }
 
@@ -316,9 +317,9 @@ export default function LogMealScreen() {
   async function saveRecentAsFavourite(meal: RecentMeal) {
     await whileLocked(async () => {
       try {
-        if (!(await favouriteFromMeal(db, meal.id))) setError("That meal was deleted, so it can't be a favourite.");
+        if (!(await favouriteFromMeal(db, meal.id))) setError('logMeal.mealGoneFavourite');
       } catch {
-        setError("Couldn't save that favourite. Please try again.");
+        setError('logMeal.favouriteFailed');
       }
       reloadFavourites(); // either way, show what's really saved now
     });
@@ -333,7 +334,7 @@ export default function LogMealScreen() {
       try {
         await removeFavourite(db, fav.id);
       } catch {
-        setError("Couldn't remove that favourite. Please try again.");
+        setError('logMeal.removeFailed');
       }
       reloadFavourites();
     });
@@ -392,7 +393,7 @@ export default function LogMealScreen() {
     } catch {
       savingRef.current = false;
       setSaving(false);
-      setError("Couldn't save. Please try again.");
+      setError('common.saveFailed');
     }
   }
 
@@ -413,7 +414,7 @@ export default function LogMealScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       {/* iOS: lift the content above the keyboard. Android resizes the window itself. */}
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <LogHeader color="topMeal" title={editId ? 'Change this meal' : 'What did you eat?'} onClose={() => router.back()} />
+        <LogHeader color="topMeal" title={t(editId ? 'logMeal.titleEdit' : 'logMeal.title')} onClose={() => router.back()} />
 
         <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled">
           {/* Group 1: which meal it was, pick one. */}
@@ -423,14 +424,14 @@ export default function LogMealScreen() {
                 <Plate width={Math.min(pictureHeight * 1.4, (width - 2 * screenEdge) * 0.54)} />
                 <Mascot mood="happy" size={pictureHeight / ASPECT} />
               </View>
-              <PictureRow label="Which meal was it?" count={MEAL_TYPES.length} wordWidth={WIDEST_MEAL}>
+              <PictureRow label={t('logMeal.group')} count={MEAL_TYPES.length} wordWidth={WIDEST_MEAL}>
                 {(tile) =>
-                  MEAL_TYPES.map((t) => (
+                  MEAL_TYPES.map((type) => (
                     <MealOption
-                      key={t.key}
-                      type={t.key}
+                      key={type}
+                      type={type}
                       width={tile}
-                      selected={form.mealType === t.key}
+                      selected={form.mealType === type}
                       onSelect={(mealType) => changeForm((f) => ({ ...f, mealType }))}
                     />
                   ))
@@ -440,18 +441,18 @@ export default function LogMealScreen() {
           ) : null}
 
           <LogBody onLayout={(e) => (bodyYRef.current = e.nativeEvent.layout.y)}>
-            {editId && edit.status === 'loading' ? <AppText color="muted">Loading this meal…</AppText> : null}
+            {editId && edit.status === 'loading' ? <AppText color="muted">{t('logMeal.loading')}</AppText> : null}
             {editId && edit.status === 'missing' ? (
-              <AppText color="brickText">This meal was deleted, so it can&apos;t be changed.</AppText>
+              <AppText color="brickText">{t('logMeal.deleted')}</AppText>
             ) : null}
-            {editId && edit.status === 'failed' ? <LoadError text="Couldn't load this meal." onRetry={retryEdit} /> : null}
-            {prefillFailed ? <LoadError text="Couldn't bring back your last choices." onRetry={retryPrefill} /> : null}
+            {editId && edit.status === 'failed' ? <LoadError text={t('logMeal.loadFailed')} onRetry={retryEdit} /> : null}
+            {prefillFailed ? <LoadError text={t('common.prefillFailed')} onRetry={retryPrefill} /> : null}
 
             <TimeField when={when} />
 
             {/* Past meals first: the quickest way to log (new logs only). */}
             {!editId && favList.length > 0 ? (
-              <Section title="Your favourites">
+              <Section title={t('logMeal.favourites')}>
                 {favList.map((f) => (
                   <MealPickRow
                     key={f.id}
@@ -459,13 +460,13 @@ export default function LogMealScreen() {
                     disabled={saving}
                     onLog={() =>
                       hasContentTag(f.tags)
-                        ? logPick(() => logFavourite(db, f.id, when.moment()), 'That favourite was removed, so nothing was saved.')
+                        ? logPick(() => logFavourite(db, f.id, when.moment()), 'logMeal.favouriteGone')
                         : fillFromPick(f)
                     }
                     secondary={{
-                      label: 'Remove',
+                      label: t('logMeal.remove'),
                       // The type is in the label: two favourites can share a name.
-                      accessibilityLabel: `Remove ${f.name}, ${MEAL_TYPE_LABEL[f.mealType]}, from favourites`,
+                      accessibilityLabel: t('logMeal.removeSpoken', { name: f.name, type: mealTypeLabel(t, f.mealType) }),
                       onPress: () => setPendingRemove(f),
                     }}
                   />
@@ -473,7 +474,7 @@ export default function LogMealScreen() {
               </Section>
             ) : null}
             {!editId && recentList.length > 0 ? (
-              <Section title="Recent meals">
+              <Section title={t('logMeal.recent')}>
                 {recentList.map((m) => (
                   <MealPickRow
                     key={m.id}
@@ -481,22 +482,22 @@ export default function LogMealScreen() {
                     disabled={saving}
                     onLog={() =>
                       hasContentTag(m.tags)
-                        ? logPick(() => logMealAgain(db, m.id, when.moment()), 'That meal was deleted, so nothing was saved.')
+                        ? logPick(() => logMealAgain(db, m.id, when.moment()), 'logMeal.mealGone')
                         : fillFromPick(m)
                     }
                     secondary={{
-                      label: 'Save as favourite',
-                      accessibilityLabel: `Save ${m.name}, ${MEAL_TYPE_LABEL[m.mealType]}, as a favourite`,
+                      label: t('logMeal.saveAsFavourite'),
+                      accessibilityLabel: t('logMeal.saveAsFavouriteSpoken', { name: m.name, type: mealTypeLabel(t, m.mealType) }),
                       onPress: () => saveRecentAsFavourite(m),
                     }}
                   />
                 ))}
               </Section>
             ) : null}
-            {!editId && favs.status === 'failed' ? <LoadError text="Couldn't load your past meals." onRetry={() => reloadFavourites({ showLoading: true })} /> : null}
+            {!editId && favs.status === 'failed' ? <LoadError text={t('logMeal.pastFailed')} onRetry={() => reloadFavourites({ showLoading: true })} /> : null}
             {hasPicks && showForm ? (
               <AppText weight="black" variant="heading" accessibilityRole="header">
-                Log a new meal
+                {t('logMeal.newMeal')}
               </AppText>
             ) : null}
 
@@ -506,10 +507,10 @@ export default function LogMealScreen() {
                 <TextInput
                   value={form.description}
                   onChangeText={(text) => changeForm((f) => ({ ...f, description: text }))}
-                  placeholder="Describe it (optional)"
+                  placeholder={t('logMeal.describe')}
                   placeholderTextColor={colors.muted}
                   maxLength={MAX_DESCRIPTION}
-                  accessibilityLabel="Describe it (optional)"
+                  accessibilityLabel={t('logMeal.describe')}
                   style={styles.input}
                 />
 
@@ -518,31 +519,31 @@ export default function LogMealScreen() {
                   hasDescription ? (
                     <View style={styles.chips}>
                       <Chip
-                        label="Save as a favourite too"
+                        label={t('logMeal.saveAsFavouriteToo')}
                         selected={saveAsFavourite}
                         onToggle={setSaveAsFavourite}
                       />
                     </View>
                   ) : (
-                    <AppText color="muted">Add a description to save this meal as a favourite.</AppText>
+                    <AppText color="muted">{t('logMeal.favouriteHint')}</AppText>
                   )
                 ) : null}
 
                 {/* Groups 2 and 3: tags, tick any. Food and drink first, then facts
                     about the meal itself (they're reflux triggers, not ingredients). */}
-                {TAG_SECTIONS.map((section) => (
+                {TAG_GROUPS.map((group) => (
                   <Section
-                    key={section.group}
-                    title={section.title}
+                    key={group}
+                    title={t(`logMeal.${group}`)}
                     // Where the food and drink tags start: a greyed Save meal scrolls here (#56).
-                    onLayout={section.group === 'contents' ? (e) => (contentsYRef.current = e.nativeEvent.layout.y) : undefined}>
+                    onLayout={group === 'contents' ? (e) => (contentsYRef.current = e.nativeEvent.layout.y) : undefined}>
                     <View style={styles.chips}>
-                      {tagsInGroup(section.group).map((t) => (
+                      {tagsInGroup(group).map(({ key }) => (
                         <Chip
-                          key={t.key}
-                          label={t.label}
-                          selected={form.tags.has(t.key)}
-                          onToggle={(on) => changeForm((f) => toggleTag(f, t.key, on))}
+                          key={key}
+                          label={mealTagLabel(t, key)}
+                          selected={form.tags.has(key)}
+                          onToggle={(on) => changeForm((f) => toggleTag(f, key, on))}
                         />
                       ))}
                     </View>
@@ -556,7 +557,7 @@ export default function LogMealScreen() {
         {/* Pinned footer: outside the ScrollView, so always on screen. */}
         <LogFooter error={error}>
           <PillButton
-            label="Save meal"
+            label={t('logMeal.save')}
             size="lg"
             onPress={save}
             disabled={!canSave}
@@ -573,12 +574,12 @@ export default function LogMealScreen() {
             }
             accessibilityLabel={
               when.missing
-                ? 'Save meal, choose a time first'
+                ? t('logMeal.saveTimeFirst')
                 : saveBlock === 'type'
-                  ? 'Save meal, pick a meal type first'
+                  ? t('logMeal.saveTypeFirst')
                   : saveBlock === 'contents'
-                    ? 'Save meal, tick what was in it first'
-                    : 'Save meal'
+                    ? t('logMeal.saveContentsFirst')
+                    : t('logMeal.save')
             }
           />
         </LogFooter>
@@ -586,19 +587,19 @@ export default function LogMealScreen() {
 
       <ConfirmDialog
         visible={pendingLeave !== null}
-        title="Discard this log?"
-        message="You haven't saved these choices yet. If you leave now, they'll be lost."
-        cancelLabel="Keep editing"
-        confirmLabel="Discard"
+        title={t('common.discardTitle')}
+        message={t('common.discardMessage')}
+        cancelLabel={t('common.keepEditing')}
+        confirmLabel={t('common.discard')}
         onCancel={() => setPendingLeave(null)}
         onConfirm={discard}
       />
       <ConfirmDialog
         visible={pendingRemove !== null}
-        title="Remove this favourite?"
-        message="Meals you've already logged stay as they are."
-        cancelLabel="Keep it"
-        confirmLabel="Remove"
+        title={t('logMeal.removeTitle')}
+        message={t('logMeal.removeMessage')}
+        cancelLabel={t('common.keepIt')}
+        confirmLabel={t('logMeal.remove')}
         onCancel={() => setPendingRemove(null)}
         onConfirm={confirmRemove}
       />

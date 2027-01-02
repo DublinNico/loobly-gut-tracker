@@ -5,6 +5,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { mealFromRow, type MealRow } from '@/db/queries';
+import { makeT } from '@/lib/i18n/translate';
 import {
   EMPTY_MEAL_FORM,
   hasMealContents,
@@ -13,13 +14,13 @@ import {
   isMealTag,
   MAX_DESCRIPTION,
   MEAL_TAGS,
-  MEAL_TYPE_LABEL,
   MEAL_TYPES,
   favouriteDetail,
   hasContentTag,
   logAgainLabel,
   mealSavedCopy,
   mealTagLabel,
+  mealTypeLabel,
   sameMealForm,
   sortTags,
   tagsInGroup,
@@ -28,6 +29,8 @@ import {
   type MealForm,
 } from '@/lib/meal';
 import { mealEntryText } from '@/lib/today';
+
+const t = makeT('en');
 
 const NOW = new Date('2026-12-27T12:30:00.000Z');
 const lunch: MealForm = { mealType: 'lunch', tags: new Set(['spicy', 'dairy']), description: '' };
@@ -46,7 +49,7 @@ describe('the tag list (TC-FR02-01)', () => {
   it('knows its own tags and their labels', () => {
     expect(isMealTag('spicy')).toBe(true);
     expect(isMealTag('pizza')).toBe(false);
-    expect(mealTagLabel('lying_down_3h')).toBe('Lay down within 3 hours after');
+    expect(mealTagLabel(t, 'lying_down_3h')).toBe('Lay down within 3 hours after');
   });
 
   it('puts food and drink under "contents", and large meal / lying down under "about"', () => {
@@ -141,21 +144,21 @@ describe('form rules (TC-EN03-04 for meals)', () => {
 
 describe('words', () => {
   it('a favourite\'s second line and LOG IT label: meal type and tag names (TC-FR02-06)', () => {
-    expect(favouriteDetail('breakfast', ['dairy', 'fruit'])).toBe('Breakfast · Dairy, Fruit');
-    expect(favouriteDetail('snack', ['lying_down_3h'])).toBe('Snack · Lay down within 3 hours after');
-    expect(favouriteDetail('dinner', [])).toBe('Dinner · no tags');
+    expect(favouriteDetail(t, 'breakfast', ['dairy', 'fruit'])).toBe('Breakfast · Dairy, Fruit');
+    expect(favouriteDetail(t, 'snack', ['lying_down_3h'])).toBe('Snack · Lay down within 3 hours after');
+    expect(favouriteDetail(t, 'dinner', [])).toBe('Dinner · no tags');
     // Two "Toast" meals with different tags read differently, on screen and to TalkBack.
-    expect(logAgainLabel('Toast', 'breakfast', ['dairy'])).toBe('Log Toast again, as Breakfast, with Dairy');
-    expect(logAgainLabel('Toast', 'breakfast', ['gluten'])).toBe('Log Toast again, as Breakfast, with Gluten');
+    expect(logAgainLabel(t, 'Toast', 'breakfast', ['dairy'])).toBe('Log Toast again, as Breakfast, with Dairy');
+    expect(logAgainLabel(t, 'Toast', 'breakfast', ['gluten'])).toBe('Log Toast again, as Breakfast, with Gluten');
     // Saved before #56 with no food/drink tag: LOG IT fills the form, and says so.
-    expect(logAgainLabel('Toast', 'snack', [])).toBe('Fill in Toast, as Snack, then tick what was in it');
-    expect(logAgainLabel('Toast', 'snack', ['large_meal'])).toBe('Fill in Toast, as Snack, then tick what was in it');
+    expect(logAgainLabel(t, 'Toast', 'snack', [])).toBe('Fill in Toast, as Snack, then tick what was in it');
+    expect(logAgainLabel(t, 'Toast', 'snack', ['large_meal'])).toBe('Fill in Toast, as Snack, then tick what was in it');
   });
 
   it('TC-FR02-13 "None of these" reads "Nothing listed" away from the tag list (Today, favourites, TalkBack)', () => {
-    expect(favouriteDetail('dinner', ['none_of_these', 'large_meal'])).toBe('Dinner · Nothing listed, Large meal');
-    expect(logAgainLabel('Rice', 'dinner', ['none_of_these'])).toBe('Log Rice again, as Dinner, with Nothing listed');
-    expect(mealEntryText({ mealType: 'dinner', tags: ['none_of_these'], description: 'rice' }).detail).toBe(
+    expect(favouriteDetail(t, 'dinner', ['none_of_these', 'large_meal'])).toBe('Dinner · Nothing listed, Large meal');
+    expect(logAgainLabel(t, 'Rice', 'dinner', ['none_of_these'])).toBe('Log Rice again, as Dinner, with Nothing listed');
+    expect(mealEntryText(t, { mealType: 'dinner', tags: ['none_of_these'], description: 'rice' }).detail).toBe(
       'Nothing listed · rice',
     );
   });
@@ -171,26 +174,25 @@ describe('words', () => {
   });
 
   it('every meal type has its label, the same on Log meal and everywhere else', () => {
-    expect(MEAL_TYPE_LABEL).toEqual({ breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' });
-    for (const t of MEAL_TYPES) expect(MEAL_TYPE_LABEL[t.key]).toBe(t.label);
+    expect(MEAL_TYPES.map((type) => mealTypeLabel(t, type))).toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
   });
 
   it('Saved says which meal, in full sentences', () => {
-    expect(mealSavedCopy('lunch')).toEqual({
+    expect(mealSavedCopy(t, 'lunch')).toEqual({
       heading: 'Lunch saved.',
       message: 'Logging meals helps Gus spot which foods go with how your gut feels.',
     });
   });
 
   it('the timeline shows the type, then tags and description', () => {
-    expect(mealEntryText({ mealType: 'dinner', tags: ['spicy', 'large_meal'], description: 'curry' })).toEqual({
+    expect(mealEntryText(t, { mealType: 'dinner', tags: ['spicy', 'large_meal'], description: 'curry' })).toEqual({
       title: 'Dinner',
       detail: 'Spicy, Large meal · curry',
       // The row is named after the description, if there is one.
       name: 'curry',
       more: 'Dinner · Spicy, Large meal',
     });
-    expect(mealEntryText({ mealType: 'snack', tags: [], description: null })).toEqual({ title: 'Snack', detail: null, name: 'Snack', more: null });
+    expect(mealEntryText(t, { mealType: 'snack', tags: [], description: null })).toEqual({ title: 'Snack', detail: null, name: 'Snack', more: null });
   });
 });
 

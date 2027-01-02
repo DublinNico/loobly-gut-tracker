@@ -18,8 +18,9 @@ import Svg, { Line } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { PopIn } from '@/components/PopIn';
+import { useLanguage } from '@/hooks/useLanguage';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
-import { dayNumber, weekdayName, type CalendarView } from '@/lib/calendar';
+import { dayNumber, weekdayLetter, type CalendarView } from '@/lib/calendar';
 import { joinedDays, spokenChartDay, spokenMonth, type ChartDay } from '@/lib/insights/stoolChart';
 import { dotNumber, stoolChartLayout } from '@/lib/layout';
 import { edge, radii, screenEdge, typeScale } from '@/theme';
@@ -31,14 +32,15 @@ const LINES_DELAY_MS = 300;
 
 /** The words beside the chart, each in the middle of its types. 0 is the "nothing passed" row. */
 const ZONES = [
-  { label: 'Loose', middle: 6 },
-  { label: 'Healthy', middle: 3.5 },
-  { label: 'Hard', middle: 1.25 },
+  { result: 'loose', middle: 6 },
+  { result: 'healthy', middle: 3.5 },
+  { result: 'hard', middle: 1.25 },
 ] as const;
 
 type StoolChartProps = { days: readonly ChartDay[]; view: CalendarView; today: string };
 
 export function StoolChart({ days, view, today }: StoolChartProps) {
+  const { t } = useLanguage();
   const styles = useStyles();
   const { colors } = useTheme();
   const { width: screenWidth, fontScale } = useWindowDimensions();
@@ -61,17 +63,17 @@ export function StoolChart({ days, view, today }: StoolChartProps) {
       style={{ height: height + daysHeight }}
       testID="stool-chart"
       accessible={!isWeek}
-      accessibilityLabel={isWeek ? undefined : spokenMonth(days)}>
+      accessibilityLabel={isWeek ? undefined : spokenMonth(t, days)}>
       {/* The drawing, hidden from TalkBack, which hears the words instead. */}
       <View style={styles.fill} aria-hidden>
         <View style={[styles.band, { top: y(4.5), height: y(2.5) - y(4.5) }]} />
-        {ZONES.map(({ label, middle }) => (
+        {ZONES.map(({ result, middle }) => (
           <AppText
-            key={label}
+            key={result}
             weight="black"
             variant="label"
             style={[styles.zone, { top: y(middle) - lineHeight('label') / 2 }]}>
-            {label}
+            {t(`results.${result}`)}
           </AppText>
         ))}
 
@@ -136,7 +138,7 @@ export function StoolChart({ days, view, today }: StoolChartProps) {
               weight="black"
               variant="small"
               style={[styles.day, { top: height, left: x(i) - box / 2, width: box }]}>
-              {isWeek ? weekdayName(day)[0] : dayNumber(day)}
+              {isWeek ? weekdayLetter(t, day) : dayNumber(day)}
             </AppText>
           );
         })}
@@ -148,7 +150,7 @@ export function StoolChart({ days, view, today }: StoolChartProps) {
             <View
               key={d.day}
               accessible
-              accessibilityLabel={spokenChartDay(d, today)}
+              accessibilityLabel={spokenChartDay(t, d, today)}
               style={[styles.column, { left: x(i) - share / 2, width: share }]}
             />
           ))

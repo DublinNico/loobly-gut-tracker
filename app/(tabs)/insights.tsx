@@ -24,19 +24,17 @@ import { SegmentedSwitch } from '@/components/SegmentedSwitch';
 import { StoolChart } from '@/components/StoolChart';
 import { useBadges } from '@/hooks/useBadges';
 import { useInsights, type InsightsChart } from '@/hooks/useInsights';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useNewDay } from '@/hooks/useNewDay';
 import { makeStyles } from '@/hooks/useTheme';
 import { monthTitle, periodLabel } from '@/lib/calendar';
+import type { T } from '@/lib/i18n/translate';
 import { lastPooCopy } from '@/lib/insights/lastPoo';
 import { healthyDaysText } from '@/lib/insights/stoolChart';
 import { screenEdge, spacing } from '@/theme';
 
-const VIEWS = [
-  { key: 'week', label: 'Week' },
-  { key: 'month', label: 'Month' },
-] as const;
-
 export default function InsightsScreen() {
+  const { t } = useLanguage();
   const styles = useStyles();
   const db = useSQLiteContext();
   const { badges, failed: badgesFailed, load: loadBadges } = useBadges(db);
@@ -57,34 +55,39 @@ export default function InsightsScreen() {
   // Left open past midnight, or opened again the next day.
   useNewDay(loadChart, loadChart);
 
+  const views = [
+    { key: 'week', label: t('common.week') },
+    { key: 'month', label: t('common.month') },
+  ] as const;
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.group}>
           <AppText weight="black" variant="screen" accessibilityRole="header">
-            Insights
+            {t('tabs.insights')}
           </AppText>
           <View style={styles.period}>
-            <SegmentedSwitch options={VIEWS} value={view} onChange={setView} />
-            {chart ? <AppText color="muted">{periodText(chart)}</AppText> : null}
+            <SegmentedSwitch options={views} value={view} onChange={setView} />
+            {chart ? <AppText color="muted">{periodText(t, chart)}</AppText> : null}
           </View>
           {chart ? <ChartGroup chart={chart} /> : null}
-          {chartFailed ? <LoadError text="Couldn't load your chart." onRetry={loadChart} /> : null}
+          {chartFailed ? <LoadError text={t('insights.chartFailed')} onRetry={loadChart} /> : null}
         </View>
 
         <View style={styles.group}>
           <View style={styles.heading}>
             <AppText weight="black" variant="heading" accessibilityRole="header">
-              Badges
+              {t('badges.title')}
             </AppText>
             {badges ? (
               <AppText color="muted">
-                {badges.filter((b) => b.earned).length} of {badges.length} earned
+                {t('badges.count', { earned: badges.filter((b) => b.earned).length, total: badges.length })}
               </AppText>
             ) : null}
           </View>
           {badges?.map((badge) => <BadgeTile key={badge.id} badge={badge} />)}
-          {badgesFailed ? <LoadError text="Couldn't load your badges." onRetry={loadBadges} /> : null}
+          {badgesFailed ? <LoadError text={t('badges.loadFailed')} onRetry={loadBadges} /> : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -92,25 +95,26 @@ export default function InsightsScreen() {
 }
 
 /** "28 Dec to 3 Jan", or "January 2027". */
-function periodText({ view, today }: InsightsChart): string {
-  const period = periodLabel(view, today, today);
-  return view === 'week' ? period : `${monthTitle(today)} ${period}`;
+function periodText(t: T, { view, today }: InsightsChart): string {
+  const period = periodLabel(t, view, today, today);
+  return view === 'week' ? period : t('dates.monthYear', { month: monthTitle(t, today), year: period });
 }
 
 /** The sentence, the chart, what it means, and the last poo. */
 function ChartGroup({ chart: { view, today, days, daysSincePoo } }: { chart: InsightsChart }) {
+  const { t } = useLanguage();
   const styles = useStyles();
   return (
     <View style={styles.group}>
       <AppText weight="black" variant="sentence" accessibilityLiveRegion="polite">
-        {healthyDaysText(days, view)}
+        {healthyDaysText(t, days, view)}
       </AppText>
-      <AppText color="muted">The green band is the healthy range, types 3 and 4.</AppText>
+      <AppText color="muted">{t('insights.band')}</AppText>
       <StoolChart days={days} view={view} today={today} />
       {days.some((d) => d.tried) ? (
-        <AppText color="muted">A ring marks a day you tried and nothing passed, a sign of constipation.</AppText>
+        <AppText color="muted">{t('insights.ring')}</AppText>
       ) : null}
-      <AppText weight="extraBold">{lastPooCopy(daysSincePoo)}</AppText>
+      <AppText weight="extraBold">{lastPooCopy(t, daysSincePoo)}</AppText>
     </View>
   );
 }

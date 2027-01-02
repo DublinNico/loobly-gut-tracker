@@ -24,11 +24,11 @@ import { PillButton } from '@/components/PillButton';
 import { PopUp, PopUpRow } from '@/components/PopUp';
 import { CircleValue } from '@/components/ProgressCircle';
 import { QuickLogButton } from '@/components/QuickLogButton';
+import { useLanguage } from '@/hooks/useLanguage';
+import type { TextKey } from '@/lib/i18n/translate';
 import { waterCircle } from '@/lib/todayCircles';
 import {
   needsWaterCheck,
-  REMOVE_ALL_WATER,
-  REMOVE_LAST_GLASS,
   removeAllWaterMessage,
   waterAmountLabel,
   waterButtonLabel,
@@ -36,9 +36,6 @@ import {
   waterTodayText,
 } from '@/lib/water';
 import { spacing, touchTarget } from '@/theme';
-
-/** The last item of the sheet, and TalkBack's action. */
-const CHANGE_GOAL = 'Change your goal';
 
 type WaterControlsProps = {
   /** Today's total in ml, or null before the first read. */
@@ -48,7 +45,7 @@ type WaterControlsProps = {
   /** Bumped per counted tap (tick and pulse). */
   confirmKey: number;
   /** A glass that couldn't be added or removed. Also shown on Today (WaterProblems). */
-  error: string | null;
+  error: TextKey | null;
   onAdd: () => void;
   onRemoveLast: () => void;
   onRemoveAll: () => void;
@@ -57,12 +54,13 @@ type WaterControlsProps = {
 };
 
 export function WaterControls({ ml, goalMl, confirmKey, error, onAdd, onRemoveLast, onRemoveAll, onChangeGoal, style }: WaterControlsProps) {
+  const { t } = useLanguage();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
   // Past 16 glasses, at every fourth one, + asks first (a run of taps by mistake).
   const [confirmMore, setConfirmMore] = useState(false);
   const hasWater = (ml ?? 0) > 0;
-  const { value, part } = waterCircle(ml, goalMl);
+  const { value, part } = waterCircle(t, ml, goalMl);
 
   function removeLast() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -77,29 +75,29 @@ export function WaterControls({ ml, goalMl, confirmKey, error, onAdd, onRemoveLa
   return (
     <View style={[styles.column, style]}>
       <QuickLogButton
-        name="Water"
+        name={t('kinds.water')}
         icon="water"
         color="water"
         part={part}
-        accessibilityLabel={waterButtonLabel(ml)}
+        accessibilityLabel={waterButtonLabel(t, ml)}
         onPress={() => (needsWaterCheck(ml, goalMl) ? setConfirmMore(true) : onAdd())}
         confirmKey={confirmKey}
         onLongPress={hasWater ? () => setConfirmAll(true) : undefined}
         actions={[
           ...(hasWater
             ? [
-                { name: 'remove-last', label: REMOVE_LAST_GLASS, run: onRemoveLast },
-                { name: 'longpress', label: REMOVE_ALL_WATER, run: () => setConfirmAll(true) },
+                { name: 'remove-last', label: t('water.removeLast'), run: onRemoveLast },
+                { name: 'longpress', label: t('water.removeAll'), run: () => setConfirmAll(true) },
               ]
             : []),
-          { name: 'change-goal', label: CHANGE_GOAL, run: onChangeGoal },
+          { name: 'change-goal', label: t('water.changeGoal'), run: onChangeGoal },
         ]}
       />
       <Pressable
         onPress={() => setSheetOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={waterAmountLabel(ml, goalMl)}
-        accessibilityHint="Remove water or change your goal"
+        accessibilityLabel={waterAmountLabel(t, ml, goalMl)}
+        accessibilityHint={t('water.amountHint')}
         style={({ pressed }) => [styles.amount, pressed && styles.pressed]}>
         <CircleValue value={value} underlined />
       </Pressable>
@@ -108,29 +106,29 @@ export function WaterControls({ ml, goalMl, confirmKey, error, onAdd, onRemoveLa
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
         testID="water-sheet"
-        footer={<PillButton label="Done" size="lg" onPress={() => setSheetOpen(false)} />}>
+        footer={<PillButton label={t('common.done')} size="lg" onPress={() => setSheetOpen(false)} />}>
         <AppText weight="black" variant="heading" accessibilityRole="header">
-          Today&apos;s water
+          {t('water.sheetTitle')}
         </AppText>
         <AppText color="muted" accessibilityLiveRegion="polite">
-          {ml === null ? "Couldn't load today's water." : waterTodayText(ml)}
+          {ml === null ? t('water.loadFailed') : waterTodayText(t, ml)}
         </AppText>
         {/* Announced here too: TalkBack can't reach the same words on Today, behind the pop-up. */}
         {error ? (
           <AppText color="brickText" accessibilityLiveRegion="polite">
-            {error}
+            {t(error)}
           </AppText>
         ) : null}
-        <PopUpRow label="Remove a glass" accessibilityLabel={REMOVE_LAST_GLASS} onPress={removeLast} disabled={!hasWater} />
-        <PopUpRow label={REMOVE_ALL_WATER} onPress={() => leaveSheetFor(() => setConfirmAll(true))} disabled={!hasWater} />
-        <PopUpRow label={CHANGE_GOAL} onPress={() => leaveSheetFor(onChangeGoal)} />
+        <PopUpRow label={t('water.removeOne')} accessibilityLabel={t('water.removeLast')} onPress={removeLast} disabled={!hasWater} />
+        <PopUpRow label={t('water.removeAll')} onPress={() => leaveSheetFor(() => setConfirmAll(true))} disabled={!hasWater} />
+        <PopUpRow label={t('water.changeGoal')} onPress={() => leaveSheetFor(onChangeGoal)} />
       </PopUp>
       <ConfirmDialog
         visible={confirmMore}
-        title="Add another glass?"
-        message={waterCheckMessage(ml ?? 0)}
-        cancelLabel="No, that's all"
-        confirmLabel="Add a glass"
+        title={t('water.anotherTitle')}
+        message={waterCheckMessage(t, ml ?? 0)}
+        cancelLabel={t('water.anotherNo')}
+        confirmLabel={t('water.anotherYes')}
         onCancel={() => setConfirmMore(false)}
         onConfirm={() => {
           setConfirmMore(false);
@@ -139,10 +137,10 @@ export function WaterControls({ ml, goalMl, confirmKey, error, onAdd, onRemoveLa
       />
       <ConfirmDialog
         visible={confirmAll}
-        title="Remove all of today's water?"
-        message={removeAllWaterMessage(ml ?? 0)}
-        cancelLabel="Keep it"
-        confirmLabel="Remove all"
+        title={t('water.removeAllTitle')}
+        message={removeAllWaterMessage(t, ml ?? 0)}
+        cancelLabel={t('common.keepIt')}
+        confirmLabel={t('water.removeAllYes')}
         onCancel={() => setConfirmAll(false)}
         onConfirm={() => {
           setConfirmAll(false);
@@ -154,15 +152,16 @@ export function WaterControls({ ml, goalMl, confirmKey, error, onAdd, onRemoveLa
 }
 
 /** What went wrong with the water, under the row of circles where there's room for the words. */
-export function WaterProblems({ error, loadFailed, onRetryLoad }: { error: string | null; loadFailed: boolean; onRetryLoad: () => void }) {
+export function WaterProblems({ error, loadFailed, onRetryLoad }: { error: TextKey | null; loadFailed: boolean; onRetryLoad: () => void }) {
+  const { t } = useLanguage();
   return (
     <>
       {error ? (
         <AppText color="brickText" accessibilityLiveRegion="polite">
-          {error}
+          {t(error)}
         </AppText>
       ) : null}
-      {loadFailed ? <LoadError text="Couldn't load today's water." onRetry={onRetryLoad} /> : null}
+      {loadFailed ? <LoadError text={t('water.loadFailed')} onRetry={onRetryLoad} /> : null}
     </>
   );
 }

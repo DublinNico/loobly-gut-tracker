@@ -10,6 +10,7 @@
 //   (Meals) (Water) (Heartburn) (Mood)       <- rings fill up to the goal; Water logs 250 ml
 //   [ Cigarette ] [ Vape ] [ Drink ]
 //   Today's log                              <- tap a row for Edit / Delete
+//   Settings                                 <- a link
 //
 // PLACEHOLDERS (dimmed, not tappable, TalkBack says "not built yet"; never a
 // made-up number): the Cigarette / Vape / Drink chips (smoking and drinking stage).
@@ -50,6 +51,7 @@ import { ProgressCircle } from '@/components/ProgressCircle';
 import { HabitChips, TodayHeader } from '@/components/TodayParts';
 import { Mascot } from '@/components/Mascot';
 import { GoalCelebration } from '@/components/GoalCelebration';
+import { TextLink } from '@/components/TextLink';
 import { WaterControls, WaterProblems } from '@/components/WaterControls';
 import { WaterGoalSheet } from '@/components/WaterGoalSheet';
 import { listDayEntries } from '@/db/db';
@@ -59,6 +61,7 @@ import { circleLabel, heartburnCircle, mealsCircle, moodCircle } from '@/lib/tod
 import { todaySentence } from '@/lib/todaySentence';
 import { DEFAULT_WATER_GOAL_ML } from '@/lib/water';
 import { takeScrollTodayToTop } from '@/lib/todayScroll';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useNewDay } from '@/hooks/useNewDay';
 import { useProgress } from '@/hooks/useProgress';
 import { useTabBar } from '@/hooks/useTabBar';
@@ -75,6 +78,7 @@ const FADE_IN_MS = 250;
 
 export default function TodayScreen() {
   const styles = useStyles();
+  const { t } = useLanguage();
   const { width, height, fontScale } = useWindowDimensions();
   const topInset = useSafeAreaInsets().top;
   const tabBar = useTabBar().height;
@@ -202,11 +206,12 @@ export default function TodayScreen() {
       })
     : null;
   // What's under each circle, and how full its ring is (Water's is in WaterControls).
-  const meals = mealsCircle(mealCount);
+  const meals = mealsCircle(t, mealCount);
   const heartburn = heartburnCircle(
+    t,
     loaded && !loaded.refluxFailed ? entries.flatMap((e) => (e.kind === 'reflux' ? [e.entry.severity] : [])) : null,
   );
-  const mood = moodCircle(loaded && !loaded.checkInsFailed ? (checkIn?.entry.mood ?? null) : undefined);
+  const mood = moodCircle(t, loaded && !loaded.checkInsFailed ? (checkIn?.entry.mood ?? null) : undefined);
   // Gus gives way on a short phone, so "Log stool" still shows without scrolling:
   // the rest is the pills, three lines of his sentence, the hill, the button and the tab bar.
   const gusSize = hillGusSize({
@@ -234,23 +239,23 @@ export default function TodayScreen() {
             gus={<Mascot mood="waving" size={gusSize} animation="idle" playKey={shownOnce ? gusKey : 0} />}>
             <TodayHeader streak={progress.streak} xp={progress.xp} />
             <AppText weight="black" variant="sentence" accessibilityRole="header" style={styles.sentence}>
-              {list.status === 'loading' ? '' : todaySentence(goals, entries.length > 0 || (waterMl ?? 0) > 0, !partial)}
+              {list.status === 'loading' ? '' : todaySentence(t, goals, entries.length > 0 || (waterMl ?? 0) > 0, !partial)}
             </AppText>
           </HillTop>
 
           <View style={styles.content}>
             {/* The screen's one main button. Near the top, so it shows as soon as Today opens. */}
-            <PillButton label="Log stool" size="lg" accessibilityLabel="Log a stool" onPress={() => router.push('/log-stool')} />
+            <PillButton label={t('today.logStool')} size="lg" accessibilityLabel={t('today.logStoolSpoken')} onPress={() => router.push('/log-stool')} />
 
             <View>
               <View style={styles.circles} testID="today-circles">
                 <View style={circle}>
                   <ProgressCircle
-                    name="Meals"
+                    name={t('today.meals')}
                     icon="meal"
                     color="meals"
                     {...meals}
-                    accessibilityLabel={circleLabel('Log a meal', meals)}
+                    accessibilityLabel={circleLabel(t, t('today.logMeal'), meals)}
                     onPress={() => router.push('/log-meal')}
                   />
                 </View>
@@ -267,21 +272,21 @@ export default function TodayScreen() {
                 />
                 <View style={circle}>
                   <ProgressCircle
-                    name="Heartburn"
+                    name={t('kinds.reflux')}
                     icon="heartburn"
                     color="yellow"
                     {...heartburn}
-                    accessibilityLabel={circleLabel('Log heartburn', heartburn)}
+                    accessibilityLabel={circleLabel(t, t('today.logHeartburn'), heartburn)}
                     onPress={() => router.push('/log-reflux')}
                   />
                 </View>
                 <View style={circle}>
                   <ProgressCircle
-                    name="Mood"
+                    name={t('kinds.checkin')}
                     icon="mood"
                     color="mood"
                     {...mood}
-                    accessibilityLabel={circleLabel('Mood check-in', mood)}
+                    accessibilityLabel={circleLabel(t, t('today.logMood'), mood)}
                     onPress={() => router.push('/check-in')}
                   />
                 </View>
@@ -294,10 +299,12 @@ export default function TodayScreen() {
             {/* Today's timeline. */}
             <View style={styles.log}>
               <AppText weight="black" variant="heading" accessibilityRole="header">
-                Today&apos;s log
+                {t('today.logTitle')}
               </AppText>
-              <DayLog list={list} whose="today's" emptyText="Your entries for today will show here." reload={load} />
+              <DayLog list={list} whose="today" emptyText={t('today.logEmpty')} reload={load} />
             </View>
+
+            <TextLink label={t('settings.title')} onPress={() => router.push('/settings')} />
 
             {/* Development builds only: the old component gallery and DB tools. */}
             {__DEV__ ? (

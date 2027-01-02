@@ -50,9 +50,11 @@ import { Flame, SeverityOption } from '@/components/SeverityOption';
 import { TextLink } from '@/components/TextLink';
 import { TimeField } from '@/components/TimeField';
 import { getLiveReflux, getReflux, insertReflux, updateReflux } from '@/db/db';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useRevealCard } from '@/hooks/useRevealCard';
 import { useEntryTime } from '@/hooks/useEntryTime';
+import type { TextKey } from '@/lib/i18n/translate';
 import { oneParam } from '@/lib/params';
 import {
   EMPTY_REFLUX_FORM,
@@ -64,7 +66,8 @@ import {
   refluxFormOf,
   refluxTagsInGroup,
   sameRefluxForm,
-  SEVERITY_LABEL,
+  refluxTagLabel,
+  severityLabel,
   toggleRefluxTag,
   toNewReflux,
   type EpisodeSeverity,
@@ -77,12 +80,8 @@ import { leaveDecision } from '@/lib/stool';
 import { useTheme } from '@/hooks/useTheme';
 import { spacing } from '@/theme';
 
-/** The three tag headings, in screen order (wireframe). */
-const TAG_SECTIONS: readonly { group: RefluxTagGroup; title: string }[] = [
-  { group: 'feel', title: 'What did you feel?' },
-  { group: 'start', title: 'When did it start?' },
-  { group: 'help', title: 'Anything help?' },
-];
+/** The three groups of tags, in screen order (wireframe). */
+const TAG_GROUPS: readonly RefluxTagGroup[] = ['feel', 'start', 'help'];
 
 /** The flame's height at most, and what the rest of the screen needs. */
 const PICTURE = { max: 150, rest: 590 };
@@ -90,6 +89,7 @@ const PICTURE = { max: 150, rest: 590 };
 const FLAME_SHARE: Record<EpisodeSeverity, number> = { 1: 0.6, 2: 0.7, 3: 0.8, 4: 0.9, 5: 1 };
 
 export default function LogRefluxScreen() {
+  const { t } = useLanguage();
   const { colors } = useTheme();
   const db = useSQLiteContext();
   const pictureHeight = useLogPictureHeight(PICTURE);
@@ -100,7 +100,7 @@ export default function LogRefluxScreen() {
 
   const [form, setForm] = useState<RefluxForm>(EMPTY_REFLUX_FORM);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
   const savingRef = useRef(false); // instant double-tap guard
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const reduceMotion = useReduceMotion();
@@ -199,8 +199,8 @@ export default function LogRefluxScreen() {
 
   /** Flips a tag; ticking a red flag brings its card into view. */
   function toggleTag(tag: RefluxTag, on: boolean) {
-    const title = on ? (refluxNotes([tag])[0]?.title ?? null) : null;
-    card.reveal(title, refluxNotes(form.tags).some((note) => note.title === title));
+    const note = on ? (refluxNotes([tag])[0] ?? null) : null;
+    card.reveal(note, note !== null && refluxNotes(form.tags).includes(note));
     changeForm((f) => toggleRefluxTag(f, tag, on));
   }
 
@@ -246,7 +246,7 @@ export default function LogRefluxScreen() {
     } catch {
       savingRef.current = false;
       setSaving(false);
-      setError("Couldn't save. Please try again.");
+      setError('common.saveFailed');
     }
   }
 
@@ -271,7 +271,7 @@ export default function LogRefluxScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['bottom']}>
       <LogHeader
         color="topHeartburn"
-        title={editId ? 'Change this heartburn log' : 'Heartburn or reflux?'}
+        title={t(editId ? 'logReflux.titleEdit' : 'logReflux.title')}
         onClose={() => router.back()}
       />
 
@@ -279,14 +279,14 @@ export default function LogRefluxScreen() {
         {/* Group 1: how bad, pick one. The picked word shows large above the flames. */}
         {showForm ? (
           <ColourTop color="topHeartburn">
-            <Picked height={pictureHeight} title={form.severity !== null ? SEVERITY_LABEL[form.severity] : 'How bad was it?'}>
+            <Picked height={pictureHeight} title={form.severity !== null ? severityLabel(t, form.severity) : t('logReflux.pick')}>
               {form.severity !== null ? (
                 <Flame size={pictureHeight * FLAME_SHARE[form.severity]} />
               ) : (
                 <Mascot mood="thinking" size={pictureHeight / ASPECT} />
               )}
             </Picked>
-            <PictureRow label="How bad?" count={EPISODE_SEVERITIES.length}>
+            <PictureRow label={t('logReflux.group')} count={EPISODE_SEVERITIES.length}>
               {(width) =>
                 EPISODE_SEVERITIES.map((s) => (
                   <SeverityOption
@@ -303,38 +303,38 @@ export default function LogRefluxScreen() {
         ) : null}
 
         <LogBody onLayout={card.onBodyLayout}>
-          {editId && edit.status === 'loading' ? <AppText color="muted">Loading this entry…</AppText> : null}
+          {editId && edit.status === 'loading' ? <AppText color="muted">{t('entry.loading')}</AppText> : null}
           {editId && edit.status === 'missing' ? (
-            <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
+            <AppText color="brickText">{t('entry.deleted')}</AppText>
           ) : null}
-          {editId && edit.status === 'failed' ? <LoadError text="Couldn't load this entry." onRetry={retryEdit} /> : null}
-          {prefillFailed ? <LoadError text="Couldn't bring back your last choices." onRetry={retryPrefill} /> : null}
+          {editId && edit.status === 'failed' ? <LoadError text={t('entry.loadFailed')} onRetry={retryEdit} /> : null}
+          {prefillFailed ? <LoadError text={t('common.prefillFailed')} onRetry={retryPrefill} /> : null}
 
           <TimeField when={when} />
 
           {/* Groups 2-4: tick any. */}
           {showForm
-            ? TAG_SECTIONS.map((section) => (
+            ? TAG_GROUPS.map((group) => (
                 <Section
-                  key={section.group}
-                  title={section.title}
-                  onLayout={section.group === 'feel' ? card.onSectionLayout : undefined}>
+                  key={group}
+                  title={t(`logReflux.${group}`)}
+                  onLayout={group === 'feel' ? card.onSectionLayout : undefined}>
                   <View style={styles.chips}>
-                    {refluxTagsInGroup(section.group).map((t) => (
+                    {refluxTagsInGroup(group).map(({ key }) => (
                       <Chip
-                        key={t.key}
-                        label={t.label}
-                        selected={form.tags.has(t.key)}
-                        onToggle={(on) => toggleTag(t.key, on)}
+                        key={key}
+                        label={refluxTagLabel(t, key)}
+                        selected={form.tags.has(key)}
+                        onToggle={(on) => toggleTag(key, on)}
                       />
                     ))}
                   </View>
                   {/* The GP card appears as soon as a red flag is ticked, right
                       under the symptoms. TalkBack announces it (live region). */}
-                  {section.group === 'feel'
+                  {group === 'feel'
                     ? refluxNotes(form.tags).map((note) => (
-                        <View key={note.title} accessibilityLiveRegion="polite" onLayout={(e) => card.onCardLayout(note.title, e)} testID="red-flag-note">
-                          <GpCard {...note} />
+                        <View key={note} accessibilityLiveRegion="polite" onLayout={(e) => card.onCardLayout(note, e)} testID="red-flag-note">
+                          <GpCard note={note} />
                         </View>
                       ))
                     : null}
@@ -347,44 +347,40 @@ export default function LogRefluxScreen() {
       {/* Pinned footer: always on screen. */}
       <LogFooter error={error}>
         <PillButton
-          label="Save"
+          label={t('common.save')}
           size="lg"
           onPress={() => saveEntry(toNewReflux(form, when.moment()))}
           disabled={!canSave}
           onPressDisabled={needsTime ? scrollToTime : form.severity === null && showForm && !saving ? scrollToTop : undefined}
           // Only ask how bad it was while the flames are on screen (not on an edit that hasn't loaded).
           accessibilityLabel={
-            when.missing
-              ? 'Save, choose a time first'
-              : form.severity === null && showForm
-                ? 'Save, pick how bad it was first'
-                : 'Save'
+            t(when.missing ? 'common.saveTimeFirst' : form.severity === null && showForm ? 'logReflux.saveSeverityFirst' : 'common.save')
           }
         />
         <TextLink
-          label="No heartburn"
+          label={t('entry.noHeartburn')}
           onPress={tapNoHeartburn}
           disabled={!canSaveNone}
           onPressDisabled={needsTime ? scrollToTime : undefined}
-          accessibilityLabel={when.missing ? 'No heartburn, choose a time first' : 'No heartburn'}
+          accessibilityLabel={t(when.missing ? 'logReflux.noHeartburnTimeFirst' : 'entry.noHeartburn')}
         />
       </LogFooter>
 
       <ConfirmDialog
         visible={pendingLeave !== null}
-        title="Discard this log?"
-        message="You haven't saved these choices yet. If you leave now, they'll be lost."
-        cancelLabel="Keep editing"
-        confirmLabel="Discard"
+        title={t('common.discardTitle')}
+        message={t('common.discardMessage')}
+        cancelLabel={t('common.keepEditing')}
+        confirmLabel={t('common.discard')}
         onCancel={() => setPendingLeave(null)}
         onConfirm={discard}
       />
       <ConfirmDialog
         visible={confirmNone}
-        title="Save no heartburn instead?"
-        message="The choices you picked on this screen won't be saved."
-        cancelLabel="Keep editing"
-        confirmLabel="No heartburn"
+        title={t('logReflux.noneTitle')}
+        message={t('logReflux.noneMessage')}
+        cancelLabel={t('common.keepEditing')}
+        confirmLabel={t('entry.noHeartburn')}
         onCancel={() => setConfirmNone(false)}
         onConfirm={() => {
           setConfirmNone(false);

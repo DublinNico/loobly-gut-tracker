@@ -12,23 +12,25 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BadgeIcon } from '@/components/BadgeIcon';
+import { useLanguage } from '@/hooks/useLanguage';
 import { badgeSpoken, badgeStatus, type BadgeState } from '@/lib/badges';
 import { spacing } from '@/theme';
 
 export function BadgeTile({ badge }: { badge: BadgeState }) {
-  const { kind, earned, name, how } = badge;
+  const { t } = useLanguage();
+  const { id, kind, earned } = badge;
   return (
-    <View style={styles.row} accessible accessibilityLabel={badgeSpoken(badge)}>
+    <View style={styles.row} accessible accessibilityLabel={badgeSpoken(t, badge)}>
       <BadgeIcon kind={kind} earned={earned} size={52} />
       <View style={styles.words}>
         <AppText weight="black" variant="link" color={earned ? 'text' : 'muted'}>
-          {name}
+          {t(`badges.${id}.name`)}
         </AppText>
         <AppText variant="small" color="muted">
-          {how}
+          {t(`badges.${id}.how`)}
         </AppText>
         <AppText variant="small" weight="extraBold" color={earned ? 'text' : 'muted'}>
-          {badgeStatus(badge)}
+          {badgeStatus(t, badge)}
         </AppText>
       </View>
     </View>

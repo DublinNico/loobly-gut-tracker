@@ -11,8 +11,8 @@ import { useWaterGoal } from '@/hooks/useWaterGoal';
 import { getWaterGoal, markWaterGoalCelebrated, setWaterGoal } from '@/db/db';
 import { WaterGoalSheet } from '@/components/WaterGoalSheet';
 import { SQL, waterInsertParams } from '@/db/queries';
+import { en } from '@/lib/i18n/en';
 import { dayRange } from '@/lib/today';
-import { WATER_GOAL_REACHED, WATER_GOAL_SAFETY } from '@/lib/water';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
 
 // ---- Fakes for the edges ----------------------------------------------------
@@ -58,7 +58,7 @@ async function openPicker() {
   await openSheet();
   await fireEvent.press(screen.getByRole('button', { name: 'Change your goal' }));
 }
-const popup = () => screen.queryByText(WATER_GOAL_REACHED);
+const popup = () => screen.queryByText(en.water.goalReached);
 async function openToday() {
   await render(<TodayScreen />);
   await screen.findByText('Your entries for today will show here.');
@@ -448,7 +448,7 @@ describe('"Goal reached" popup', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { GoalCelebration } = require('@/components/GoalCelebration') as typeof import('@/components/GoalCelebration');
     await render(<GoalCelebration visible totalMl={null} onClose={() => {}} />);
-    expect(screen.getByText(WATER_GOAL_REACHED)).toBeTruthy();
+    expect(screen.getByText(en.water.goalReached)).toBeTruthy();
     expect(screen.queryByText(/today$/)).toBeNull();
   });
 
@@ -472,7 +472,7 @@ describe('Daily water goal picker', () => {
     await openPicker();
     const sheet = within(screen.getByTestId('water-goal-sheet'));
     expect(sheet.getByText('Daily water goal')).toBeTruthy();
-    expect(sheet.getByText(WATER_GOAL_SAFETY)).toBeTruthy(); // the safety line
+    expect(sheet.getByText(en.safety.waterGoal)).toBeTruthy(); // the safety line
     expect(sheet.getByRole('radio', { name: '8 glasses' }).props.accessibilityState).toMatchObject({ checked: true });
     await fireEvent.press(sheet.getByRole('radio', { name: '10 glasses' }));
     await fireEvent.press(sheet.getByRole('button', { name: 'Save' }));

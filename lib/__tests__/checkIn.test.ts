@@ -17,6 +17,9 @@ import {
   type CheckInForm,
   STRESS_LEVELS,
 } from '@/lib/checkIn';
+import { makeT } from '@/lib/i18n/translate';
+
+const t = makeT('en');
 
 const NOW = new Date('2027-01-02T10:00:00.000Z');
 const FULL: CheckInForm = { mood: 4, stress: 2, sleepHours: 7.5, movement: 'walk' };
@@ -40,7 +43,7 @@ describe('sleep', () => {
   });
 
   it('TC-FR04-03 "–" is not answered; 0 is an answer', () => {
-    expect([sleepText(null), sleepText(0), sleepText(7.5)]).toEqual(['–', '0 h', '7.5 h']);
+    expect([sleepText(t, null), sleepText(t, 0), sleepText(t, 7.5)]).toEqual(['–', '0 h', '7.5 h']);
   });
 });
 
@@ -79,12 +82,12 @@ describe('the form', () => {
 describe('words and guards', () => {
   it('TC-FR04-05 Gus cheers for Okay or better only', () => {
     expect(MOODS.filter(cheersFor)).toEqual([3, 4, 5]);
-    expect(checkInSavedCopy(2).message).toMatch(/^Sorry/);
-    expect(checkInSavedCopy(3).message).not.toMatch(/^Sorry/);
+    expect(checkInSavedCopy(t, 2).message).toMatch(/^Sorry/);
+    expect(checkInSavedCopy(t, 3).message).not.toMatch(/^Sorry/);
   });
 
   it('TC-FR04-01 every stress level has a word', () => {
-    expect(STRESS_LEVELS.map(stressLabel)).toEqual(['1 of 5, Chilled', '2 of 5, A little', '3 of 5, Some', '4 of 5, A lot', '5 of 5, Very stressed']);
+    expect(STRESS_LEVELS.map((stress) => stressLabel(t, stress))).toEqual(['1 of 5, Chilled', '2 of 5, A little', '3 of 5, Some', '4 of 5, A lot', '5 of 5, Very stressed']);
   });
 
   it('refuses values that are not ours', () => {

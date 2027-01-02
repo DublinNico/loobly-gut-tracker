@@ -11,7 +11,7 @@ import { edge, screenEdge, spacing, touchTarget, typeScale, type TypeVariant } f
 /** Above this font size setting, things side by side get a line each, or wrap. */
 export const STACK_ABOVE_FONT_SCALE = 1.3;
 
-/** "Medicines", the longest tab name, at normal font size. */
+/** "Medicines", the longest tab name in either language, at normal font size. */
 const LONGEST_TAB = 58;
 
 /** Do the words fit under the tab icons? If not, the tabs show icons only. O(1). */
@@ -21,7 +21,7 @@ export function tabNamesFit(tabWidth: number, fontScale: number): boolean {
 
 // ---- Today's round buttons -----------------------------------------------------
 
-/** The widest words under a circle ("Not logged", "Heartburn"), in font sizes, with a little air. */
+/** The widest words under a circle ("Heartburn"; Irish words are shorter), in font sizes, with a little air. */
 const CIRCLE_WORDS = 5.4;
 /** How far the row of circles reaches past the screen's side padding, on each side. */
 export const CIRCLES_OUT = spacing.sm;
@@ -45,8 +45,8 @@ export function circleWords(screenWidth: number, fontScale: number): { perLine: 
 /** The picture's column, so the names line up, and the three dots at the end. */
 export const ROW_PICTURE = 50;
 export const ROW_DOTS = 16;
-/** In font sizes, with a little air: "Uncomfortable", the longest word in a name, and a time. */
-const LONGEST_NAME = 7.3;
+/** In font sizes, with a little air: the longest word in a name ("Míchompordach", Irish for "Uncomfortable"), and a time. */
+const LONGEST_NAME = 7.7;
 const TIME = 2.75;
 
 /**
@@ -86,6 +86,8 @@ export function largeTextStep(variant: TypeVariant, fontScale: number): TypeVari
 
 /** Nunito 900: a letter's average width, as a share of the font size (a little over, to be safe). */
 const LETTER_WIDTH = 0.62;
+/** A space's width, in letters (0.26 font sizes in real Nunito 900). */
+const SPACE = 0.42;
 
 /**
  * The biggest size, from `variant` down, at which the longest word of `text`
@@ -93,7 +95,9 @@ const LETTER_WIDTH = 0.62;
  * phone or with large text. O(n) for n letters.
  */
 export function wordStep(variant: TypeVariant, text: string, room: number, fontScale: number): TypeVariant {
-  const letters = Math.max(...text.split(' ').map((word) => word.length));
+  // A no-break space keeps two words on one line ("Deireadh Fómhair"); it's narrower than a letter.
+  const size = (word: string) => [...word].reduce((sum, letter) => sum + (letter === '\u00a0' ? SPACE : 1), 0);
+  const letters = Math.max(...text.split(' ').map(size));
   const steps = BIG_STEPS.slice(Math.max(0, (BIG_STEPS as readonly TypeVariant[]).indexOf(variant)));
   const fits = (step: TypeVariant) =>
     typeScale[largeTextStep(step, fontScale)].fontSize * fontScale * LETTER_WIDTH * letters <= room;
@@ -133,8 +137,8 @@ export function weekCircle(screenWidth: number): number {
 
 // ---- The stool chart on Insights -------------------------------------------------
 
-/** "Healthy", the longest word beside the chart, in `label` font sizes, with a gap after it. */
-const ZONE_WORD = 4.6;
+/** "Sláintiúil" (Healthy), the longest word beside the chart, in `label` font sizes, with a gap after it. */
+const ZONE_WORD = 5.1;
 /** The biggest a dot gets, and the height of one Bristol type: two dots on one day never touch. */
 const CHART_DOT = 34;
 const CHART_STEP = 36;

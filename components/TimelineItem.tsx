@@ -21,12 +21,12 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { BristolIcon } from '@/components/BristolIcon';
-import { GP_CARD_TITLE } from '@/components/GpCard';
 import { LogIcon } from '@/components/LogIcon';
 import { MoodFace } from '@/components/MoodOption';
 import { Flame } from '@/components/SeverityOption';
 import { TextLink } from '@/components/TextLink';
 import type { DayEntry } from '@/db/db';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
 import { logRow, ROW_DOTS, ROW_PICTURE } from '@/lib/layout';
 import { refluxNotes } from '@/lib/reflux';
@@ -43,6 +43,7 @@ type TimelineItemProps = {
 };
 
 export function TimelineItem({ item, onEdit, onDelete, disabled = false }: TimelineItemProps) {
+  const { t } = useLanguage();
   const { colors } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const { timeUnder, variant } = logRow(width, fontScale); // large text: the time goes under the name
@@ -51,19 +52,19 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
   const time = timeLabel(entry.loggedAt, entry.offsetMin);
   const { title, detail, name, more } =
     item.kind === 'meal'
-      ? mealEntryText(item.entry)
+      ? mealEntryText(t, item.entry)
       : item.kind === 'reflux'
-        ? refluxEntryText(item.entry)
+        ? refluxEntryText(t, item.entry)
         : item.kind === 'checkin'
-          ? checkInEntryText(item.entry)
-          : entryText(item.entry);
+          ? checkInEntryText(t, item.entry)
+          : entryText(t, item.entry);
   // The warning for a red flag (heartburn can have two), or null.
   const warning =
     item.kind === 'stool' && hasRedFlag(item.entry.symptoms)
-      ? GP_CARD_TITLE
+      ? t('safety.blood.title')
       : item.kind === 'reflux' && item.entry.severity > 0
         ? refluxNotes(item.entry.tags)
-            .map((note) => note.title)
+            .map((note) => t(`safety.${note}.title`))
             .join('. ') || null
         : null;
   // What TalkBack reads for the row, and the end of each button's label, so
@@ -82,7 +83,7 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
         accessibilityLabel={spoken}
-        accessibilityHint="Edit or delete"
+        accessibilityHint={t('entry.hint')}
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         <View style={styles.picture} aria-hidden>
@@ -119,8 +120,8 @@ export function TimelineItem({ item, onEdit, onDelete, disabled = false }: Timel
       </Pressable>
       {open ? (
         <View style={styles.actions}>
-          <TextLink label="Edit" size="sm" onPress={onEdit} disabled={disabled} accessibilityLabel={`Edit ${spoken}`} />
-          <TextLink label="Delete" size="sm" onPress={onDelete} disabled={disabled} accessibilityLabel={`Delete ${spoken}`} />
+          <TextLink label={t('entry.edit')} size="sm" onPress={onEdit} disabled={disabled} accessibilityLabel={t('entry.editSpoken', { entry: spoken })} />
+          <TextLink label={t('common.delete')} size="sm" onPress={onDelete} disabled={disabled} accessibilityLabel={t('entry.deleteSpoken', { entry: spoken })} />
         </View>
       ) : null}
     </View>

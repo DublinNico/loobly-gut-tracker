@@ -13,9 +13,11 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
+import { useLanguage } from '@/hooks/useLanguage';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
+import type { TextKey } from '@/lib/i18n/translate';
 import { DAY_RING_GAP, dayCircle, dayNumberStep } from '@/lib/layout';
-import { dayNumber, spokenDay, type DayMarks } from '@/lib/calendar';
+import { dayNumber, spokenDay, WEEKDAYS, type DayMarks } from '@/lib/calendar';
 import { resultsInOrder, type StoolDays, type StoolResult } from '@/lib/stoolDays';
 import { edge, radii, screenEdge, spacing, touchTarget, type ColorName } from '@/theme';
 
@@ -36,13 +38,12 @@ function SignMark({ sign, color, testID }: { sign: Sign; color: ColorName; testI
 }
 const SIGN = 6;
 
-const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const KEY: readonly { label: string; color: ColorName; sign?: Sign }[] = [
-  { label: 'Healthy', color: 'dayHealthy' },
-  { label: 'Hard', color: 'dayHard', sign: 'hard' },
-  { label: 'Loose', color: 'dayLoose', sign: 'loose' },
-  { label: 'No stool', color: 'quiet' },
-  { label: 'Other logs', color: 'quiet', sign: 'other' },
+const KEY: readonly { text: TextKey; color: ColorName; sign?: Sign }[] = [
+  { text: 'results.healthy', color: 'dayHealthy' },
+  { text: 'results.hard', color: 'dayHard', sign: 'hard' },
+  { text: 'results.loose', color: 'dayLoose', sign: 'loose' },
+  { text: 'history.keyNoStool', color: 'quiet' },
+  { text: 'history.keyOther', color: 'quiet', sign: 'other' },
 ];
 
 type CalendarGridProps = {
@@ -60,6 +61,7 @@ type CalendarGridProps = {
 };
 
 export function CalendarGrid({ days, marks, stools, selected, today, month, onSelect }: CalendarGridProps) {
+  const { t } = useLanguage();
   const styles = useStyles();
   const weeks = Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
   // Seven full-size buttons need 308dp. On a very narrow phone (under 356dp) the
@@ -75,9 +77,9 @@ export function CalendarGrid({ days, marks, stools, selected, today, month, onSe
     <View testID="calendar-grid" style={[styles.grid, { marginHorizontal: -borrowed }]}>
       {/* The letters help the eye; TalkBack hears the weekday with each day. */}
       <View style={styles.week} aria-hidden>
-        {LETTERS.map((letter, i) => (
-          <AppText key={i} weight="extraBold" variant="small" color="muted" style={styles.letter}>
-            {letter}
+        {WEEKDAYS.map((weekday) => (
+          <AppText key={weekday} weight="extraBold" variant="small" color="muted" style={styles.letter}>
+            {t(`weekdayLetters.${weekday}`)}
           </AppText>
         ))}
       </View>
@@ -98,7 +100,7 @@ export function CalendarGrid({ days, marks, stools, selected, today, month, onSe
                 onPress={() => onSelect(day)}
                 disabled={future}
                 accessibilityRole="button"
-                accessibilityLabel={spokenDay(day, today, kinds, stools.get(day))}
+                accessibilityLabel={spokenDay(t, day, today, kinds, stools.get(day))}
                 accessibilityState={{ selected: isSelected, disabled: future }}
                 style={({ pressed }) => [styles.day, outside && styles.outside, (future || pressed) && styles.faded]}>
                 <View style={[styles.circle, { width: size, height: size }, signs.length > 0 && styles.withSign]}>
@@ -131,8 +133,8 @@ export function CalendarGrid({ days, marks, stools, selected, today, month, onSe
       ))}
       {/* What the colours and signs mean. Hidden from TalkBack, which hears the words per day. */}
       <View style={styles.key} aria-hidden>
-        {KEY.map(({ label, color, sign }) => (
-          <KeyItem key={label} label={label} color={color} sign={sign} />
+        {KEY.map(({ text, color, sign }) => (
+          <KeyItem key={text} label={t(text)} color={color} sign={sign} />
         ))}
       </View>
     </View>

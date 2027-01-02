@@ -23,13 +23,13 @@ import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { insertWater, removeAllWater, removeLastWater, waterTotalForDay } from '@/db/db';
+import { useLanguage } from '@/hooks/useLanguage';
+import type { TextKey } from '@/lib/i18n/translate';
 import { dayRange } from '@/lib/today';
 import {
   DEFAULT_WATER_GOAL_ML,
   GLASS_ML,
   reachedGoal,
-  WATER_ADD_FAILED,
-  WATER_REMOVE_FAILED,
   waterChangeText,
 } from '@/lib/water';
 
@@ -37,10 +37,11 @@ import {
 export type GoalReached = { key: number; day: string; goalMl: number };
 
 export function useTodayWater(db: SQLiteDatabase) {
+  const { t } = useLanguage();
   // Today's total in ml as shown (null = not known: still loading, or the read failed).
   const [ml, setMl] = useState<number | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
   // Bumped once per + tap: QuickLogButton plays its tick and pulse.
   const [confirmKey, setConfirmKey] = useState(0);
   // A + (once saved) took today's SAVED total up to the goal (#53): `key` is
@@ -132,7 +133,7 @@ export function useTodayWater(db: SQLiteDatabase) {
     const day = dayRef.current;
     if (known) {
       const total = change(GLASS_ML);
-      AccessibilityInfo.announceForAccessibility(waterChangeText('added', GLASS_ML, total));
+      AccessibilityInfo.announceForAccessibility(waterChangeText(t, 'added', GLASS_ML, total));
     }
     // A removal's transaction may be open on the same connection: let it end
     // first, so this glass can't be rolled back with it. The screen already
@@ -161,7 +162,7 @@ export function useTodayWater(db: SQLiteDatabase) {
       }
     } catch {
       if (known) change(-GLASS_ML);
-      setError(WATER_ADD_FAILED);
+      setError('water.addFailed');
     } finally {
       pendingRef.current.delete(glass);
     }
@@ -195,10 +196,10 @@ export function useTodayWater(db: SQLiteDatabase) {
       // seen the glass gone (subtracting again would count it twice).
       await load();
       if (removed && removed.ids.length > 0 && shownRef.current !== null) {
-        AccessibilityInfo.announceForAccessibility(waterChangeText('removed', removed.ml, shownRef.current));
+        AccessibilityInfo.announceForAccessibility(waterChangeText(t, 'removed', removed.ml, shownRef.current));
       }
     } catch {
-      setError(WATER_REMOVE_FAILED);
+      setError('water.removeFailed');
     }
   }
 

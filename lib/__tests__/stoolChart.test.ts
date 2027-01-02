@@ -5,6 +5,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { monthDays, weekOf } from '@/lib/calendar';
+import { makeT } from '@/lib/i18n/translate';
 import type { StoolFact } from '@/lib/insights/facts';
 import { daysSincePooDay } from '@/lib/insights/lastPoo';
 import {
@@ -17,6 +18,8 @@ import {
   spokenMonth,
 } from '@/lib/insights/stoolChart';
 import { dotNumber, stoolChartLayout } from '@/lib/layout';
+
+const t = makeT('en');
 
 let n = 0;
 /** A stool on `day` at midday; type null = "Nothing passed". */
@@ -82,14 +85,14 @@ describe('healthyDays', () => {
       WEEK,
     );
     expect(healthyDays(days)).toEqual({ healthy: 1, logged: 4 });
-    expect(healthyDaysText(days, 'week')).toBe('1 healthy day out of 4 logged');
+    expect(healthyDaysText(t, days, 'week')).toBe('1 healthy day out of 4 logged');
   });
 
   it('TC-FR15-03 says so when nothing is logged, and 0 and 2 are plural', () => {
-    expect(healthyDaysText(chartDays([], WEEK), 'week')).toBe('No stools logged this week yet.');
-    expect(healthyDaysText(chartDays([], WEEK), 'month')).toBe('No stools logged this month yet.');
-    expect(healthyDaysText(chartDays([stool(DAY, 1)], WEEK), 'week')).toBe('0 healthy days out of 1 logged');
-    expect(healthyDaysText(chartDays([stool(WEEK[0], 3), stool(WEEK[1], 3)], WEEK), 'week')).toBe('2 healthy days out of 2 logged');
+    expect(healthyDaysText(t, chartDays([], WEEK), 'week')).toBe('No stools logged this week yet.');
+    expect(healthyDaysText(t, chartDays([], WEEK), 'month')).toBe('No stools logged this month yet.');
+    expect(healthyDaysText(t, chartDays([stool(DAY, 1)], WEEK), 'week')).toBe('0 healthy days out of 1 logged');
+    expect(healthyDaysText(t, chartDays([stool(WEEK[0], 3), stool(WEEK[1], 3)], WEEK), 'week')).toBe('2 healthy days out of 2 logged');
   });
 });
 
@@ -105,20 +108,20 @@ it('TC-FR15-04 lines join neighbouring days with one dot each, never across a ga
 
 describe('In words', () => {
   it('TC-FR15-05 a day', () => {
-    const say = (...stools: StoolFact[]) => spokenChartDay(one(...stools), '2026-12-31');
+    const say = (...stools: StoolFact[]) => spokenChartDay(t, one(...stools), '2026-12-31');
     expect(say(stool(DAY, 4))).toBe('Yesterday, healthy stool, type 4');
     expect(say(stool(DAY, 2), stool(DAY, 6), stool(DAY, 7), stool(DAY, null))).toBe(
       'Yesterday, hard stool, type 2, loose stool, average type 6.5, tried, nothing passed',
     );
     expect(say()).toBe('Yesterday, no stool logged');
-    expect(spokenChartDay(one(), DAY)).toBe('Today, no stool logged');
-    expect(spokenChartDay(one(), '2026-12-29')).toBe('Wednesday 30 December, still to come');
+    expect(spokenChartDay(t, one(), DAY)).toBe('Today, no stool logged');
+    expect(spokenChartDay(t, one(), '2026-12-29')).toBe('Wednesday 30 December, still to come');
   });
 
   it('TC-FR15-05 a month', () => {
     const december = monthDays(DAY);
-    expect(spokenMonth(chartDays([], december))).toBe('Chart of December: no stools logged');
-    expect(spokenMonth(chartDays([stool(DAY, 4), stool(WEEK[0], 4), stool(DAY, 1), stool(DAY, null)], december))).toBe(
+    expect(spokenMonth(t, chartDays([], december))).toBe('Chart of December: no stools logged');
+    expect(spokenMonth(t, chartDays([stool(DAY, 4), stool(WEEK[0], 4), stool(DAY, 1), stool(DAY, null)], december))).toBe(
       'Chart of December: 1 day with hard stools, 2 days with healthy stools, 1 day with nothing passed',
     );
   });
@@ -153,6 +156,8 @@ describe('The size of things', () => {
     expect(x(count - 1) + dot / 2).toBeLessThanOrEqual(width);
     expect(y(7) - dot / 2).toBeGreaterThanOrEqual(0);
     expect(y(0) + dot / 2).toBeLessThanOrEqual(height);
+    // "Sláintiúil" (Healthy) is 4.39 font sizes wide in real Nunito 900, 12 dp: the days start clear of it.
+    expect(x(0) - (x(1) - x(0)) / 2).toBeGreaterThanOrEqual((4.39 * 12 + 4) * scale);
   });
 
   it('TC-FR15-08 the number steps down, then rounds to a whole type, but never into another kind', () => {

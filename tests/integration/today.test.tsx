@@ -98,6 +98,12 @@ afterEach(() => mockState.db!.raw.close());
 
 // ---- Tests -------------------------------------------------------------------
 describe('Today', () => {
+  it('TC-FR30-04 has a link to Settings', async () => {
+    await openToday();
+    await fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
+    expect(router.push).toHaveBeenCalledWith('/settings');
+  });
+
   it('TC-FR12-01 an empty day: Gus says so in a full sentence, and Log stool opens the form', async () => {
     await openToday();
     expect(await screen.findByText('Nothing is logged yet today. What comes first?')).toBeTruthy();

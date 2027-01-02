@@ -63,6 +63,7 @@ Before updating `docs/PROGRESS.md` or suggesting a commit:
 - `components/` PillButton, TextLink, Chip, PictureTile, ColourTop (and the hill), ProgressCircle, LogScreenParts (header and footer of every log screen), Mascot
 - `db/` schema.sql, db.ts (all queries live here)
 - `lib/` pure logic (streak, xp, insights, entitlement) + tests
+- `lib/i18n/` the language files (`en.ts`, `ga.ts`) and `makeT()`; screens get `t` from `useLanguage()`, functions in `lib/` take it as their first argument
 - `hooks/` React hooks that hold state or talk to the database or the phone (e.g. useTodayWater, useReduceMotion) + tests; the logic they use stays pure in `lib/`
 - `community/` (later) everything that talks to Supabase: accounts, discussion area, toilet map. Never imports from `db/`, `lib/insights/` or log types
 - `theme.ts` both colour sets, radii, spacing, fonts
@@ -84,7 +85,7 @@ Full spec: `docs/REDESIGN.md`. One strong colour per screen, big pictures, few b
   - Respect the phone's font size setting: never turn off font scaling, and let text wrap rather than cut off. With a very large font the biggest sizes step down the scale (`largeTextStep` in `lib/layout.ts`), never below their normal size. One exception: the streak and XP pills at the top of Today each stay on one line; they grow with the font size until the line is full (`lib/statsBar.ts`). If the tab names no longer fit, the tabs show icons only.
 - Shape: coloured tops have a bottom radius of 44, or end in a hill that Gus stands behind (Today, Saved). Chips and picture tiles 14, text field 20, pop-ups 28. Main buttons are flat full-width pills, 64 high, in sentence case ("Save"). Smaller buttons and links are 44. Pressed = a slightly different shade, no movement. No shadows, gradients or glows, and no outlines round content.
 - Screen side padding 24.
-- Appearance: matches the phone until the user taps the light/dark switch at the top of Today; the choice is saved on the phone with expo-secure-store. Settings (not linked yet) also has Match my phone.
+- Appearance: matches the phone until the user taps the light/dark switch at the top of Today; the choice is saved on the phone with expo-secure-store. Settings (a link at the bottom of Today) also has Match my phone.
 - Touch targets ≥ 44px. Text contrast ≥ 4.5:1 in both modes (`lib/__tests__/contrast.test.ts`).
 - Reference phone: Samsung Galaxy A27 (6.7", 1080×2340, ~412×892 dp). On every screen, the content area scrolls and the action buttons (Save, Done, footers, tab bar) stay pinned and visible (Today's "Log stool" is the exception: it scrolls). Test layouts at this size and at a small phone (360×780).
 
@@ -142,7 +143,7 @@ Applies from Stage 6; existing screens are updated when we next work on them.
 
 ## Languages
 
-- All user-facing text comes from the language files: screens, reminders, errors, badges, map text, TalkBack labels and safety cards. None is hard-coded (being moved over in Stage 12).
+- All user-facing text comes from the language files: screens, reminders, errors, badges, map text, TalkBack labels and safety cards. None is hard-coded, and a test checks it.
 - Follow the phone's language if it's Irish or English, otherwise English. Settings has a switch.
 - Store codes in the database, never translated words. What the user typed stays as typed.
 - Use the shared plural and date helpers. Irish has five plural forms: 1, 2, 3–6, 7–10 and the rest.

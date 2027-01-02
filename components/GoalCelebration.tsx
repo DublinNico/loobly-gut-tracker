@@ -29,7 +29,8 @@ import { AppText } from '@/components/AppText';
 import { PillButton } from '@/components/PillButton';
 import { Confetti } from '@/components/Confetti';
 import { Mascot } from '@/components/Mascot';
-import { formatGlasses, WATER_GOAL_REACHED } from '@/lib/water';
+import { useLanguage } from '@/hooks/useLanguage';
+import { waterTodayText } from '@/lib/water';
 import { makeStyles } from '@/hooks/useTheme';
 import { radii, spacing } from '@/theme';
 
@@ -41,6 +42,7 @@ type GoalCelebrationProps = {
 };
 
 export function GoalCelebration({ visible, totalMl, onClose }: GoalCelebrationProps) {
+  const { t } = useLanguage();
   const styles = useStyles();
   // The success buzz as it opens (Reduce Motion too: haptics have their own setting).
   useEffect(() => {
@@ -71,14 +73,14 @@ export function GoalCelebration({ visible, totalMl, onClose }: GoalCelebrationPr
             <Mascot mood="cheering" size={110} animation="cheer" playKey={visible ? 1 : 0} />
           </View>
           <AppText weight="black" variant="question" style={styles.center} accessibilityRole="header">
-            {WATER_GOAL_REACHED}
+            {t('water.goalReached')}
           </AppText>
           {totalMl !== null ? (
             <AppText color="muted" style={styles.center}>
-              {formatGlasses(totalMl)} today
+              {waterTodayText(t, totalMl)}
             </AppText>
           ) : null}
-          <PillButton size="lg" label="Thanks, Gus" onPress={onClose} style={styles.button} />
+          <PillButton size="lg" label={t('water.thanks')} onPress={onClose} style={styles.button} />
         </Pressable>
       </Pressable>
     </Modal>

@@ -12,6 +12,7 @@
 // =============================================================================
 import { zoneOf } from '@/lib/bristol';
 import { dayLabel, monthTitle, type CalendarView } from '@/lib/calendar';
+import type { T } from '@/lib/i18n/translate';
 import type { BristolType } from '@/lib/stool';
 import { RESULT_OF_ZONE, STOOL_RESULTS, type StoolResult } from '@/lib/stoolDays';
 
@@ -64,10 +65,10 @@ export function healthyDays(days: readonly ChartDay[]): { healthy: number; logge
 }
 
 /** "5 healthy days out of 6 logged", or that there's nothing to count yet. O(d). */
-export function healthyDaysText(days: readonly ChartDay[], view: CalendarView): string {
+export function healthyDaysText(t: T, days: readonly ChartDay[], view: CalendarView): string {
   const { healthy, logged } = healthyDays(days);
-  if (logged === 0) return `No stools logged this ${view} yet.`;
-  return `${healthy} healthy ${healthy === 1 ? 'day' : 'days'} out of ${logged} logged`;
+  if (logged === 0) return t(view === 'week' ? 'insights.noneWeek' : 'insights.noneMonth');
+  return t('insights.healthyDays', { count: healthy, logged });
 }
 
 /**
@@ -83,25 +84,25 @@ export function joinedDays(days: readonly ChartDay[]): number[] {
 export const averageText = (average: number): string => String(Math.round(average * 10) / 10);
 
 /** What TalkBack reads for one day: "Yesterday, hard stool, type 2, loose stool, average type 6.5". O(1). */
-export function spokenChartDay(day: ChartDay, today: string): string {
-  const parts = [dayLabel(day.day, today)];
+export function spokenChartDay(t: T, day: ChartDay, today: string): string {
+  const parts = [dayLabel(t, day.day, today)];
   for (const { result, average } of day.dots) {
-    parts.push(`${result} stool, ${Number.isInteger(average) ? '' : 'average '}type ${averageText(average)}`);
+    parts.push(t(Number.isInteger(average) ? `spokenChart.${result}` : `spokenChart.average.${result}`, { type: averageText(average) }));
   }
-  if (day.tried) parts.push('tried, nothing passed');
-  if (!isLogged(day)) parts.push(day.day > today ? 'still to come' : 'no stool logged');
+  if (day.tried) parts.push(t('spokenStools.tried'));
+  if (!isLogged(day)) parts.push(t(day.day > today ? 'spokenChart.toCome' : 'spokenChart.noStool'));
   return parts.join(', ');
 }
 
 /** A month is too many stops for TalkBack, so it's one sentence: how many days had each kind. O(d). */
-export function spokenMonth(days: readonly ChartDay[]): string {
-  const count = (test: (d: ChartDay) => boolean, what: string) => {
-    const n = days.filter(test).length;
-    return n === 0 ? [] : [`${n} ${n === 1 ? 'day' : 'days'} with ${what}`];
-  };
-  const parts = [
-    ...STOOL_RESULTS.flatMap((r) => count((d) => d.dots.some((dot) => dot.result === r), `${r} stools`)),
-    ...count((d) => d.tried, 'nothing passed'),
-  ];
-  return `Chart of ${monthTitle(days[0].day)}: ${parts.join(', ') || 'no stools logged'}`;
+export function spokenMonth(t: T, days: readonly ChartDay[]): string {
+  const daysWith = (kind: StoolResult) => days.filter((d) => d.dots.some((dot) => dot.result === kind)).length;
+  const counts = [
+    ['spokenChart.daysHard', daysWith('hard')],
+    ['spokenChart.daysHealthy', daysWith('healthy')],
+    ['spokenChart.daysLoose', daysWith('loose')],
+    ['spokenChart.daysTried', days.filter((d) => d.tried).length],
+  ] as const;
+  const parts = counts.filter(([, count]) => count > 0).map(([key, count]) => t(key, { count }));
+  return t('spokenChart.month', { month: monthTitle(t, days[0].day), what: parts.join(', ') || t('spokenChart.monthNone') });
 }

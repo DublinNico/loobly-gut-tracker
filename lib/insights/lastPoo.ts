@@ -2,6 +2,7 @@
 //
 // "Logged" matters: we only know what the user logged, so the wording never
 // claims more than that. Information only: no GP card for this (CLAUDE.md).
+import type { T } from '@/lib/i18n/translate';
 import { daysBetween } from '@/lib/localDay';
 
 import { dayOf, isLive, type StoolFact } from './facts';
@@ -30,9 +31,8 @@ export function daysSincePooDay(lastDay: string | null, todayLocal: string): num
 }
 
 /** The words for the Insights card. Full sentences, no judgement. */
-export function lastPooCopy(days: number | null): string {
-  if (days === null) return 'No poos logged yet.';
-  if (days === 0) return 'You logged a poo today.';
-  if (days === 1) return '1 day since your last logged poo.';
-  return `${days} days since your last logged poo.`;
+export function lastPooCopy(t: T, days: number | null): string {
+  if (days === null) return t('insights.lastPooNone');
+  if (days === 0) return t('insights.lastPooToday');
+  return t('insights.lastPoo', { count: days });
 }

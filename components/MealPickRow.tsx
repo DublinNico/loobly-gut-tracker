@@ -18,6 +18,7 @@ import { AppText } from '@/components/AppText';
 import { PillButton } from '@/components/PillButton';
 import { TextLink } from '@/components/TextLink';
 import type { MealTemplate } from '@/db/queries';
+import { useLanguage } from '@/hooks/useLanguage';
 import { favouriteDetail, logAgainLabel } from '@/lib/meal';
 import { spacing } from '@/theme';
 
@@ -32,6 +33,7 @@ type MealPickRowProps = {
 };
 
 export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPickRowProps) {
+  const { t } = useLanguage();
   return (
     <View style={styles.row}>
       <View style={styles.text}>
@@ -39,7 +41,7 @@ export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPi
           {meal.name}
         </AppText>
         <AppText color="muted" variant="small">
-          {favouriteDetail(meal.mealType, meal.tags)}
+          {favouriteDetail(t, meal.mealType, meal.tags)}
         </AppText>
         <TextLink
           label={secondary.label}
@@ -51,11 +53,11 @@ export function MealPickRow({ meal, onLog, secondary, disabled = false }: MealPi
         />
       </View>
       <PillButton
-        label="Log it"
+        label={t('logMeal.logIt')}
         variant="second"
         onPress={onLog}
         disabled={disabled}
-        accessibilityLabel={logAgainLabel(meal.name, meal.mealType, meal.tags)}
+        accessibilityLabel={logAgainLabel(t, meal.name, meal.mealType, meal.tags)}
       />
     </View>
   );

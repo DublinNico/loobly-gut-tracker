@@ -13,8 +13,9 @@ import { useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { LogIcon } from '@/components/LogIcon';
 import { PopIn } from '@/components/PopIn';
+import { useLanguage } from '@/hooks/useLanguage';
 import { makeStyles } from '@/hooks/useTheme';
-import { weekdayName, weekOf } from '@/lib/calendar';
+import { weekdayLetter, weekdayName, weekOf } from '@/lib/calendar';
 import { weekCircle } from '@/lib/layout';
 import { streakLabel } from '@/lib/streak';
 import { radii, spacing } from '@/theme';
@@ -31,33 +32,34 @@ type WeekCirclesProps = {
 
 export function WeekCircles({ streak, days, today, xpEarned }: WeekCirclesProps) {
   const styles = useStyles();
+  const { t } = useLanguage();
   const circle = weekCircle(useWindowDimensions().width);
   const logged = new Set(days);
   const week = weekOf(today);
-  const done = week.filter((d) => logged.has(d)).map(weekdayName);
+  const done = week.filter((d) => logged.has(d)).map((d) => weekdayName(t, d));
   return (
     <PopIn style={styles.box} testID="reward-tiles">
       <View style={styles.top}>
-        <View style={styles.streak} accessible accessibilityLabel={`Streak, ${streak === null ? 'not loaded' : streakLabel(streak)}`}>
+        <View style={styles.streak} accessible accessibilityLabel={streak === null ? t('streak.spokenNotLoaded') : t('streak.spoken', { days: streakLabel(t, streak) })}>
           <AppText weight="black" variant="heading">
-            {streak === null ? "Your streak couldn't be loaded" : `${streakLabel(streak)} in a row`}
+            {streak === null ? t('streak.notLoaded') : t('streak.inARow', { count: streak })}
           </AppText>
         </View>
-        <View style={styles.xp} accessible accessibilityLabel={`XP earned, ${xpEarned}`}>
+        <View style={styles.xp} accessible accessibilityLabel={t('saved.xpEarnedSpoken', { xp: xpEarned })}>
           <AppText weight="black" color="onColour">
-            +{xpEarned} XP
+            {t('saved.xpEarned', { xp: xpEarned })}
           </AppText>
         </View>
       </View>
       {days ? (
-        <View style={styles.week} accessible accessibilityLabel={`Days with a log this week: ${done.join(', ') || 'none'}`}>
+        <View style={styles.week} accessible accessibilityLabel={done.length > 0 ? t('saved.weekSpoken', { days: done.join(', ') }) : t('saved.weekNone')}>
           {week.map((day) => (
             <View key={day} style={styles.day}>
               <View style={[styles.circle, { width: circle, height: circle }, logged.has(day) && styles.filled]} testID={`week-${day}-${logged.has(day) ? 'logged' : 'empty'}`}>
                 {logged.has(day) ? <LogIcon icon="tick" size={22} color="onColour" /> : null}
               </View>
               <AppText weight="black" variant="small">
-                {weekdayName(day)[0]}
+                {weekdayLetter(t, day)}
               </AppText>
             </View>
           ))}

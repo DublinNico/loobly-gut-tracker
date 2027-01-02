@@ -8,6 +8,8 @@
 // is null, never 0 or 'none': Insights must not read a skipped question as an
 // answer (CLAUDE.md: unlogged is not "no").
 
+import type { T } from '@/lib/i18n/translate';
+
 /** 1 = Awful ... 5 = Great. */
 export type Mood = 1 | 2 | 3 | 4 | 5;
 /** 1 = Chilled ... 5 = Very stressed. */
@@ -19,21 +21,17 @@ export type Movement = 'none' | 'walk' | 'workout';
 export const MOODS: readonly Mood[] = [1, 2, 3, 4, 5];
 export const STRESS_LEVELS: readonly Stress[] = [1, 2, 3, 4, 5];
 
-export const MOOD_LABEL: Record<Mood, string> = { 1: 'Awful', 2: 'Meh', 3: 'Okay', 4: 'Good', 5: 'Great' };
+export const moodLabel = (t: T, mood: Mood): string => t(`moods.mood${mood}`);
 
 /** Each stress level in words. */
-export const STRESS_LABEL: Record<Stress, string> = { 1: 'Chilled', 2: 'A little', 3: 'Some', 4: 'A lot', 5: 'Very stressed' };
+export const stressWord = (t: T, stress: Stress): string => t(`stress.level${stress}`);
 
-/** The key is what's stored, so never rename one; change only the label. */
-export const MOVEMENTS: readonly { key: Movement; label: string }[] = [
-  { key: 'none', label: 'None' },
-  { key: 'walk', label: 'Walk' },
-  { key: 'workout', label: 'Workout' },
-];
+/** What's stored, so never rename one; its words are in the language files. */
+export const MOVEMENTS: readonly Movement[] = ['none', 'walk', 'workout'];
 
 /** What TalkBack reads for a stress button, e.g. "1 of 5, Chilled". O(1). */
-export function stressLabel(stress: Stress): string {
-  return `${stress} of 5, ${STRESS_LABEL[stress]}`;
+export function stressLabel(t: T, stress: Stress): string {
+  return t('stress.spoken', { level: stress, word: stressWord(t, stress) });
 }
 
 // ---- Sleep ---------------------------------------------------------------------
@@ -54,8 +52,8 @@ export function stepSleep(hours: number | null, direction: 1 | -1): number {
 }
 
 /** "7 h", "7.5 h", or "–" when not answered (never a made-up number). O(1). */
-export function sleepText(hours: number | null): string {
-  return hours === null ? '–' : `${hours} h`;
+export function sleepText(t: T, hours: number | null): string {
+  return hours === null ? '–' : t('checkIn.hoursShort', { hours });
 }
 
 // ---- The form --------------------------------------------------------------------
@@ -97,7 +95,7 @@ export function isOneToFive(n: number | null): n is Mood & Stress {
 }
 
 export function isMovement(text: string | null): text is Movement {
-  return MOVEMENTS.some((m) => m.key === text);
+  return MOVEMENTS.some((m) => m === text);
 }
 
 // ---- Words -----------------------------------------------------------------------------
@@ -108,13 +106,13 @@ export function cheersFor(mood: Mood): boolean {
 }
 
 /** The Saved screen's words: kind, no judgement and no advice. `pastDay` = added later. O(1). */
-export function checkInSavedCopy(mood: Mood, pastDay = false): { heading: string; message: string } {
+export function checkInSavedCopy(t: T, mood: Mood, pastDay = false): { heading: string; message: string } {
   return {
-    heading: 'Check-in saved.',
+    heading: t('saved.checkInTitle'),
     message: cheersFor(mood)
-      ? 'Thanks for checking in. Gus can compare your days with how your gut is doing.'
+      ? t('saved.checkIn')
       : pastDay
-        ? "Sorry that day wasn't a great one. Thanks for checking in anyway."
-        : "Sorry today isn't a great one. Thanks for checking in anyway.",
+        ? t('saved.checkInHardPast')
+        : t('saved.checkInHard'),
   };
 }

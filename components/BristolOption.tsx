@@ -7,7 +7,8 @@
 // =============================================================================
 import { BristolIcon } from '@/components/BristolIcon';
 import { PictureTile } from '@/components/PictureTile';
-import { bristolInfo, ZONE_LABEL } from '@/lib/bristol';
+import { useLanguage } from '@/hooks/useLanguage';
+import { bristolLabel, zoneOf } from '@/lib/bristol';
 import type { BristolType } from '@/lib/stool';
 
 const HEIGHT = 58;
@@ -21,13 +22,13 @@ type BristolOptionProps = {
 };
 
 export function BristolOption({ type, width, selected, onSelect }: BristolOptionProps) {
-  const { label, zone } = bristolInfo(type);
+  const { t } = useLanguage();
   return (
     <PictureTile
       width={width}
       height={HEIGHT}
       caption={String(type)}
-      accessibilityLabel={`Type ${type}: ${label}, ${ZONE_LABEL[zone]}`}
+      accessibilityLabel={t('bristol.spoken', { type, label: bristolLabel(t, type), zone: t(`zones.${zoneOf(type)}`) })}
       selected={selected}
       onSelect={() => onSelect(type)}>
       <BristolIcon type={type} size={38} onTile={!selected} />

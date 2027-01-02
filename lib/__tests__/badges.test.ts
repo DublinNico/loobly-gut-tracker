@@ -2,7 +2,10 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { BADGES, badgeProgress, badgeSpoken, badgeStats, badgeStatus, newBadges, type BadgeStats } from '@/lib/badges';
+import { makeT } from '@/lib/i18n/translate';
 import { longestStreak } from '@/lib/streak';
+
+const t = makeT('en');
 
 const TODAY = '2027-06-15';
 const none = { stools: 0, meals: 0, heartburn: 0, checkIns: 0, waterDays: 0 };
@@ -91,11 +94,11 @@ describe('the words', () => {
     ['xp-1000', { xp: 40 }, '40 of 1,000 XP'],
     ['xp-100', { xp: 120 }, 'Earned'],
   ])('TC-FR21-05 %s', (id, stats, text) => {
-    expect(badgeStatus(find(id, stats))).toBe(text);
+    expect(badgeStatus(t, find(id, stats))).toBe(text);
   });
 
   it('TC-FR21-05 TalkBack hears earned or locked, and how to earn it', () => {
-    expect(badgeSpoken(find('streak-7', { streak: 3 }))).toBe('7-day streak, locked. Log 7 days in a row. Best: 3 of 7 days');
-    expect(badgeSpoken(find('first-log', { logs: 1 }))).toBe('First log, earned. Log anything once');
+    expect(badgeSpoken(t, find('streak-7', { streak: 3 }))).toBe('7-day streak, locked. Log 7 days in a row. Best: 3 of 7 days');
+    expect(badgeSpoken(t, find('first-log', { logs: 1 }))).toBe('First log, earned. Log anything once');
   });
 });

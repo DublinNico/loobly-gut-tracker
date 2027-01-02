@@ -23,6 +23,8 @@ import {
   type DayEntries,
   type DayEntry,
 } from '@/db/db';
+import { useLanguage } from '@/hooks/useLanguage';
+import type { TextKey } from '@/lib/i18n/translate';
 
 /** The log screen that edits each kind of entry. */
 const EDIT_SCREEN = {
@@ -45,8 +47,8 @@ export type DayListState = { status: 'loading' } | ({ status: 'loaded' } & DayEn
 
 type DayLogProps = {
   list: DayListState;
-  /** Whose log it is, for messages: "Couldn't load today's meals." */
-  whose: "today's" | "this day's";
+  /** Which messages to use: "Couldn't load today's meals", or "this day's". */
+  whose: 'today' | 'day';
   /** Shown when the day has no entries; null = say nothing. */
   emptyText: string | null;
   /** Read the day again: after a delete, and for Try again. */
@@ -54,11 +56,12 @@ type DayLogProps = {
 };
 
 export function DayLog({ list, whose, emptyText, reload }: DayLogProps) {
+  const { t } = useLanguage();
   const db = useSQLiteContext();
   // The entry waiting for "Delete this entry?", or null when the dialog is closed.
   const [pendingDelete, setPendingDelete] = useState<DayEntry | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
   // Instant guard against a double tap (state only updates on the next render).
   const deletingRef = useRef(false);
 
@@ -74,7 +77,7 @@ export function DayLog({ list, whose, emptyText, reload }: DayLogProps) {
       await SOFT_DELETE[item.kind](db, item.entry.id);
       await reload();
     } catch {
-      setError("Couldn't delete. Please try again.");
+      setError('common.deleteFailed');
     } finally {
       deletingRef.current = false;
       setDeleting(false);
@@ -82,12 +85,12 @@ export function DayLog({ list, whose, emptyText, reload }: DayLogProps) {
   }
 
   // What couldn't be read, each with its own Try again.
-  const failed: string[] = [];
+  const failed: ('log' | 'meals' | 'heartburn' | 'checkIn')[] = [];
   if (list.status === 'failed') failed.push('log');
   if (list.status === 'loaded') {
     if (list.mealsFailed) failed.push('meals');
-    if (list.refluxFailed) failed.push('heartburn logs');
-    if (list.checkInsFailed) failed.push('check-in');
+    if (list.refluxFailed) failed.push('heartburn');
+    if (list.checkInsFailed) failed.push('checkIn');
   }
   const entries = list.status === 'loaded' ? list.entries : [];
 
@@ -95,11 +98,11 @@ export function DayLog({ list, whose, emptyText, reload }: DayLogProps) {
     <>
       {error ? (
         <AppText color="brickText" accessibilityLiveRegion="polite">
-          {error}
+          {t(error)}
         </AppText>
       ) : null}
       {failed.map((what) => (
-        <LoadError key={what} text={`Couldn't load ${whose} ${what}.`} onRetry={reload} />
+        <LoadError key={what} text={t(whose === 'today' ? `loadFailedToday.${what}` : `loadFailedDay.${what}`)} onRetry={reload} />
       ))}
       {list.status === 'loaded' && entries.length === 0 && failed.length === 0 && emptyText ? (
         <AppText color="muted">{emptyText}</AppText>
@@ -115,10 +118,10 @@ export function DayLog({ list, whose, emptyText, reload }: DayLogProps) {
       ))}
       <ConfirmDialog
         visible={pendingDelete !== null}
-        title="Delete this entry?"
-        message="It will be removed from your log and from your insights."
-        cancelLabel="Keep it"
-        confirmLabel="Delete"
+        title={t('entry.deleteTitle')}
+        message={t('entry.deleteMessage')}
+        cancelLabel={t('common.keepIt')}
+        confirmLabel={t('common.delete')}
         onCancel={() => setPendingDelete(null)}
         onConfirm={confirmDelete}
       />
@@ -128,10 +131,11 @@ export function DayLog({ list, whose, emptyText, reload }: DayLogProps) {
 
 /** "Couldn't load ..." with Try again under it. */
 export function LoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
+  const { t } = useLanguage();
   return (
     <>
       <AppText color="brickText">{text}</AppText>
-      <TextLink label="Try again" onPress={onRetry} style={styles.retry} />
+      <TextLink label={t('common.tryAgain')} onPress={onRetry} style={styles.retry} />
     </>
   );
 }

@@ -1,7 +1,10 @@
 // Unit tests for the Log stool form rules (lib/stool.ts).
 import { describe, expect, it } from '@jest/globals';
 
+import { makeT } from '@/lib/i18n/translate';
 import { EMPTY_STOOL_FORM, NO_SYMPTOMS, hasRedFlag, hasUnsavedChoices, leaveDecision, savedCopy, toNewStool, type BristolType, type StoolForm } from '@/lib/stool';
+
+const t = makeT('en');
 
 const NOW = new Date('2026-12-24T10:00:00.000Z');
 
@@ -64,22 +67,22 @@ describe('savedCopy', () => {
     [6, 'Type 6 is on the loose side.'],
     [7, 'Type 7 is on the loose side.'],
   ])('TC-FR01-06 type %i says "%s"', (type, message) => {
-    expect(savedCopy({ passed: true, bristolType: type }, false)).toEqual({ heading: 'Nice one!', message });
+    expect(savedCopy(t, { passed: true, bristolType: type }, false)).toEqual({ heading: 'Nice one!', message });
   });
 
   it('TC-FR01-06 nothing passed still gets thanks', () => {
-    expect(savedCopy({ passed: false, bristolType: null }, false).message).toBe(
+    expect(savedCopy(t, { passed: false, bristolType: null }, false).message).toBe(
       'Trying still counts, so thanks for logging it.',
     );
   });
 
   it('TC-FR17-01 after a red flag the heading is calm, not cheering', () => {
-    expect(savedCopy({ passed: true, bristolType: 4 }, true).heading).toBe('Logged.');
+    expect(savedCopy(t, { passed: true, bristolType: 4 }, true).heading).toBe('Logged.');
   });
 
   it('TC-FR01-06 never uses diagnosis words, and every message is a full sentence', () => {
-    const all = [1, 2, 3, 4, 5, 6, 7].map((t) => savedCopy({ passed: true, bristolType: t as BristolType }, false).message);
-    all.push(savedCopy({ passed: false }, false).message);
+    const all = ([1, 2, 3, 4, 5, 6, 7] as BristolType[]).map((type) => savedCopy(t, { passed: true, bristolType: type }, false).message);
+    all.push(savedCopy(t, { passed: false }, false).message);
     for (const m of all) {
       expect(m).toMatch(/^[A-Z].*\.$/);
       expect(m).not.toMatch(/constipat|diarrh|disease|IBS|cancer|you have/i);

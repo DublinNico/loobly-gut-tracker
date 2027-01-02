@@ -13,9 +13,12 @@ import { Dimensions, StyleSheet } from 'react-native';
 import TodayScreen from '@/app/(tabs)/index';
 import LogRefluxScreen from '@/app/log-reflux';
 import SavedScreen from '@/app/saved';
-import { CHEST_PAIN_MESSAGE, CHEST_PAIN_TITLE, REFLUX_GP_TITLE } from '@/lib/reflux';
+import { en } from '@/lib/i18n/en';
 import { touchTarget } from '@/theme';
 import { createTestDb, type TestDb } from '@/tests/helpers/nodeSqliteDb';
+
+const { title: CHEST_PAIN_TITLE, message: CHEST_PAIN_MESSAGE } = en.safety.chestPain;
+const REFLUX_GP_TITLE = en.safety.refluxGp.title;
 
 // ---- Fakes for the edges ----------------------------------------------------
 type MockGuard = { on: boolean; disabled: boolean; callback: ((e: { repeat: () => void }) => void) | null };

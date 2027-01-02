@@ -14,6 +14,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import type { EntryTime } from '@/hooks/useEntryTime';
+import { useLanguage } from '@/hooks/useLanguage';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { clockText, momentOn } from '@/lib/backdate';
 import { dayLabel } from '@/lib/calendar';
@@ -23,10 +24,12 @@ import { radii, rowHeight, spacing } from '@/theme';
 const PLAIN_DAY = '2024-01-15';
 
 export function TimeField({ when }: { when: EntryTime }) {
+  const { t } = useLanguage();
   const styles = useStyles();
   const { colors } = useTheme();
   const { day, today, time, error, choose } = when;
   if (day === null) return null;
+  const dayName = dayLabel(t, day, today);
 
   function openClock() {
     const now = new Date();
@@ -42,25 +45,25 @@ export function TimeField({ when }: { when: EntryTime }) {
   return (
     <View style={styles.group}>
       <AppText weight="black" variant="heading" accessibilityRole="header">
-        When was it?
+        {t('time.title')}
       </AppText>
       <Pressable
         onPress={openClock}
         accessibilityRole="button"
-        accessibilityLabel={`${dayLabel(day, today)}, ${time ? `${clockText(time)}, change the time` : 'choose a time'}`}
+        accessibilityLabel={time ? t('time.spokenChange', { day: dayName, time: clockText(time) }) : t('time.spokenChoose', { day: dayName })}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden>
           <Circle cx={12} cy={12} r={9} stroke={colors.text} strokeWidth={2.5} />
           <Path d="M12 7v5l3.5 2" stroke={colors.text} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
-        <AppText style={styles.day}>{dayLabel(day, today)}</AppText>
+        <AppText style={styles.day}>{dayName}</AppText>
         <AppText weight="extraBold">
-          {time ? clockText(time) : 'Choose a time'}
+          {time ? clockText(time) : t('time.choose')}
         </AppText>
       </Pressable>
       {error ? (
         <AppText color="brickText" accessibilityLiveRegion="polite">
-          {error}
+          {t(error)}
         </AppText>
       ) : null}
     </View>

@@ -14,37 +14,47 @@ import { PillButton } from '@/components/PillButton';
 import type { LogIconName } from '@/components/LogIcon';
 import { PopUp, PopUpRow } from '@/components/PopUp';
 import { TextLink } from '@/components/TextLink';
-import { dayLabel } from '@/lib/calendar';
+import { useLanguage } from '@/hooks/useLanguage';
+import { dayLabel, type LogKind } from '@/lib/calendar';
+import type { TextKey } from '@/lib/i18n/translate';
+import { addDays } from '@/lib/localDay';
 
 const KINDS = [
-  { label: 'Stool', icon: 'stool', spoken: 'Add a stool', screen: '/log-stool' },
-  { label: 'Meal', icon: 'meal', spoken: 'Add a meal', screen: '/log-meal' },
-  { label: 'Heartburn', icon: 'heartburn', spoken: 'Add heartburn', screen: '/log-reflux' },
-  { label: 'Mood', icon: 'mood', spoken: 'Mood check-in', screen: '/check-in' },
-] as const satisfies readonly { label: string; icon: LogIconName; spoken: string; screen: string }[];
+  { kind: 'stool', icon: 'stool', spoken: 'history.addStool', screen: '/log-stool' },
+  { kind: 'meal', icon: 'meal', spoken: 'history.addMeal', screen: '/log-meal' },
+  { kind: 'reflux', icon: 'heartburn', spoken: 'history.addHeartburn', screen: '/log-reflux' },
+  { kind: 'checkin', icon: 'mood', spoken: 'today.logMood', screen: '/check-in' },
+] as const satisfies readonly { kind: LogKind; icon: LogIconName; spoken: TextKey; screen: string }[];
 
 export function AddToDay({ day, today }: { day: string; today: string }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
-  const name = dayLabel(day, today);
+  const name = dayLabel(t, day, today);
+  const where =
+    day === today
+      ? t('history.addToToday')
+      : day === addDays(today, -1)
+        ? t('history.addToYesterday')
+        : t('history.addToDay', { day: name });
 
   return (
     <>
-      <PillButton label="Add to this day" size="lg" onPress={() => setOpen(true)} accessibilityLabel={`Add to this day, ${name}`} />
-      <PopUp visible={open} onClose={close} footer={<TextLink label="Cancel" onPress={close} />}>
+      <PillButton label={t('history.add')} size="lg" onPress={() => setOpen(true)} accessibilityLabel={t('history.addSpoken', { day: name })} />
+      <PopUp visible={open} onClose={close} footer={<TextLink label={t('common.cancel')} onPress={close} />}>
         <AppText weight="black" variant="heading" accessibilityRole="header">
-          What did you forget?
+          {t('history.addTitle')}
         </AppText>
-        <AppText color="muted">{`It will be added to ${name === 'Today' || name === 'Yesterday' ? name.toLowerCase() : name}.`}</AppText>
-        {KINDS.map((kind) => (
+        <AppText color="muted">{where}</AppText>
+        {KINDS.map(({ kind, icon, spoken, screen }) => (
           <PopUpRow
-            key={kind.label}
-            label={kind.label}
-            icon={kind.icon}
-            accessibilityLabel={kind.spoken}
+            key={kind}
+            label={t(`kinds.${kind}`)}
+            icon={icon}
+            accessibilityLabel={t(spoken)}
             onPress={() => {
               close();
-              router.push({ pathname: kind.screen, params: { day } });
+              router.push({ pathname: screen, params: { day } });
             }}
           />
         ))}

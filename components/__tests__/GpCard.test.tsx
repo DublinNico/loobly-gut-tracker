@@ -2,7 +2,11 @@
 import { describe, expect, it } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
 
-import { GP_CARD_BLOOD_MESSAGE, GP_CARD_TITLE, GpCard } from '../GpCard';
+import { en } from '@/lib/i18n/en';
+
+import { GpCard } from '../GpCard';
+
+const { title: GP_CARD_TITLE, message: GP_CARD_BLOOD_MESSAGE } = en.safety.blood;
 
 describe('GpCard', () => {
   it('TC-FR17-01 shows the heading and the message, read out as one item', async () => {

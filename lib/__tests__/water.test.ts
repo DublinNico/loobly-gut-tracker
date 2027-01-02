@@ -1,6 +1,7 @@
 // Unit tests for lib/water.ts: how water amounts read (Stage 7, FR-05).
 import { describe, expect, it } from '@jest/globals';
 
+import { makeT } from '@/lib/i18n/translate';
 import {
   formatGlasses,
   GLASS_ML,
@@ -8,7 +9,6 @@ import {
   reachedGoal,
   WATER_GOAL_CHOICES,
   waterCheckFrom,
-  REMOVE_LAST_GLASS,
   removeAllWaterMessage,
   waterChangeText,
   waterCheckMessage,
@@ -16,6 +16,8 @@ import {
   waterButtonLabel,
   waterTodayText,
 } from '@/lib/water';
+
+const t = makeT('en');
 
 describe('formatGlasses', () => {
   // BVA: none, one (no "s"), two, and the biggest goal.
@@ -26,13 +28,13 @@ describe('formatGlasses', () => {
     [1250, '5 glasses'],
     [4000, '16 glasses'],
   ])('TC-FR05-06 %i ml reads "%s"', (ml, text) => {
-    expect(formatGlasses(ml)).toBe(text);
+    expect(formatGlasses(t, ml)).toBe(text);
   });
 
   it('TC-FR05-06 TalkBack hears glasses of the goal, and never a guessed goal', () => {
-    expect(waterAmountLabel(1250, 2000)).toBe("Today's water, 5 of 8 glasses");
-    expect(waterAmountLabel(250, null)).toBe("Today's water, 1 glass");
-    expect(waterAmountLabel(null, 2000)).toBe("Today's water, not loaded");
+    expect(waterAmountLabel(t, 1250, 2000)).toBe("Today's water, 5 of 8 glasses");
+    expect(waterAmountLabel(t, 250, null)).toBe("Today's water, 1 glass");
+    expect(waterAmountLabel(t, null, 2000)).toBe("Today's water, not loaded");
   });
 });
 
@@ -42,19 +44,18 @@ describe('water text', () => {
   });
 
   it('TC-FR05-06 the button reads the action, then today\'s total', () => {
-    expect(waterTodayText(750)).toBe('3 glasses today');
-    expect(waterButtonLabel(750)).toBe('Add a glass of water, 3 glasses today');
-    expect(waterButtonLabel(0)).toBe('Add a glass of water, 0 glasses today');
+    expect(waterTodayText(t, 750)).toBe('3 glasses today');
+    expect(waterButtonLabel(t, 750)).toBe('Add a glass of water, 3 glasses today');
+    expect(waterButtonLabel(t, 0)).toBe('Add a glass of water, 0 glasses today');
     // No total yet (loading, or the read failed): just the action.
-    expect(waterButtonLabel(null)).toBe('Add a glass of water');
+    expect(waterButtonLabel(t, null)).toBe('Add a glass of water');
   });
 
   it('TC-FR05-06 TalkBack hears each change and the new total; the confirm box says how much', () => {
-    expect(waterChangeText('added', 250, 750)).toBe('1 glass added. 3 glasses today.');
-    expect(waterChangeText('removed', 14000, 0)).toBe('56 glasses removed. 0 glasses today.');
-    expect(REMOVE_LAST_GLASS).toBe('Remove the last glass of water');
-    expect(removeAllWaterMessage(14000)).toBe('All 56 glasses logged today will be removed.');
-    expect(removeAllWaterMessage(250)).toBe('The glass logged today will be removed.');
+    expect(waterChangeText(t, 'added', 250, 750)).toBe('1 glass added. 3 glasses today.');
+    expect(waterChangeText(t, 'removed', 14000, 0)).toBe('56 glasses removed. 0 glasses today.');
+    expect(removeAllWaterMessage(t, 14000)).toBe('All 56 glasses logged today will be removed.');
+    expect(removeAllWaterMessage(t, 250)).toBe('The glass logged today will be removed.');
   });
 });
 
@@ -98,7 +99,7 @@ describe('needsWaterCheck (a run of taps by mistake)', () => {
   });
 
   it('TC-FR05-10 the question says how much is logged', () => {
-    expect(waterCheckMessage(4000)).toBe("You've logged 16 glasses today. Add another glass?");
+    expect(waterCheckMessage(t, 4000)).toBe("You've logged 16 glasses today. Add another glass?");
   });
 });
 

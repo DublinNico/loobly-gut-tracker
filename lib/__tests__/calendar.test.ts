@@ -6,7 +6,10 @@ import {
   canGoNext, dayLabel, monthGrid, monthTitle,
   periodLabel, shiftMonth, shiftPeriod, spokenDay, weekOf, type LogKind,
 } from '@/lib/calendar';
+import { makeT } from '@/lib/i18n/translate';
 import { resultsInOrder, spokenStools, stoolDaysOf } from '@/lib/stoolDays';
+
+const t = makeT('en');
 
 describe('weekOf', () => {
   it.each([
@@ -64,32 +67,32 @@ describe('moving', () => {
 
 describe('words', () => {
   it('TC-FR29-01 headings', () => {
-    expect(periodLabel('week', '2026-12-31', '2026-12-31')).toBe('28 Dec to 3 Jan');
-    expect(periodLabel('week', '2026-12-31', '2027-01-01')).toBe('28 Dec to 3 Jan 2027');
-    expect(periodLabel('week', '2026-12-10', '2027-01-01')).toBe('7 Dec to 13 Dec 2026');
-    expect(periodLabel('month', '2026-12-31', '2026-12-31')).toBe('2026');
-    expect(dayLabel('2026-12-31', '2026-12-31')).toBe('Today');
-    expect(dayLabel('2026-12-31', '2027-01-01')).toBe('Yesterday');
-    expect(dayLabel('2026-12-28', '2026-12-31')).toBe('Monday 28 December');
-    expect(dayLabel('2026-12-28', '2027-01-01')).toBe('Monday 28 December 2026');
+    expect(periodLabel(t, 'week', '2026-12-31', '2026-12-31')).toBe('28 Dec to 3 Jan');
+    expect(periodLabel(t, 'week', '2026-12-31', '2027-01-01')).toBe('28 Dec to 3 Jan 2027');
+    expect(periodLabel(t, 'week', '2026-12-10', '2027-01-01')).toBe('7 Dec to 13 Dec 2026');
+    expect(periodLabel(t, 'month', '2026-12-31', '2026-12-31')).toBe('2026');
+    expect(dayLabel(t, '2026-12-31', '2026-12-31')).toBe('Today');
+    expect(dayLabel(t, '2026-12-31', '2027-01-01')).toBe('Yesterday');
+    expect(dayLabel(t, '2026-12-28', '2026-12-31')).toBe('Monday 28 December');
+    expect(dayLabel(t, '2026-12-28', '2027-01-01')).toBe('Monday 28 December 2026');
   });
 
   it('TC-FR29-01 TalkBack hears the date and what was logged', () => {
     const kinds = new Set<LogKind>(['water', 'stool']);
-    expect(spokenDay('2026-12-31', '2026-12-31', kinds)).toBe('Thursday 31 December, today, stool, water logged');
-    expect(spokenDay('2026-12-30', '2026-12-31', new Set())).toBe('Wednesday 30 December, nothing logged');
-    expect(spokenDay('2026-12-30', '2026-12-31', undefined)).toBe('Wednesday 30 December'); // not known
-    expect(spokenDay('2027-01-01', '2026-12-31', new Set())).toBe('Friday 1 January 2027');
+    expect(spokenDay(t, '2026-12-31', '2026-12-31', kinds)).toBe('Thursday 31 December, today, stool, water logged');
+    expect(spokenDay(t, '2026-12-30', '2026-12-31', new Set())).toBe('Wednesday 30 December, nothing logged');
+    expect(spokenDay(t, '2026-12-30', '2026-12-31', undefined)).toBe('Wednesday 30 December'); // not known
+    expect(spokenDay(t, '2027-01-01', '2026-12-31', new Set())).toBe('Friday 1 January 2027');
   });
   it('TC-FR29-01 the title is the month alone, in any year: its year is in the line under it', () => {
-    expect(monthTitle('2026-12-31')).toBe('December');
-    expect(periodLabel('month', '2026-12-31', '2027-01-01')).toBe('2026');
+    expect(monthTitle(t, '2026-12-31')).toBe('December');
+    expect(periodLabel(t, 'month', '2026-12-31', '2027-01-01')).toBe('2026');
   });
 
   it('TC-FR29-20 TalkBack hears what the stools were like in place of "stool"', () => {
     const kinds = new Set<LogKind>(['stool', 'water']);
     const day = { results: new Set(['healthy'] as const), tried: false };
-    expect(spokenDay('2026-12-30', '2026-12-31', kinds, day)).toBe('Wednesday 30 December, healthy stool, water logged');
+    expect(spokenDay(t, '2026-12-30', '2026-12-31', kinds, day)).toBe('Wednesday 30 December, healthy stool, water logged');
   });
 });
 
@@ -104,15 +107,15 @@ describe('what a day was like (lib/stoolDays.ts)', () => {
   it('TC-FR29-20 more than one kind: each of them, in order, never an average', () => {
     const day = stoolDaysOf([{ day: 'd', type: 7 }, { day: 'd', type: 1 }]).get('d');
     expect(resultsInOrder(day)).toEqual(['hard', 'loose']);
-    expect(spokenStools(day)).toBe('hard and loose stools');
+    expect(spokenStools(t, day)).toBe('hard and loose stools');
   });
 
   it('TC-FR29-20 "nothing passed" gives no colour, and is said in words', () => {
     const days = stoolDaysOf([{ day: 'a', type: null }, { day: 'b', type: null }, { day: 'b', type: 4 }]);
     expect(resultsInOrder(days.get('a'))).toEqual([]);
-    expect(spokenStools(days.get('a'))).toBe('tried, nothing passed');
-    expect(spokenStools(days.get('b'))).toBe('healthy stool, tried, nothing passed');
-    expect(spokenStools(days.get('c'))).toBeNull();
+    expect(spokenStools(t, days.get('a'))).toBe('tried, nothing passed');
+    expect(spokenStools(t, days.get('b'))).toBe('healthy stool, tried, nothing passed');
+    expect(spokenStools(t, days.get('c'))).toBeNull();
     expect(resultsInOrder(undefined)).toEqual([]);
   });
 });

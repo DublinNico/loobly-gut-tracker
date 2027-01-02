@@ -13,13 +13,12 @@ import { useEffect, useMemo } from 'react';
 import 'react-native-reanimated';
 
 import { DB_NAME, initDatabase, introSeen } from '@/db/db';
+import { LanguageProvider } from '@/hooks/useLanguage';
 import { AppearanceProvider, useTheme } from '@/hooks/useTheme';
 import { shouldShowIntro } from '@/lib/launch';
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+// Expo Router shows this instead of the app if a screen crashes or the app can't open.
+export { ErrorScreen as ErrorBoundary } from '@/components/ErrorScreen';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -49,10 +48,13 @@ export default function RootLayout() {
     // opens the database again. (The `useSuspense` mode would remember the
     // first failure and hand it straight back on every Retry.)
     // AppearanceProvider: light or dark, known before anything is drawn.
+    // LanguageProvider: Irish or English, known just as early.
     <AppearanceProvider>
-      <SQLiteProvider databaseName={DB_NAME} onInit={openDatabase}>
-        <AppShell />
-      </SQLiteProvider>
+      <LanguageProvider>
+        <SQLiteProvider databaseName={DB_NAME} onInit={openDatabase}>
+          <AppShell />
+        </SQLiteProvider>
+      </LanguageProvider>
     </AppearanceProvider>
   );
 }

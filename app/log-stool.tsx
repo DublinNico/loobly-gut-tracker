@@ -41,14 +41,16 @@ import { ASPECT, Mascot } from '@/components/Mascot';
 import { PictureRow } from '@/components/PictureTile';
 import { PillButton } from '@/components/PillButton';
 import { LoadError } from '@/components/DayLog';
-import { GP_CARD_TITLE, GpCard } from '@/components/GpCard';
+import { GpCard } from '@/components/GpCard';
 import { TextLink } from '@/components/TextLink';
 import { TimeField } from '@/components/TimeField';
 import { getLiveStool, getStool, insertStool, updateStool } from '@/db/db';
-import { BRISTOL_TYPES, bristolInfo } from '@/lib/bristol';
+import { useLanguage } from '@/hooks/useLanguage';
+import { BRISTOL_TYPES, bristolLabel } from '@/lib/bristol';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useRevealCard } from '@/hooks/useRevealCard';
 import { useEntryTime } from '@/hooks/useEntryTime';
+import type { TextKey } from '@/lib/i18n/translate';
 import { oneParam } from '@/lib/params';
 import {
   EMPTY_STOOL_FORM,
@@ -57,7 +59,7 @@ import {
   leaveDecision,
   rangeSentence,
   sameForm,
-  SYMPTOM_LABEL,
+  SYMPTOMS,
   toNewStool,
   type StoolForm,
   type StoolSymptoms,
@@ -65,15 +67,8 @@ import {
 import { useTheme } from '@/hooks/useTheme';
 import { spacing } from '@/theme';
 
-/** The symptom chips, in screen order. Blood and Black are picked in the warning colour. */
-const SYMPTOM_CHIPS: readonly { key: keyof StoolSymptoms; label: string; warning?: boolean }[] = [
-  { key: 'urgency', label: SYMPTOM_LABEL.urgency },
-  { key: 'straining', label: SYMPTOM_LABEL.straining },
-  { key: 'pain', label: SYMPTOM_LABEL.pain },
-  { key: 'mucus', label: SYMPTOM_LABEL.mucus },
-  { key: 'blood', label: SYMPTOM_LABEL.blood, warning: true },
-  { key: 'black', label: SYMPTOM_LABEL.black, warning: true },
-];
+/** Blood and Black are red flags: picked in the warning colour, and they bring up the GP card. */
+const isRedFlag = (key: keyof StoolSymptoms) => key === 'blood' || key === 'black';
 
 /** The picture's height at most, and what the rest of the screen takes: so the chips and Save show without scrolling. */
 const PICTURE = { max: 240, rest: 590 };
@@ -81,6 +76,7 @@ const PICTURE = { max: 240, rest: 590 };
 const DRAWING = 1.2;
 
 export default function LogStoolScreen() {
+  const { t } = useLanguage();
   const { colors } = useTheme();
   const db = useSQLiteContext();
   const pictureHeight = useLogPictureHeight(PICTURE);
@@ -101,7 +97,7 @@ export default function LogStoolScreen() {
   const [form, setForm] = useState<StoolForm>(EMPTY_STOOL_FORM);
   // True while saving: disables both buttons so a double-tap can't save twice.
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
   // A ref changes instantly (state waits for the next render), so two taps
   // in the same frame still see `true` on the second one.
   const savingRef = useRef(false);
@@ -222,7 +218,7 @@ export default function LogStoolScreen() {
 
   /** Flips one symptom on or off. `...` copies the old values, then overrides one. */
   function toggleSymptom(key: keyof StoolSymptoms, on: boolean) {
-    card.reveal(on && (key === 'blood' || key === 'black') ? GP_CARD_TITLE : null, hasRedFlag(form.symptoms));
+    card.reveal(on && isRedFlag(key) ? 'blood' : null, hasRedFlag(form.symptoms));
     changeForm((f) => ({ ...f, symptoms: { ...f.symptoms, [key]: on } }));
   }
 
@@ -270,7 +266,7 @@ export default function LogStoolScreen() {
     } catch {
       savingRef.current = false; // 6. let them try again (the form and its guard stay)
       setSaving(false);
-      setError("Couldn't save. Please try again.");
+      setError('common.saveFailed');
     }
   }
 
@@ -285,7 +281,7 @@ export default function LogStoolScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['bottom']}>
-      <LogHeader color="topStool" title={editId ? 'Change this entry' : 'What did it look like?'} onClose={() => router.back()} />
+      <LogHeader color="topStool" title={t(editId ? 'logStool.titleEdit' : 'logStool.title')} onClose={() => router.back()} />
 
       <ScrollView ref={scrollRef} onLayout={card.onViewLayout}>
         {/* Group 1: the Bristol scale, a radio group (pick one). */}
@@ -293,8 +289,8 @@ export default function LogStoolScreen() {
           <ColourTop color="topStool">
             <Picked
               height={pictureHeight}
-              title={picked ? bristolInfo(picked).label : 'Which is closest?'}
-              message={picked ? rangeSentence(picked) : 'Tap the picture that looks most like it.'}>
+              title={picked ? bristolLabel(t, picked) : t('logStool.pick')}
+              message={picked ? rangeSentence(t, picked) : t('logStool.pickHint')}>
               {picked ? (
                 <>
                   <BristolIcon type={picked} size={pictureHeight * DRAWING} />
@@ -304,7 +300,7 @@ export default function LogStoolScreen() {
                 <Mascot mood="thinking" size={pictureHeight / ASPECT} />
               )}
             </Picked>
-            <PictureRow label="Stool type" count={BRISTOL_TYPES.length} overflow="scroll">
+            <PictureRow label={t('logStool.group')} count={BRISTOL_TYPES.length} overflow="scroll">
               {(width) =>
                 BRISTOL_TYPES.map((b) => (
                   <BristolOption
@@ -321,26 +317,26 @@ export default function LogStoolScreen() {
         ) : null}
 
         <LogBody onLayout={card.onBodyLayout}>
-          {editId && edit.status === 'loading' ? <AppText color="muted">Loading this entry…</AppText> : null}
+          {editId && edit.status === 'loading' ? <AppText color="muted">{t('entry.loading')}</AppText> : null}
           {editId && edit.status === 'missing' ? (
-            <AppText color="brickText">This entry was deleted, so it can&apos;t be changed.</AppText>
+            <AppText color="brickText">{t('entry.deleted')}</AppText>
           ) : null}
 
-          {editId && edit.status === 'failed' ? <LoadError text="Couldn't load this entry." onRetry={retryEdit} /> : null}
+          {editId && edit.status === 'failed' ? <LoadError text={t('entry.loadFailed')} onRetry={retryEdit} /> : null}
 
           <TimeField when={when} />
 
           {/* Group 2: symptoms, checkboxes (tick any). */}
           {showForm ? (
-            <Section title="Anything else?" onLayout={card.onSectionLayout}>
+            <Section title={t('logStool.symptoms')} onLayout={card.onSectionLayout}>
               <View style={styles.chips}>
-                {SYMPTOM_CHIPS.map((c) => (
+                {SYMPTOMS.map((key) => (
                   <Chip
-                    key={c.key}
-                    label={c.label}
-                    warning={c.warning}
-                    selected={form.symptoms[c.key]}
-                    onToggle={(on) => toggleSymptom(c.key, on)}
+                    key={key}
+                    label={t(`symptoms.${key}`)}
+                    warning={isRedFlag(key)}
+                    selected={form.symptoms[key]}
+                    onToggle={(on) => toggleSymptom(key, on)}
                   />
                 ))}
               </View>
@@ -349,7 +345,7 @@ export default function LogStoolScreen() {
                   only shows a small triangle, so this is where an edit sees it:
                   it scrolls into view, and TalkBack announces it. */}
               {hasRedFlag(form.symptoms) ? (
-                <View accessibilityLiveRegion="polite" onLayout={(e) => card.onCardLayout(GP_CARD_TITLE, e)} testID="red-flag-note">
+                <View accessibilityLiveRegion="polite" onLayout={(e) => card.onCardLayout('blood', e)} testID="red-flag-note">
                   <GpCard />
                 </View>
               ) : null}
@@ -361,7 +357,7 @@ export default function LogStoolScreen() {
       {/* Pinned footer: outside the ScrollView, so always on screen. */}
       <LogFooter error={error}>
         <PillButton
-          label="Save"
+          label={t('common.save')}
           size="lg"
           onPress={() => save(true)}
           disabled={!canSave}
@@ -376,25 +372,25 @@ export default function LogStoolScreen() {
           }
           // Only ask for a type while the types are on screen (not on an edit that hasn't loaded).
           accessibilityLabel={
-            when.missing ? 'Save, choose a time first' : picked === null && showForm ? 'Save, pick a type first' : 'Save'
+            t(when.missing ? 'common.saveTimeFirst' : picked === null && showForm ? 'logStool.saveTypeFirst' : 'common.save')
           }
         />
         <TextLink
-          label="Nothing passed"
+          label={t('logStool.nothingPassed')}
           onPress={() => save(false)}
           disabled={saving || editBlocked || when.missing}
           onPressDisabled={when.missing && !saving ? scrollToTime : undefined}
-          accessibilityLabel={`Tried, nothing passed${when.missing ? ', choose a time first' : ''}`}
+          accessibilityLabel={t(when.missing ? 'logStool.nothingPassedTimeFirst' : 'entry.nothingPassed')}
         />
       </LogFooter>
 
       {/* Shown when leaving was blocked because of unsaved choices. */}
       <ConfirmDialog
         visible={pendingLeave !== null}
-        title="Discard this log?"
-        message="You haven't saved these choices yet. If you leave now, they'll be lost."
-        cancelLabel="Keep editing"
-        confirmLabel="Discard"
+        title={t('common.discardTitle')}
+        message={t('common.discardMessage')}
+        cancelLabel={t('common.keepEditing')}
+        confirmLabel={t('common.discard')}
         onCancel={keepEditing}
         onConfirm={discard}
       />

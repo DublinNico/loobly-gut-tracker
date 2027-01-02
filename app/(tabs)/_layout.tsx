@@ -1,19 +1,21 @@
 import { Tabs } from 'expo-router';
 
 import { TabButton, type TabName } from '@/components/TabButton';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useTabBar } from '@/hooks/useTabBar';
 import { useTheme } from '@/hooks/useTheme';
 
-/** The four tabs, in order: the route file's name and the name shown. */
-const TABS: { name: string; title: TabName }[] = [
-  { name: 'index', title: 'Today' },
-  { name: 'history', title: 'History' },
-  { name: 'medicines', title: 'Medicines' },
-  { name: 'insights', title: 'Insights' },
+/** The four tabs, in order: the route file's name, and which tab it is. */
+const TABS: { name: string; tab: TabName }[] = [
+  { name: 'index', tab: 'today' },
+  { name: 'history', tab: 'history' },
+  { name: 'medicines', tab: 'medicines' },
+  { name: 'insights', tab: 'insights' },
 ];
 
 export default function TabLayout() {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const { height, padding, paddingBottom, tabHeight, showNames } = useTabBar();
   return (
     <Tabs
@@ -30,15 +32,15 @@ export default function TabLayout() {
           elevation: 0, // no shadow
         },
       }}>
-      {TABS.map(({ name, title }) => (
+      {TABS.map(({ name, tab }) => (
         <Tabs.Screen
           key={name}
           name={name}
           options={{
-            title,
+            title: t(`tabs.${tab}`),
             tabBarButton: ({ onPress, onLongPress, 'aria-selected': selected }) => (
               <TabButton
-                tab={title}
+                tab={tab}
                 selected={selected === true}
                 height={tabHeight}
                 showName={showNames}

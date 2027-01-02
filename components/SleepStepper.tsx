@@ -16,6 +16,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { RoundButton } from '@/components/RoundButton';
 import { TextLink } from '@/components/TextLink';
+import { useLanguage } from '@/hooks/useLanguage';
 import { sleepText, stepSleep } from '@/lib/checkIn';
 import { spacing } from '@/theme';
 
@@ -26,26 +27,28 @@ type SleepStepperProps = {
 };
 
 export function SleepStepper({ hours, onChange }: SleepStepperProps) {
+  const { t } = useLanguage();
   return (
     <View style={styles.box}>
-      <RoundButton icon="minus" look="soft" size={ROUND} label="Less sleep" onPress={() => onChange(stepSleep(hours, -1))} />
+      <RoundButton icon="minus" look="soft" size={ROUND} label={t('checkIn.lessSleep')} onPress={() => onChange(stepSleep(hours, -1))} />
       {/* Live region: TalkBack reads the new hours after each tap. */}
       <AppText
         weight="black"
         variant="question"
         style={styles.hours}
         accessibilityLiveRegion="polite"
-        accessibilityLabel={hours === null ? 'Sleep, not answered' : `${hours} hours of sleep`}>
-        {sleepText(hours)}
+        accessibilityLabel={hours === null ? t('checkIn.hoursNotAnswered') : t('checkIn.hoursSpoken', { count: hours })}>
+        {sleepText(t, hours)}
       </AppText>
-      <RoundButton icon="plus" look="soft" size={ROUND} label="More sleep" onPress={() => onChange(stepSleep(hours, 1))} />
+      <RoundButton icon="plus" look="soft" size={ROUND} label={t('checkIn.moreSleep')} onPress={() => onChange(stepSleep(hours, 1))} />
     </View>
   );
 }
 
 /** Back to "not answered". Under the heading, only once there's an answer. */
 export function ClearSleep({ onPress }: { onPress: () => void }) {
-  return <TextLink label="Clear" size="sm" accessibilityLabel="Clear sleep" onPress={onPress} style={styles.clear} />;
+  const { t } = useLanguage();
+  return <TextLink label={t('checkIn.clear')} size="sm" accessibilityLabel={t('checkIn.clearSpoken')} onPress={onPress} style={styles.clear} />;
 }
 
 const ROUND = 52;

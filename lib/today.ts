@@ -1,11 +1,12 @@
 // Pure logic for the Today screen (Stage 4): which entries belong to "today",
 // and how a timeline row reads. No React, no database.
-import { MOOD_LABEL, sleepText, type CheckInForm, type Mood } from '@/lib/checkIn';
-import { bristolInfo, ZONE_LABEL } from '@/lib/bristol';
+import { moodLabel, sleepText, type CheckInForm, type Mood } from '@/lib/checkIn';
+import { bristolLabel, zoneOf } from '@/lib/bristol';
+import type { T } from '@/lib/i18n/translate';
 import { localDay, MAX_UTC_OFFSET_MIN, MIN_UTC_OFFSET_MIN, offsetMinutesAt } from '@/lib/localDay';
-import { MEAL_TYPE_LABEL, mealTagShortLabel, type MealTag, type MealType } from '@/lib/meal';
+import { mealTagNames, mealTypeLabel, type MealTag, type MealType } from '@/lib/meal';
 import { refluxTagLabel, severityText, type RefluxTag, type Severity } from '@/lib/reflux';
-import { SYMPTOM_LABEL, type BristolType, type StoolSymptoms } from '@/lib/stool';
+import { SYMPTOMS, type BristolType, type StoolSymptoms } from '@/lib/stool';
 import { DEFAULT_WATER_GOAL_ML } from '@/lib/water';
 
 const MS_PER_MINUTE = 60_000;
@@ -61,52 +62,53 @@ function joined(parts: readonly (string | null)[]): string | null {
 }
 
 /** The words for one stool entry on the timeline. O(1). */
-export function entryText(entry: {
+export function entryText(t: T, entry: {
   passed: boolean;
   bristolType: BristolType | null;
   symptoms: StoolSymptoms;
 }): EntryText {
-  let title = 'Tried, nothing passed';
+  let title = t('entry.nothingPassed');
   let name = title;
   let type: string | null = null;
   if (entry.passed && entry.bristolType !== null) {
-    const { label, zone } = bristolInfo(entry.bristolType);
-    title = `Type ${entry.bristolType}: ${label} · ${ZONE_LABEL[zone]}`;
-    name = label;
-    type = `Type ${entry.bristolType} · ${ZONE_LABEL[zone]}`;
+    const words = { type: entry.bristolType, label: bristolLabel(t, entry.bristolType), zone: t(`zones.${zoneOf(entry.bristolType)}`) };
+    title = t('bristol.title', words);
+    name = words.label;
+    type = t('bristol.short', words);
   }
-  const ticked = (Object.keys(SYMPTOM_LABEL) as (keyof StoolSymptoms)[])
-    .filter((k) => entry.symptoms[k])
-    .map((k) => SYMPTOM_LABEL[k]);
+  const ticked = SYMPTOMS.filter((k) => entry.symptoms[k]).map((k) => t(`symptoms.${k}`));
   const detail = ticked.length > 0 ? ticked.join(', ') : null;
   return { title, detail, name, more: joined([type, detail]) };
 }
 
 /** The words for one meal: type as title; tags, then the description. The row is named after the description. O(k). */
-export function mealEntryText(meal: { mealType: MealType; tags: readonly MealTag[]; description: string | null }): EntryText {
-  const title = MEAL_TYPE_LABEL[meal.mealType];
-  const tags = meal.tags.map(mealTagShortLabel).join(', ');
+export function mealEntryText(t: T, meal: { mealType: MealType; tags: readonly MealTag[]; description: string | null }): EntryText {
+  const title = mealTypeLabel(t, meal.mealType);
+  const tags = mealTagNames(t, meal.tags);
   const detail = joined([tags, meal.description]);
   return { title, detail, name: meal.description || title, more: joined([meal.description ? title : null, tags]) };
 }
 
 /** The words for one heartburn entry: "Heartburn 3 · Uncomfortable" or "No heartburn"; tags as the detail. O(k). */
-export function refluxEntryText(entry: { severity: Severity; tags: readonly RefluxTag[] }): EntryText {
-  if (entry.severity === 0) return { title: 'No heartburn', detail: null, name: 'No heartburn', more: null };
-  const title = `Heartburn ${severityText(entry.severity)}`;
-  const detail = entry.tags.length > 0 ? entry.tags.map(refluxTagLabel).join(', ') : null;
+export function refluxEntryText(t: T, entry: { severity: Severity; tags: readonly RefluxTag[] }): EntryText {
+  if (entry.severity === 0) {
+    const none = t('entry.noHeartburn');
+    return { title: none, detail: null, name: none, more: null };
+  }
+  const title = t('entry.heartburn', { severity: severityText(t, entry.severity) });
+  const detail = entry.tags.length > 0 ? entry.tags.map((tag) => refluxTagLabel(t, tag)).join(', ') : null;
   return { title, detail, name: title, more: detail };
 }
 
 /** The words for a check-in: "Mood: Good"; only the answered questions as the detail. O(1). */
-export function checkInEntryText(entry: CheckInForm & { mood: Mood }): EntryText {
+export function checkInEntryText(t: T, entry: CheckInForm & { mood: Mood }): EntryText {
   const parts: string[] = [];
-  if (entry.stress !== null) parts.push(`Stress ${entry.stress} of 5`);
-  if (entry.sleepHours !== null) parts.push(`Slept ${sleepText(entry.sleepHours)}`);
+  if (entry.stress !== null) parts.push(t('entry.stress', { level: entry.stress }));
+  if (entry.sleepHours !== null) parts.push(t('entry.slept', { hours: sleepText(t, entry.sleepHours) }));
   if (entry.movement !== null) {
-    parts.push({ none: 'No walk or workout', walk: 'Walk', workout: 'Workout' }[entry.movement]);
+    parts.push(entry.movement === 'none' ? t('entry.notMoved') : t(`movement.${entry.movement}`));
   }
-  const title = `Mood: ${MOOD_LABEL[entry.mood]}`;
+  const title = t('entry.mood', { mood: moodLabel(t, entry.mood) });
   const detail = joined(parts);
   return { title, detail, name: title, more: detail };
 }

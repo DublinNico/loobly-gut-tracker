@@ -3,7 +3,8 @@
 // off-by-one mistake (< vs <=) would show up: 2|3, 4|5 and 5|6, plus the ends.
 import { describe, expect, it } from '@jest/globals';
 
-import { BRISTOL_TYPES, bristolInfo, zoneOf } from '@/lib/bristol';
+import { BRISTOL_TYPES, bristolLabel, zoneOf } from '@/lib/bristol';
+import { makeT } from '@/lib/i18n/translate';
 import type { BristolType } from '@/lib/stool';
 
 describe('zoneOf', () => {
@@ -25,7 +26,7 @@ describe('BRISTOL_TYPES', () => {
     expect(BRISTOL_TYPES.map((b) => b.type)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it('bristolInfo gives the label for a type', () => {
-    expect(bristolInfo(4).label).toBe('Smooth and soft');
+  it('bristolLabel gives the words for a type', () => {
+    expect(bristolLabel(makeT('en'), 4)).toBe('Smooth and soft');
   });
 });

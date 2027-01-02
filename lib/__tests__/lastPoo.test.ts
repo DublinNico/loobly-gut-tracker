@@ -3,8 +3,11 @@
  */
 import { describe, expect, it } from '@jest/globals';
 
+import { makeT } from '@/lib/i18n/translate';
 import type { StoolFact } from '@/lib/insights/facts';
 import { daysSinceLastLoggedPoo, lastPooCopy } from '@/lib/insights/lastPoo';
+
+const t = makeT('en');
 
 const stool = (at: string, passed: boolean, extra: Partial<StoolFact> = {}): StoolFact => ({
   id: at,
@@ -62,6 +65,6 @@ describe('lastPooCopy', () => {
     [1, '1 day since your last logged poo.'],
     [4, '4 days since your last logged poo.'],
   ])('%p -> %s', (days, text) => {
-    expect(lastPooCopy(days)).toBe(text);
+    expect(lastPooCopy(t, days)).toBe(text);
   });
 });

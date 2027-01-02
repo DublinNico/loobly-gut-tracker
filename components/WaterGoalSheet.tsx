@@ -22,9 +22,8 @@ import { ChipGrid } from '@/components/ChipGrid';
 import { PillButton } from '@/components/PillButton';
 import { PopUp } from '@/components/PopUp';
 import { TextLink } from '@/components/TextLink';
-import { formatGlasses, GLASS_ML, glassCount, WATER_GOAL_CHOICES, WATER_GOAL_SAFETY } from '@/lib/water';
-
-export const WATER_GOAL_SAVE_FAILED = "Couldn't save your goal. Please try again.";
+import { useLanguage } from '@/hooks/useLanguage';
+import { formatGlasses, GLASS_ML, glassCount, WATER_GOAL_CHOICES } from '@/lib/water';
 
 type WaterGoalSheetProps = {
   visible: boolean;
@@ -41,6 +40,7 @@ export function WaterGoalSheet({ visible, ...rest }: WaterGoalSheetProps) {
 }
 
 function Sheet({ goalMl, onSave, onClose }: Omit<WaterGoalSheetProps, 'visible'>) {
+  const { t } = useLanguage();
   const [picked, setPicked] = useState(goalMl);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -76,17 +76,17 @@ function Sheet({ goalMl, onSave, onClose }: Omit<WaterGoalSheetProps, 'visible'>
         <>
           {failed ? (
             <AppText color="brickText" accessibilityLiveRegion="polite">
-              {WATER_GOAL_SAVE_FAILED}
+              {t('water.goalSaveFailed')}
             </AppText>
           ) : null}
-          <PillButton label="Save" size="lg" onPress={save} disabled={saving} />
-          <TextLink label="Cancel" onPress={onClose} />
+          <PillButton label={t('common.save')} size="lg" onPress={save} disabled={saving} />
+          <TextLink label={t('common.cancel')} onPress={onClose} />
         </>
       }>
       <AppText weight="black" variant="heading" accessibilityRole="header">
-        Daily water goal
+        {t('water.goalTitle')}
       </AppText>
-      <AppText color="muted">How many glasses do you want to drink each day? One glass is {GLASS_ML} ml.</AppText>
+      <AppText color="muted">{t('water.goalQuestion', { ml: GLASS_ML })}</AppText>
       <View accessibilityRole="radiogroup">
         <ChipGrid>
           {WATER_GOAL_CHOICES.map((ml) => (
@@ -94,7 +94,7 @@ function Sheet({ goalMl, onSave, onClose }: Omit<WaterGoalSheetProps, 'visible'>
               key={ml}
               dense
               label={String(glassCount(ml))}
-              accessibilityLabel={formatGlasses(ml)}
+              accessibilityLabel={formatGlasses(t, ml)}
               selected={picked === ml}
               onToggle={() => setPicked(ml)}
               role="radio"
@@ -103,7 +103,7 @@ function Sheet({ goalMl, onSave, onClose }: Omit<WaterGoalSheetProps, 'visible'>
         </ChipGrid>
       </View>
       <AppText color="muted" variant="small">
-        {WATER_GOAL_SAFETY}
+        {t('safety.waterGoal')}
       </AppText>
     </PopUp>
   );

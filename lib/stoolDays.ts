@@ -5,6 +5,7 @@
 // average: a hard and a loose stool must not add up to "healthy".
 // =============================================================================
 import { zoneOf, type Zone } from '@/lib/bristol';
+import type { T, TextKey } from '@/lib/i18n/translate';
 import type { BristolType } from '@/lib/stool';
 
 /** In the order they're drawn, and read out. */
@@ -40,11 +41,11 @@ export function resultsInOrder(day: StoolDay | undefined): StoolResult[] {
 }
 
 /** "healthy stool", "hard and loose stools", "tried, nothing passed", or null for no stool log. O(1). */
-export function spokenStools(day: StoolDay | undefined): string | null {
+export function spokenStools(t: T, day: StoolDay | undefined): string | null {
   const results = resultsInOrder(day);
-  const tried = day?.tried ? 'tried, nothing passed' : null;
+  const tried = day?.tried ? t('spokenStools.tried') : null;
   if (results.length === 0) return tried;
-  const words = results.length === 1 ? results[0] : `${results.slice(0, -1).join(', ')} and ${results[results.length - 1]}`;
-  const stools = `${words} ${results.length === 1 ? 'stool' : 'stools'}`;
+  // One whole text for each mix, e.g. 'hard_loose': Irish changes the words, not just their order.
+  const stools = t(`spokenStools.${results.join('_')}` as TextKey);
   return tried ? `${stools}, ${tried}` : stools;
 }

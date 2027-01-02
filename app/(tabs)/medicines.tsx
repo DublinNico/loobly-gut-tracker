@@ -1,5 +1,7 @@
 import { ScreenPlaceholder } from '@/components/ScreenPlaceholder';
+import { useLanguage } from '@/hooks/useLanguage';
 
 export default function MedicinesScreen() {
-  return <ScreenPlaceholder color="topMedicines" title="Medicines" message="Your own medicines and schedules will live here. Always follow your doctor or pharmacist." />;
+  const { t } = useLanguage();
+  return <ScreenPlaceholder color="topMedicines" title={t('tabs.medicines')} message={t('safety.medicines')} />;
 }
